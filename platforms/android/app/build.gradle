@@ -6,6 +6,7 @@ plugins {
 android {
     namespace "net.coreprime.totalannihilationandroid"
     compileSdk 36
+    ndkVersion "28.2.13676358"
 
     defaultConfig {
         applicationId "net.coreprime.totalannihilationandroid"
