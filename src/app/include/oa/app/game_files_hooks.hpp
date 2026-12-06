@@ -24,6 +24,7 @@ enum class GameFilesCapability : uint32_t {
     shared_documents = 1u << 2, ///< the player's own file manager reaches the game folder
     remote_files = 1u << 3,     ///< sources may hold files that are downloaded when read
     background_time = 1u << 4,  ///< a copy may go on for a while away from the screen
+    provider_files = 1u << 5,   ///< selected sources need the provider's reader
 };
 
 /// Tells whether a capability bit is set.
@@ -90,6 +91,7 @@ using ChunkedCopy =
 /// One file to copy.
 struct FileCopy {
     const char* source{};   ///< UTF-8, absolute: the source file as listed
+    bool source_metadata_from_provider{}; ///< the provider supplies bytes without filesystem metadata
     const char* target{};   ///< UTF-8, absolute: the staged <name>.part
     uint64_t size{};        ///< the planned size, when size_known
     bool size_known = true; ///< false: the size was unknown at listing
@@ -118,9 +120,10 @@ struct GameFilesHooks {
     /// Writes where the game folder goes, absolute UTF-8, whether or not it exists, and returns
     /// true. Null or false: the import is not offered.
     bool (*game_folder)(void* context, std::string* folder){};
-    /// Shows the system's picker for `kind`; `done` runs once, on the main thread while events
-    /// are pumped: the chosen paths (readable until release_source; `movable` when they are
-    /// copies made for the game that the engine may move), none for a cancel, or `error`.
+    /// Shows the system's picker for `kind`; `done` runs once after it returns: the chosen paths
+    /// (readable until release_source; `movable` when they are copies made for the game that the
+    /// engine may move), none for a cancel, or `error`. It may run on the platform's UI thread;
+    /// the engine wakes its screen and consumes the answer on the game thread.
     /// Null: the picker routes are not offered.
     void (*show_picker)(void* context, PickKind kind, PickerDone done, void* userdata){};
     /// Ends the access show_picker gave to `path`. Null: there is nothing to end.

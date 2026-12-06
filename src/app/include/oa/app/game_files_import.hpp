@@ -379,7 +379,7 @@ struct ScanSnapshot {
     std::shared_ptr<const ImportPlan> plan{}; ///< the plan, once planned
     std::optional<GameInstall>
         source_check{};          ///< the engine's check on a local source, when it ran
-    bool source_check_skipped{}; ///< files are in the cloud: checked once copied
+    bool source_check_skipped{}; ///< provider-backed or remote files are checked once copied
     std::string error{};         ///< why it failed
     /// Why a scan failed.
     enum class Failure : uint8_t {

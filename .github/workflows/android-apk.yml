@@ -28,6 +28,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Install native compiler cache
+        run: sudo apt-get update && sudo apt-get install -y ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}
+          restore-keys: android-arm64-ccache-ndk28-
+      - name: Configure native compiler cache
+        run: ccache --max-size=2G
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
@@ -52,7 +61,11 @@ jobs:
             > platforms/android/app/libs/SDL3-3.4.16.aar
       - name: Build ARM64 debug APK
         working-directory: platforms/android
+        env:
+          OA_ANDROID_CCACHE: ccache
         run: gradle --no-daemon --stacktrace :app:assembleDebug
+      - name: Report native compiler cache
+        run: ccache --show-stats
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug

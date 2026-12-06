@@ -464,9 +464,13 @@ void scan_folder(ScanState& shared) {
     // The engine's own check, when every planned file is on the device.
     std::optional<GameInstall> source_check;
     const bool remote = holds_remote_files(planned);
+    const uint32_t capabilities = shared.hooks.capabilities != nullptr
+                                      ? shared.hooks.capabilities(shared.hooks.context)
+                                      : 0U;
+    const bool provider_source = has_capability(capabilities, GameFilesCapability::provider_files);
     std::error_code failure;
     const bool game_folder_there = fs::is_directory(shared.paths.game_folder, failure);
-    if (!remote && request.inspect_local) {
+    if (!remote && !provider_source && request.inspect_local) {
         switch (import_mode_of(planned)) {
         case ImportMode::replace:
             // A folder that holds only the demo's installer is checked once copied, when its
@@ -513,7 +517,7 @@ void scan_folder(ScanState& shared) {
     publish(shared, [&](ScanSnapshot& snapshot) {
         snapshot.plan = plan;
         snapshot.source_check = std::move(source_check);
-        snapshot.source_check_skipped = remote;
+        snapshot.source_check_skipped = remote || provider_source;
         // The plan is whole; the screen asks "Is this the right folder?" before Ready to copy.
         snapshot.failure = plan->total_bytes > far_too_large_bytes
                                ? ScanSnapshot::Failure::too_large

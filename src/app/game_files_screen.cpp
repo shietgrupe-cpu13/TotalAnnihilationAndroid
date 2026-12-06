@@ -18,6 +18,7 @@
 #include "oa/app/game_directory.hpp"
 #include "oa/app/game_files_hooks.hpp"
 #include "oa/app/user_folder.hpp"
+#include "oa/base/threads.hpp"
 #include "oa/platform/preferences.hpp"
 #include "oa/ui/engine_settings.hpp"
 
@@ -429,6 +430,7 @@ struct GameFilesScreen::State {
         bool movable{};
         std::string error{};
     } answer_{};
+    oa::base::threads::Mutex answer_mutex_{}; ///< protects answers from the platform UI thread
     enum class Retry : uint8_t { none, picker, run, commit } retry_{Retry::none};
     game_files::CopiedFiles copied_{};
     std::optional<game_files::ImportState> waiting_{};
@@ -1037,7 +1039,10 @@ void GameFilesScreen::State::show_picker(PickKind kind) {
     if (!(runner_ && runner_->busy()))
         release_sources();
     picker_waiting = true;
-    answer_ = {};
+    {
+        const oa::base::threads::LockGuard lock(answer_mutex_);
+        answer_ = {};
+    }
     hooks_.show_picker(
         hooks_.context,
         kind,
@@ -1051,10 +1056,13 @@ void GameFilesScreen::State::show_picker(PickKind kind) {
 void GameFilesScreen::State::take_picker_answer(
     const std::vector<std::string>& paths, bool movable, const char* error
 ) {
-    answer_.arrived = true;
-    answer_.paths = paths;
-    answer_.movable = movable;
-    answer_.error = error != nullptr ? error : "";
+    {
+        const oa::base::threads::LockGuard lock(answer_mutex_);
+        answer_.arrived = true;
+        answer_.paths = paths;
+        answer_.movable = movable;
+        answer_.error = error != nullptr ? error : "";
+    }
     // The loop may be waiting with no timeout: wake it.
     if (wake_event_ != 0) {
         SDL_Event wake{};
@@ -1064,10 +1072,14 @@ void GameFilesScreen::State::take_picker_answer(
 }
 
 void GameFilesScreen::State::deliver_picker_answer() {
-    if (!answer_.arrived)
-        return;
-    PickerAnswer answer = std::move(answer_);
-    answer_ = {};
+    PickerAnswer answer;
+    {
+        const oa::base::threads::LockGuard lock(answer_mutex_);
+        if (!answer_.arrived)
+            return;
+        answer = std::move(answer_);
+        answer_ = {};
+    }
     picker_waiting = false;
     dirty_ = true;
     if (!answer.error.empty()) {

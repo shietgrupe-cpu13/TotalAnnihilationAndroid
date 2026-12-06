@@ -21,7 +21,8 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments "-DANDROID_STL=c++_shared",
+                def cmakeArguments = [
+                    "-DANDROID_STL=c++_shared",
                     "-DOA_ANDROID_ASSETS_DIR=${buildDir}/generated/oa-assets",
                     "-DBUILD_TESTING=OFF",
                     "-DOA_SELF_CHECKS=OFF",
@@ -33,6 +34,13 @@ android {
                     "-DOA_PROCESS_SPAWNING=OFF",
                     "-DOA_SELF_UPDATE=OFF",
                     "-DOA_BONEYARDS=OFF"
+                ]
+                def compilerCache = System.getenv("OA_ANDROID_CCACHE")
+                if (compilerCache != null && !compilerCache.isBlank()) {
+                    cmakeArguments.add("-DCMAKE_C_COMPILER_LAUNCHER=${compilerCache}")
+                    cmakeArguments.add("-DCMAKE_CXX_COMPILER_LAUNCHER=${compilerCache}")
+                }
+                arguments(*cmakeArguments)
                 targets "oa-game"
             }
         }

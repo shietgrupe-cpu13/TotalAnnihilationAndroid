@@ -6740,6 +6740,12 @@ if(TARGET oa-game)
   target_compile_definitions(oa-extension-sdk INTERFACE ${oa_runtime_members_definition})
   target_compile_definitions(oa-game PRIVATE ${oa_runtime_members_definition})
   target_sources(oa-game PRIVATE src/app/extension_members.cpp)
+  if(ANDROID)
+    add_library(oa-android-platform STATIC platforms/android/native/android_platform.cpp)
+    target_link_libraries(oa-android-platform PRIVATE oa::extension::sdk
+      oa-app-platform-hooks SDL3::SDL3)
+    oa_add_extension(oa-android-platform INIT oa_extension_init_android_platform)
+  endif()
   option(OA_BONEYARDS "Build the Boneyards into the game" ON)
   # Desktop packages only. Windows 95 cannot link the module. iOS and Android
   # leave it out so the phone and tablet main menu stays the desktop game's.

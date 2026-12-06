@@ -37,6 +37,7 @@ using namespace oa::app::game_files;
 using oa::app::CopyOutcome;
 using oa::app::demo_1997;
 using oa::app::FileCopy;
+using oa::app::GameFilesCapability;
 using oa::app::GameFilesHooks;
 using oa::app::GameInstall;
 using oa::app::ModChoice;
@@ -241,6 +242,11 @@ GameFilesHooks hooks_of(Script& script, bool listing = false) {
     if (listing)
         hooks.list_source = scripted_list;
     return hooks;
+}
+
+/// Marks an otherwise local source as one read through a platform document provider.
+uint32_t provider_capabilities(void*) {
+    return static_cast<uint32_t>(GameFilesCapability::provider_files);
 }
 
 /// Waits for a scan to end.
@@ -1022,8 +1028,8 @@ void press_stop(void* context, uint64_t /*written*/) {
     static_cast<std::atomic<bool>*>(context)->store(true);
 }
 
-/// The chunked copy: the time stamped, the .part renamed, a changed or missing source, and
-/// the stop flag before and between chunks.
+/// The chunked copy: provider reads without stat-able metadata, the time stamped, a changed or
+/// missing source, and the stop flag before and between chunks.
 void chunked_copies(const fs::path& scratch) {
     const auto root = scratch / "chunked";
     write_sized(root / "source.bin", 3 * mebibyte + 11);
@@ -1057,6 +1063,11 @@ void chunked_copies(const fs::path& scratch) {
     file.modified = changed_time;
     OA_CHECK(chunked_copy(source.c_str(), file, &error) == CopyOutcome::changed);
     OA_CHECK(!there(root / "out" / "copy.bin.part") && !there(root / "out" / "copy.bin"));
+    file.source_metadata_from_provider = true;
+    OA_CHECK(chunked_copy(source.c_str(), file, &error) == CopyOutcome::copied);
+    OA_CHECK(fs::file_size(root / "out" / "copy.bin") == file.size);
+    fs::remove(root / "out" / "copy.bin");
+    file.source_metadata_from_provider = false;
     file.modified = source_time;
     file.size = 5;
     OA_CHECK(chunked_copy(source.c_str(), file, &error) == CopyOutcome::changed);
@@ -1676,6 +1687,19 @@ void scans(const fs::path& scratch) {
         OA_CHECK(!snapshot.source_check && snapshot.source_check_skipped);
         OA_CHECK(plan->remote_bytes == 100 && plan->total_bytes == 110);
         OA_CHECK(snapshot.files == 2 && snapshot.bytes == 110);
+    }
+    {
+        // SAF paths cannot be inspected through std::filesystem before the provider opens them.
+        Script provider;
+        provider.listing = {file_entry("totala1.hpi", 100)};
+        auto listed = hooks_of(provider, true);
+        listed.capabilities = provider_capabilities;
+        ScanSnapshot snapshot;
+        const auto plan = scan_plan(
+            listed, paths, root / "provider folder", SourceKind::game_folder, &snapshot
+        );
+        OA_CHECK(snapshot.stage == ScanStage::planned && !snapshot.source_check);
+        OA_CHECK(snapshot.source_check_skipped && plan->files.size() == 1);
     }
     {
         // Far too large: the whole plan, marked so the screen asks first.

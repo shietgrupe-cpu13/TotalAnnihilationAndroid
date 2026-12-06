@@ -601,26 +601,31 @@ CopyOutcome chunked_copy_with(
     const auto part = path_from_utf8(file.target);
 
     std::error_code failure;
-    const auto status = fs::status(source, failure);
-    if (failure) {
-        why = failure.message();
-        return read_outcome(failure.value());
+    int64_t modified = file.modified;
+    if (!file.source_metadata_from_provider) {
+        const auto status = fs::status(source, failure);
+        if (failure) {
+            why = failure.message();
+            return read_outcome(failure.value());
+        }
+        if (!fs::is_regular_file(status)) {
+            why = "it is not a file";
+            return CopyOutcome::unreadable;
+        }
+        const auto size = fs::file_size(source, failure);
+        const auto time = failure ? fs::file_time_type{} : fs::last_write_time(source, failure);
+        if (failure) {
+            why = failure.message();
+            return read_outcome(failure.value());
+        }
+        modified = seconds_since_1970(time);
+        if (file.size_known && (size != file.size || modified != file.modified)) {
+            why = "its size or time changed since the folder was read";
+            return CopyOutcome::changed;
+        }
     }
-    if (!fs::is_regular_file(status)) {
-        why = "it is not a file";
-        return CopyOutcome::unreadable;
-    }
-    const auto size = fs::file_size(source, failure);
-    const auto time = failure ? fs::file_time_type{} : fs::last_write_time(source, failure);
-    if (failure) {
-        why = failure.message();
-        return read_outcome(failure.value());
-    }
-    const int64_t modified = seconds_since_1970(time);
-    if (file.size_known && (size != file.size || modified != file.modified)) {
-        why = "its size or time changed since the folder was read";
-        return CopyOutcome::changed;
-    }
+    // Provider descriptors may name streams with no filesystem metadata; the planned byte count
+    // is still checked after EOF below.
 
     std::FILE* in = open_file(source, false);
     if (in == nullptr) {
