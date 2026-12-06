@@ -49,7 +49,7 @@ JNIEnv* env() noexcept {
 
 /// Returns SDL's current Activity as a local JNI reference.
 jobject activity() noexcept {
-    return SDL_GetAndroidActivity();
+    return static_cast<jobject>(SDL_GetAndroidActivity());
 }
 
 /// Copies one Java string into UTF-8.
