@@ -421,7 +421,26 @@ class BitField {
 } // namespace oa::sim::unit_spawn::legacy
 
 namespace oa::sim::simulation_state {
-struct Player;
+struct Unit;
+
+// View of oa::Player under the old simulation-state member names. Define it
+// before Unit so RefField<Player>'s span is never instantiated with an
+// incomplete element type on libc++.
+struct Player {
+    /// Binds the view to a player record; the units span is set when the pool is bound.
+    ///
+    /// @param record canonical player
+    explicit Player(oa::Player& record) noexcept;
+    Player(const Player&) = delete;
+    Player(Player&&) = default;
+
+    oa::Player& record;
+    sim::unit_spawn::legacy::Field<uint32_t> present;      // Player.in_use
+    sim::unit_spawn::legacy::Field<int32_t> machine_group; // Player.machine_group
+    uint8_t& status;                                       // Player.status
+    uint8_t& index;                                        // Player.index
+    std::span<Unit> units; // inclusive first_unit..last_unit, bound with the pool
+};
 
 // View of oa::Unit under the old simulation-state member names.
 struct Unit {
@@ -460,23 +479,6 @@ struct Unit {
     int16_t& health;                                           // Unit.health
     uint8_t& state_flags;                                      // Unit.state_flags
     uint32_t& flags;                                           // Unit.flags
-};
-
-// View of oa::Player under the old simulation-state member names.
-struct Player {
-    /// Binds the view to a player record; the units span is set when the pool is bound.
-    ///
-    /// @param record canonical player
-    explicit Player(oa::Player& record) noexcept;
-    Player(const Player&) = delete;
-    Player(Player&&) = default;
-
-    oa::Player& record;
-    sim::unit_spawn::legacy::Field<uint32_t> present;      // Player.in_use
-    sim::unit_spawn::legacy::Field<int32_t> machine_group; // Player.machine_group
-    uint8_t& status;                                       // Player.status
-    uint8_t& index;                                        // Player.index
-    std::span<Unit> units; // inclusive first_unit..last_unit, bound with the pool
 };
 
 // View of oa::World (Game fields) under the old simulation-state member names.
