@@ -28,6 +28,9 @@
 #else
 #include <cerrno>
 #include <cstdio>
+#if defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
@@ -261,6 +264,15 @@ void rename_exclusively(const fs::path& from, const fs::path& to, std::error_cod
 #if defined(__APPLE__)
     result = ::renamex_np(from.c_str(), to.c_str(), RENAME_EXCL);
     const bool unsupported = result != 0 && (errno == ENOTSUP || errno == EINVAL);
+#elif defined(__ANDROID__) && defined(RENAME_NOREPLACE)
+    // Android added renameat2 in API 30. Resolve it at runtime so lower API
+    // levels keep the same no-replace fallback as file systems without it.
+    using RenameAt2 = int (*)(int, const char*, int, const char*, unsigned int);
+    const auto rename_at2 = reinterpret_cast<RenameAt2>(dlsym(RTLD_DEFAULT, "renameat2"));
+    if (rename_at2 != nullptr)
+        result = rename_at2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE);
+    const bool unsupported = rename_at2 == nullptr ||
+                             (result != 0 && (errno == EINVAL || errno == ENOSYS));
 #elif defined(__linux__) && defined(RENAME_NOREPLACE)
     result = ::renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE);
     const bool unsupported = result != 0 && (errno == EINVAL || errno == ENOSYS);

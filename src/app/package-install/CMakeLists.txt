@@ -27,6 +27,9 @@ target_link_libraries(oa-app-package-install PUBLIC oa-formats-zip oa-formats-hp
   oa-data-registry oa-app-mod-profile oa-app-user-folder oa-app-game-directory
   oa-ui-game-files oa-platform-shims oa-platform-file-types
   oa-platform-text-font oa-base-threads oa-options)
+if(ANDROID AND CMAKE_DL_LIBS)
+  target_link_libraries(oa-app-package-install PRIVATE ${CMAKE_DL_LIBS})
+endif()
 set_property(SOURCE src/plan_oamap.cpp APPEND PROPERTY COMPILE_DEFINITIONS
   "OA_ENGINE_VERSION=\"${PROJECT_VERSION}\"")
 set_property(SOURCE src/plan_oalang.cpp APPEND PROPERTY COMPILE_DEFINITIONS
