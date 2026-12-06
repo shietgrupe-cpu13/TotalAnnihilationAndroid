@@ -11,6 +11,9 @@ target_include_directories(oa-platform-text-font PUBLIC include)
 target_compile_features(oa-platform-text-font PUBLIC cxx_std_20)
 target_link_libraries(oa-platform-text-font
   PRIVATE Freetype::Freetype oa-options)
+if(ANDROID)
+  target_link_libraries(oa-platform-text-font PRIVATE oa-platform-shims)
+endif()
 # Present only when cmake/OaTextFonts.cmake found HarfBuzz. The shaping
 # code is compiled out otherwise, and this library does not link it.
 if(TARGET harfbuzz::harfbuzz)
