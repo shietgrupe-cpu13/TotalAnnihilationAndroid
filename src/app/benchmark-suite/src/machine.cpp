@@ -445,9 +445,18 @@ Quiet look_at_machine() {
     quiet.quiet = quiet.busy.empty() &&
                   (!quiet.busy_percent || *quiet.busy_percent < 100.0 / kProcessorsPerLoad);
 #else
+#if defined(__ANDROID__)
+    // Bionic does not provide getloadavg. Android exposes the same one-minute
+    // value in procfs; it remains optional when the file cannot be read.
+    std::istringstream load_average(first_line("/proc/loadavg"));
+    double load{};
+    if (load_average >> load)
+        quiet.load = load;
+#else
     double load[1]{};
     if (getloadavg(load, 1) == 1)
         quiet.load = load[0];
+#endif
 #if defined(__APPLE__)
     quiet.busy = busy_processes("ps -A -o %cpu= -o comm= 2>/dev/null");
     {
