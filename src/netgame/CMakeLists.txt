@@ -32,6 +32,9 @@ target_link_libraries(oa-netgame PUBLIC oa-base-bytes oa-formats-sqsh oa-options
   PRIVATE oa-base-game-loop)
 # The sockets, and the system library they need on Windows.
 add_subdirectory(socket)
+if(ANDROID AND CMAKE_DL_LIBS)
+  target_link_libraries(oa-netgame PRIVATE ${CMAKE_DL_LIBS})
+endif()
 if(WIN32)
   if(OA_WINDOWS_95)
     # Windows 95 ships Winsock 1.1. Winsock 2 arrived with an update to it and

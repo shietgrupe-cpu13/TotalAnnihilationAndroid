@@ -34,6 +34,9 @@ using native_socket = SOCKET;
 #else
 #include <arpa/inet.h>
 #include <cerrno>
+#if defined(__ANDROID__)
+#include <dlfcn.h>
+#endif
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -1153,8 +1156,19 @@ void copy_interface_ipv4(const sockaddr* address, uint8_t ip[4]) {
 /// @return the entries written; 0 when the system gives no list
 std::size_t list_local_interfaces(Host*, LocalInterface* out, std::size_t capacity) {
     ifaddrs* listed = nullptr;
+#if defined(__ANDROID__)
+    // getifaddrs/freeifaddrs were added in API 24. Resolve them at runtime so
+    // the app can keep its API 23 minimum and use the existing broadcast fallback there.
+    using GetIfAddrs = int (*)(ifaddrs**);
+    using FreeIfAddrs = void (*)(ifaddrs*);
+    const auto get_if_addrs = reinterpret_cast<GetIfAddrs>(dlsym(RTLD_DEFAULT, "getifaddrs"));
+    const auto free_if_addrs = reinterpret_cast<FreeIfAddrs>(dlsym(RTLD_DEFAULT, "freeifaddrs"));
+    if (get_if_addrs == nullptr || free_if_addrs == nullptr || get_if_addrs(&listed) != 0)
+        return 0;
+#else
     if (getifaddrs(&listed) != 0)
         return 0;
+#endif
     std::size_t count = 0;
     for (const ifaddrs* entry = listed; entry != nullptr && count < capacity;
          entry = entry->ifa_next) {
@@ -1175,7 +1189,11 @@ std::size_t list_local_interfaces(Host*, LocalInterface* out, std::size_t capaci
             entry->ifa_broadaddr->sa_family == AF_INET)
             copy_interface_ipv4(entry->ifa_broadaddr, local.broadcast);
     }
+#if defined(__ANDROID__)
+    free_if_addrs(listed);
+#else
     freeifaddrs(listed);
+#endif
     return count;
 }
 #endif
