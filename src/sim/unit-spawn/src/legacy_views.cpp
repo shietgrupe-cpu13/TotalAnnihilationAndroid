@@ -33,7 +33,11 @@ Unit::Unit(
     : record(u), orders(q), object_present(u.movement), primary(q.primary), secondary(q.secondary),
       position(u.position),
       type(sim::unit_spawn::legacy::Field<oa_ref32>(u, &oa::Unit::def), types),
-      owner(sim::unit_spawn::legacy::Field<oa_ref32>(u, &oa::Unit::owner), players),
+      owner(
+          sim::unit_spawn::legacy::Field<oa_ref32>(u, &oa::Unit::owner),
+          players.data(),
+          players.size()
+      ),
       script_present(u, &oa::Unit::script),
       type_index(sim::unit_spawn::legacy::as<int16_t>(u.type_index)), squad(u.squad),
       events(u.events), damage_kind(u.damage_kind), health_percent(u.health_percent),

@@ -320,9 +320,10 @@ class RefField {
     /// Binds a pointer-valued member to a canonical reference and its table.
     ///
     /// @param ref canonical oa_ref32 field (0 null, else index + 1)
-    /// @param table views the reference indexes
-    RefField(Field<oa_ref32> ref, std::span<T> table) noexcept
-        : ref_(std::move(ref)), table_(table) {}
+    /// @param table start of the view table the reference indexes
+    /// @param table_size count of views in the table
+    RefField(Field<oa_ref32> ref, T* table, std::size_t table_size) noexcept
+        : ref_(std::move(ref)), table_(table), table_size_(table_size) {}
 
     RefField(const RefField&) = delete;
     RefField(RefField&&) = default;
@@ -334,15 +335,15 @@ class RefField {
     /// @param target view in the table, or null
     /// @return this field
     RefField& operator=(T* target) noexcept {
-        if (target && target >= table_.data() && target < table_.data() + table_.size())
-            ref_ = static_cast<oa_ref32>(target - table_.data()) + 1u;
+        if (target && target >= table_ && target < table_ + table_size_)
+            ref_ = static_cast<oa_ref32>(target - table_) + 1u;
         else
             ref_ = 0;
         return *this;
     }
 
     /// Returns the referenced view, or null.
-    operator T*() const noexcept { return ref_ ? &table_[ref_ - 1u] : nullptr; }
+    operator T*() const noexcept { return ref_ ? table_ + (ref_ - 1u) : nullptr; }
 
     /// Returns the referenced view.
     T* operator->() const noexcept { return *this; }
@@ -350,7 +351,8 @@ class RefField {
   private:
 
     Field<oa_ref32> ref_;
-    std::span<T> table_;
+    T* table_;
+    std::size_t table_size_;
 };
 
 // Legacy `UnitType*` member backed by Unit.def (an index into the type table).
@@ -421,26 +423,7 @@ class BitField {
 } // namespace oa::sim::unit_spawn::legacy
 
 namespace oa::sim::simulation_state {
-struct Unit;
-
-// View of oa::Player under the old simulation-state member names. Define it
-// before Unit so RefField<Player>'s span is never instantiated with an
-// incomplete element type on libc++.
-struct Player {
-    /// Binds the view to a player record; the units span is set when the pool is bound.
-    ///
-    /// @param record canonical player
-    explicit Player(oa::Player& record) noexcept;
-    Player(const Player&) = delete;
-    Player(Player&&) = default;
-
-    oa::Player& record;
-    sim::unit_spawn::legacy::Field<uint32_t> present;      // Player.in_use
-    sim::unit_spawn::legacy::Field<int32_t> machine_group; // Player.machine_group
-    uint8_t& status;                                       // Player.status
-    uint8_t& index;                                        // Player.index
-    std::span<Unit> units; // inclusive first_unit..last_unit, bound with the pool
-};
+struct Player;
 
 // View of oa::Unit under the old simulation-state member names.
 struct Unit {
@@ -479,6 +462,23 @@ struct Unit {
     int16_t& health;                                           // Unit.health
     uint8_t& state_flags;                                      // Unit.state_flags
     uint32_t& flags;                                           // Unit.flags
+};
+
+// View of oa::Player under the old simulation-state member names.
+struct Player {
+    /// Binds the view to a player record; the units span is set when the pool is bound.
+    ///
+    /// @param record canonical player
+    explicit Player(oa::Player& record) noexcept;
+    Player(const Player&) = delete;
+    Player(Player&&) = default;
+
+    oa::Player& record;
+    sim::unit_spawn::legacy::Field<uint32_t> present;      // Player.in_use
+    sim::unit_spawn::legacy::Field<int32_t> machine_group; // Player.machine_group
+    uint8_t& status;                                       // Player.status
+    uint8_t& index;                                        // Player.index
+    std::span<Unit> units; // inclusive first_unit..last_unit, bound with the pool
 };
 
 // View of oa::World (Game fields) under the old simulation-state member names.
