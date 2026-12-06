@@ -464,9 +464,8 @@ void scan_folder(ScanState& shared) {
     // The engine's own check, when every planned file is on the device.
     std::optional<GameInstall> source_check;
     const bool remote = holds_remote_files(planned);
-    const uint32_t capabilities = shared.hooks.capabilities != nullptr
-                                      ? shared.hooks.capabilities(shared.hooks.context)
-                                      : 0U;
+    const uint32_t capabilities =
+        shared.hooks.capabilities != nullptr ? shared.hooks.capabilities(shared.hooks.context) : 0U;
     const bool provider_source = has_capability(capabilities, GameFilesCapability::provider_files);
     std::error_code failure;
     const bool game_folder_there = fs::is_directory(shared.paths.game_folder, failure);

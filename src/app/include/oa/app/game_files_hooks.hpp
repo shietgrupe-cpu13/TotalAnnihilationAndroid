@@ -90,12 +90,13 @@ using ChunkedCopy =
 
 /// One file to copy.
 struct FileCopy {
-    const char* source{};   ///< UTF-8, absolute: the source file as listed
-    bool source_metadata_from_provider{}; ///< the provider supplies bytes without filesystem metadata
-    const char* target{};   ///< UTF-8, absolute: the staged <name>.part
-    uint64_t size{};        ///< the planned size, when size_known
-    bool size_known = true; ///< false: the size was unknown at listing
-    int64_t modified{};     ///< set on the target once complete; checked against the source
+    const char* source{}; ///< UTF-8, absolute: the source file as listed
+    bool
+        source_metadata_from_provider{}; ///< the provider supplies bytes without filesystem metadata
+    const char* target{};                ///< UTF-8, absolute: the staged <name>.part
+    uint64_t size{};                     ///< the planned size, when size_known
+    bool size_known = true;              ///< false: the size was unknown at listing
+    int64_t modified{}; ///< set on the target once complete; checked against the source
     std::atomic<uint64_t>*
         bytes_done{};                ///< bytes of this file written so far, which the screen reads
     const std::atomic<bool>* stop{}; ///< set by Stop and by the background expiry

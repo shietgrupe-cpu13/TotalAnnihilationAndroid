@@ -86,6 +86,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 [[annotations]]
 path = [
     "platforms/**.md",
+    "platforms/**.xml",
     "platforms/**.plist",
     "platforms/**.plist.in",
     "platforms/**.storyboard",

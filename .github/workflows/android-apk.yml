@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
 # SPDX-License-Identifier: GPL-3.0-only
 name: Android ARM64 APK
 
@@ -33,8 +34,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}
-          restore-keys: android-arm64-ccache-ndk28-
+          key: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-${{ github.run_id }}
+          restore-keys: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-
       - name: Configure native compiler cache
         run: ccache --max-size=2G
       - uses: android-actions/setup-android@v3

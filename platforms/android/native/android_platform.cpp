@@ -108,7 +108,7 @@ bool default_game_folder(void*, std::string* folder) noexcept {
     if (!game_folder(nullptr, folder))
         return false;
 
-    struct stat status {};
+    struct stat status{};
 
     return stat(folder->c_str(), &status) == 0 && S_ISDIR(status.st_mode);
 }

@@ -430,6 +430,7 @@ struct GameFilesScreen::State {
         bool movable{};
         std::string error{};
     } answer_{};
+
     oa::base::threads::Mutex answer_mutex_{}; ///< protects answers from the platform UI thread
     enum class Retry : uint8_t { none, picker, run, commit } retry_{Retry::none};
     game_files::CopiedFiles copied_{};

@@ -1695,9 +1695,8 @@ void scans(const fs::path& scratch) {
         auto listed = hooks_of(provider, true);
         listed.capabilities = provider_capabilities;
         ScanSnapshot snapshot;
-        const auto plan = scan_plan(
-            listed, paths, root / "provider folder", SourceKind::game_folder, &snapshot
-        );
+        const auto plan =
+            scan_plan(listed, paths, root / "provider folder", SourceKind::game_folder, &snapshot);
         OA_CHECK(snapshot.stage == ScanStage::planned && !snapshot.source_check);
         OA_CHECK(snapshot.source_check_skipped && plan->files.size() == 1);
     }
