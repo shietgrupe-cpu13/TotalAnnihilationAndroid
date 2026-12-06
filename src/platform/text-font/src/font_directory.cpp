@@ -10,6 +10,9 @@
 
 #include <string>
 #include <system_error>
+#if defined(__ANDROID__)
+#include <SDL3/SDL_system.h>
+#endif
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -74,6 +77,12 @@ std::filesystem::path executable_path() {
 } // namespace
 
 std::filesystem::path bundled_font_directory() {
+#if defined(__ANDROID__)
+    const char* internal_storage = SDL_GetAndroidInternalStoragePath();
+    if (internal_storage == nullptr || internal_storage[0] == '\0')
+        return {};
+    return std::filesystem::path(internal_storage) / "engine" / std::filesystem::path(font_folder);
+#else
     const auto executable = executable_path();
     if (executable.empty())
         return {};
@@ -85,6 +94,7 @@ std::filesystem::path bundled_font_directory() {
         folder = folder.parent_path() / "Resources";
 #endif
     return folder / std::filesystem::path(font_folder);
+#endif
 }
 
 } // namespace oa::platform::text_font

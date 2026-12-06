@@ -37,6 +37,22 @@ if(BUILD_TESTING AND NOT OA_SELF_CHECKS)
     "configure it with -DBUILD_TESTING=OFF")
 endif()
 find_package(ZLIB REQUIRED)
+# Android builds use the same pinned FreeType as the desktop build, compiled
+# with the Android toolchain. The host bootstrap's install cannot be linked
+# into an ARM64 APK.
+if(ANDROID AND NOT TARGET Freetype::Freetype)
+  include(FetchContent)
+  set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
+  set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
+  set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
+  set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
+  FetchContent_Declare(oa_freetype
+    URL https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.gz
+    URL_HASH SHA256=e61b31ab26358b946e767ed7eb7f4bb2e507da1cfefeb7a8861ace7fd5c899a1
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+  FetchContent_MakeAvailable(oa_freetype)
+  add_library(Freetype::Freetype ALIAS freetype-interface)
+endif()
 # SDL3, for the game, its shell and the tests that open a window; found here,
 # before the targets and tests below that ask whether it was.
 if(OA_BUILD_PLATFORM)
@@ -1900,7 +1916,14 @@ else()
   set(oa_game_intro_player oa-media-intro-player-null)
 endif()
 if(OA_BUILD_PLATFORM)
-  add_executable(oa-game ${oa_game_sources})
+  if(ANDROID)
+    # SDL's Android activity loads the game's entry point from libmain.so.
+    add_library(oa-game SHARED ${oa_game_sources})
+    # Keep the engine library installable on devices that use 16 KiB pages.
+    target_link_options(oa-game PRIVATE "-Wl,-z,max-page-size=16384")
+  else()
+    add_executable(oa-game ${oa_game_sources})
+  endif()
   target_link_libraries(oa-game PRIVATE oa-app-renderer-live oa-app-renderer-legacy
     oa-app-card-transform oa-app-renderer-effects oa-app-water-classic
     oa-app-bench)
@@ -1928,7 +1951,11 @@ if(OA_BUILD_PLATFORM)
   # $<TARGET_FILE:oa-game>. On macOS it is the application bundle
   # open-annihilation.app, and the files that travel with it go in the
   # folder its OA_GAME_FILES_DIR property names (cmake/OaGameBundle.cmake).
-  set_target_properties(oa-game PROPERTIES OUTPUT_NAME open-annihilation)
+  if(ANDROID)
+    set_target_properties(oa-game PROPERTIES OUTPUT_NAME main)
+  else()
+    set_target_properties(oa-game PROPERTIES OUTPUT_NAME open-annihilation)
+  endif()
   # Visual Studio cannot write the game's program database in the optimised
   # Check build (LNK1140, limit exceeded for program database, even with
   # 8 KiB pages), so that build of the game links with no debug information.

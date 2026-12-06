@@ -66,6 +66,10 @@ endfunction()
 # Info.plist template reads it; call it from the directory that defines the
 # target.
 function(oa_game_bundle target)
+  if(ANDROID AND OA_ANDROID_ASSETS_DIR)
+    set_target_properties(${target} PROPERTIES OA_GAME_FILES_DIR "${OA_ANDROID_ASSETS_DIR}")
+    return()
+  endif()
   if(NOT APPLE)
     set_target_properties(${target} PROPERTIES OA_GAME_FILES_DIR "$<TARGET_FILE_DIR:${target}>")
     return()

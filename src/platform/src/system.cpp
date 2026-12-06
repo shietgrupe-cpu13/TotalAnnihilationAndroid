@@ -18,6 +18,9 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#if defined(__ANDROID__)
+#include <SDL3/SDL_system.h>
+#endif
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -160,6 +163,12 @@ std::filesystem::path executable_file() {
 } // namespace
 
 std::string program_directory() {
+#if defined(__ANDROID__)
+    const char* internal_storage = SDL_GetAndroidInternalStoragePath();
+    if (internal_storage == nullptr || internal_storage[0] == '\0')
+        return {};
+    return as_folder(std::filesystem::path(internal_storage) / "engine");
+#else
     const std::filesystem::path file = executable_file();
     if (file.empty())
         return {};
@@ -172,6 +181,7 @@ std::string program_directory() {
     return as_folder(parent);
 #else
     return as_folder(file.parent_path());
+#endif
 #endif
 }
 
