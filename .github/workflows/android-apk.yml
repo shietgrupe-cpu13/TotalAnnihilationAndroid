@@ -35,7 +35,9 @@ jobs:
         with:
           path: ~/.cache/ccache
           key: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-${{ github.run_id }}
-          restore-keys: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-
+          restore-keys: |
+            android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-
+            android-arm64-ccache-ndk28-
       - name: Configure native compiler cache
         run: |
           ccache --max-size=2G
@@ -65,16 +67,41 @@ jobs:
           echo "e1da8d9298471ea4ab8c6d48a804c0ac5415f35f30fcf7eba61aa7357e165765  $RUNNER_TEMP/sdl-android.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/sdl-android.zip" SDL3-3.4.16.aar \
             > platforms/android/app/libs/SDL3-3.4.16.aar
-      - name: Build ARM64 debug APK
+      - name: Restore stable device-test signing key
+        shell: bash
+        env:
+          OA_DEVICE_KEYSTORE_BASE64: ${{ secrets.OA_ANDROID_DEVICE_KEYSTORE_BASE64 }}
+          OA_ANDROID_DEVICE_KEY_ALIAS: ${{ secrets.OA_ANDROID_DEVICE_KEY_ALIAS }}
+          OA_ANDROID_DEVICE_KEYSTORE_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEYSTORE_PASSWORD }}
+          OA_ANDROID_DEVICE_KEY_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$OA_DEVICE_KEYSTORE_BASE64"
+          test -n "$OA_ANDROID_DEVICE_KEY_ALIAS"
+          test -n "$OA_ANDROID_DEVICE_KEYSTORE_PASSWORD"
+          test -n "$OA_ANDROID_DEVICE_KEY_PASSWORD"
+          signing_file="$RUNNER_TEMP/oa-device-test-signing.jks"
+          printf '%s' "$OA_DEVICE_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+          echo "OA_ANDROID_DEVICE_SIGNING_FILE=$signing_file" >> "$GITHUB_ENV"
+      - name: Build ARM64 debug and device-test APKs
         working-directory: platforms/android
         env:
           OA_ANDROID_CCACHE: ccache
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
+          OA_ANDROID_DEVICE_KEY_ALIAS: ${{ secrets.OA_ANDROID_DEVICE_KEY_ALIAS }}
+          OA_ANDROID_DEVICE_KEYSTORE_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEYSTORE_PASSWORD }}
+          OA_ANDROID_DEVICE_KEY_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug :app:assembleDeviceTest
       - name: Report native compiler cache
         run: ccache --show-stats --verbose
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug
           path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: total-annihilation-android-arm64-device-test
+          path: platforms/android/app/build/outputs/apk/deviceTest/app-deviceTest.apk
           if-no-files-found: error
           retention-days: 14

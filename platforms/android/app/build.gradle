@@ -60,6 +60,33 @@ android {
         }
     }
 
+    def deviceSigningFile = System.getenv("OA_ANDROID_DEVICE_SIGNING_FILE")
+    def deviceSigningConfigured = deviceSigningFile != null &&
+        !deviceSigningFile.isBlank() &&
+        System.getenv("OA_ANDROID_DEVICE_KEY_ALIAS")?.trim() &&
+        System.getenv("OA_ANDROID_DEVICE_KEYSTORE_PASSWORD")?.trim() &&
+        System.getenv("OA_ANDROID_DEVICE_KEY_PASSWORD")?.trim()
+
+    if (deviceSigningConfigured) {
+        signingConfigs {
+            deviceTest {
+                storeFile file(deviceSigningFile)
+                storePassword System.getenv("OA_ANDROID_DEVICE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("OA_ANDROID_DEVICE_KEY_ALIAS")
+                keyPassword System.getenv("OA_ANDROID_DEVICE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        deviceTest {
+            initWith debug
+            applicationIdSuffix ".device"
+            versionNameSuffix "-device"
+            signingConfig deviceSigningConfigured ? signingConfigs.deviceTest : signingConfigs.debug
+        }
+    }
+
     buildFeatures {
         prefab true
     }
@@ -79,5 +106,8 @@ dependencies {
 tasks.configureEach {
     if (name == "mergeDebugAssets") {
         dependsOn("externalNativeBuildDebug")
+    }
+    if (name == "mergeDeviceTestAssets") {
+        dependsOn("externalNativeBuildDeviceTest")
     }
 }
