@@ -19,8 +19,27 @@ gameplay/multiplayer all stay inside the game.
 Whenever a completed APK build is ready for device testing, always
 publish it to a nightly pre-release and give the user the direct APK
 link — never leave a testable build only as a CI artifact. Each nightly
-states its source commit, CI run, and SHA-256, and notes that the debug
-signing key differs per build (uninstall the previous nightly first).
+states its source commit, CI run, and SHA-256.
+
+### Signing: persistent key, update-in-place (standing instruction)
+
+- The user installs nightlies as in-place updates; uninstall/reinstall
+  on every build is not acceptable.
+- Cause: `build.gradle` declares no `signingConfig`, so each CI run
+  uses a fresh ephemeral debug key and Android rejects the next APK as
+  a signature mismatch.
+- Correction for the next APK build (not yet built): sign every nightly
+  with one persistent key. The keystore lives in GitHub Actions secrets
+  (base64 keystore plus alias/password secrets, decoded by the
+  workflow) — never committed to the repository — with `signingConfigs`
+  in `build.gradle` wired to it and a local-debug fallback.
+- One-time cost: the first persistently-signed nightly needs a single
+  uninstall of the current ephemeral-signed build; after that, every
+  nightly updates in place, preserving app data, preferences and saves.
+- Verify before publishing: confirm the signing-certificate SHA-256
+  fingerprint is identical across consecutive nightlies and record it
+  in the release notes. Until the corrected build lands, nightly notes
+  still say to uninstall the previous build first.
 
 ## Verified project identity (from source, 2026-12-07)
 
