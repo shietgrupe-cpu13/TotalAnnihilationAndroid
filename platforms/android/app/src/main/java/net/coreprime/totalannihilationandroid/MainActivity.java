@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package net.coreprime.totalannihilationandroid;
 
+import android.content.Intent;
 import android.os.Bundle;
 
 import org.libsdl.app.SDLActivity;
@@ -10,15 +11,81 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+/**
+ * The native game activity. The launcher (the MAIN/LAUNCHER entry point)
+ * starts this activity — and only this activity loads the engine library,
+ * through SDLActivity, in the dedicated {@code :game} process.
+ */
 public final class MainActivity extends SDLActivity {
+
+    /** The validated Total Annihilation folder, handed over by the launcher. */
+    public static final String EXTRA_GAME_DIR =
+            "net.coreprime.totalannihilationandroid.extra.GAME_DIR";
+
+    private static final String SESSION_DIR = "launcher";
+    private static final String SESSION_LOG = "game-session.log";
+
     @Override
     protected void onCreate(Bundle state) {
+        appendSessionLine("start");
         try {
             copyEngineAssets("");
         } catch (IOException error) {
             throw new IllegalStateException("Unable to prepare engine resources", error);
         }
         super.onCreate(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        appendSessionLine("destroyed");
+        super.onDestroy();
+    }
+
+    /**
+     * The folder the launcher validated becomes the engine's {@code
+     * --game-dir} argument, the highest-priority folder in the engine's own
+     * resolution order. Without it, the engine falls back to its remembered
+     * folder exactly as on desktop.
+     */
+    @Override
+    protected String[] getArguments() {
+        try {
+            Intent intent = getIntent();
+            String gameDir = intent == null ? null : intent.getStringExtra(EXTRA_GAME_DIR);
+            if (gameDir != null && !gameDir.isEmpty()) {
+                return new String[]{"--game-dir", gameDir};
+            }
+        } catch (Exception ignored) {
+            // Fall through to the engine's own folder resolution.
+        }
+        return super.getArguments();
+    }
+
+    /**
+     * Records this session's start (and, on a clean exit, its destruction)
+     * so the launcher can tell a clean exit from a native crash afterwards:
+     * a crash kills this process before the {@code destroyed} line is
+     * written. Best-effort only; it must never block the game from starting.
+     */
+    private void appendSessionLine(String kind) {
+        try {
+            File dir = new File(getFilesDir(), SESSION_DIR);
+            if (!dir.isDirectory()) {
+                dir.mkdirs();
+            }
+            File log = new File(dir, SESSION_LOG);
+            FileOutputStream out = new FileOutputStream(log, true);
+            try {
+                String line = kind + " " + System.currentTimeMillis()
+                        + " pid=" + android.os.Process.myPid() + "\n";
+                out.write(line.getBytes("UTF-8"));
+            } finally {
+                out.close();
+            }
+        } catch (Exception ignored) {
+            // The game starts regardless of its session diary.
+        }
     }
 
     private void copyEngineAssets(String relative) throws IOException {

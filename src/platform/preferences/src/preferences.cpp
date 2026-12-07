@@ -26,6 +26,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 #endif
+#ifdef __ANDROID__
+#include <SDL3/SDL_filesystem.h>
+#endif
 
 namespace oa::platform::preferences {
 void restore_music_defaults(MusicOptions& options) noexcept {
@@ -130,6 +133,46 @@ std::filesystem::path documents_directory() {
     if (FAILED(result))
         throw std::runtime_error("Documents directory unavailable");
     return std::filesystem::path(directory.data());
+}
+#elif defined(__ANDROID__)
+namespace {
+
+/// The app-private folder SDL reports for this application: the internal
+/// files directory, which always exists and is writable. Android has no
+/// HOME for the XDG lookup in the branch below ("user home directory
+/// unavailable for the preferences folder"), so on Android the preferences
+/// file, the data folder and the player's own folder all live beside SDL's
+/// pref path.
+std::filesystem::path android_application_folder() {
+    char* pref = SDL_GetPrefPath("coreprime", "open-annihilation");
+    if (pref != nullptr) {
+        std::string text(pref);
+        SDL_free(pref);
+        if (!text.empty())
+            return std::filesystem::path(text);
+    }
+    char* base = SDL_GetBasePath();
+    if (base != nullptr) {
+        std::string text(base);
+        SDL_free(base);
+        if (!text.empty())
+            return std::filesystem::path(text) / "open-annihilation";
+    }
+    throw std::runtime_error("Android application folder unavailable for the preferences folder");
+}
+
+} // namespace
+
+std::filesystem::path default_file() {
+    return android_application_folder() / "preferences.conf";
+}
+
+std::filesystem::path data_directory() {
+    return android_application_folder();
+}
+
+std::filesystem::path documents_directory() {
+    return android_application_folder();
 }
 #else
 namespace {

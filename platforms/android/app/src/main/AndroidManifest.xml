@@ -1,20 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Direct filesystem access to the player's own Total Annihilation
+         folder: the native engine reads plain files, which scoped storage
+         otherwise hides. Sideloaded builds grant this in Settings; the
+         launcher also keeps a Storage Access Framework picker as fallback. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
     <application
         android:allowBackup="false"
         android:label="Total Annihilation"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+
+        <!-- The entry point. A plain Activity: it never loads the native
+             engine library, so it stays reachable after a native crash. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".LauncherActivity"
             android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|uiMode|density|locale|layoutDirection|fontScale|screenLayout|navigation"
             android:exported="true"
-            android:screenOrientation="landscape">
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The SDL game. Only PLAY starts it, and it runs in its own
+             process so a native failure cannot take the launcher down. -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|keyboard|keyboardHidden|screenSize|smallestScreenSize|uiMode|density|locale|layoutDirection|fontScale|screenLayout|navigation"
+            android:exported="false"
+            android:process=":game"
+            android:screenOrientation="sensorLandscape" />
+
+        <!-- Serves the launcher-built diagnostics ZIPs to the share sheet. -->
+        <provider
+            android:name=".DiagnosticsProvider"
+            android:authorities="net.coreprime.totalannihilationandroid.diagnostics"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

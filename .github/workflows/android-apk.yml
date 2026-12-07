@@ -50,6 +50,9 @@ jobs:
           echo "e1da8d9298471ea4ab8c6d48a804c0ac5415f35f30fcf7eba61aa7357e165765  $RUNNER_TEMP/sdl-android.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/sdl-android.zip" SDL3-3.4.16.aar \
             > platforms/android/app/libs/SDL3-3.4.16.aar
+      - name: Run launcher unit tests
+        working-directory: platforms/android
+        run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build ARM64 debug APK
         working-directory: platforms/android
         run: gradle --no-daemon --stacktrace :app:assembleDebug

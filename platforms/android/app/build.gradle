@@ -64,6 +64,7 @@ android {
 
 dependencies {
     implementation files("libs/SDL3-3.4.16.aar")
+    testImplementation "junit:junit:4.13.2"
 }
 
 tasks.configureEach {

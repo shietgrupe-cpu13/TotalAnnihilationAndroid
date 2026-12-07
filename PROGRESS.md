@@ -1,0 +1,107 @@
+# TotalAnnihilationAndroid — progress
+
+Last updated: 2026-12-07 (Asia/Manila)
+Repository: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid
+Upstream: https://github.com/open-annihilation/open-annihilation
+Branch: `android-development`
+Android package: `net.coreprime.totalannihilationandroid`
+Native library: `libmain.so` on Android (CMake target `oa-game`, `OUTPUT_NAME main`)
+
+## Objective
+
+A stable Android port of Open Annihilation with a minimal, independently
+recoverable launcher in front of the untouched in-game experience:
+original settings, game library, mods, maps, languages, save/load and
+gameplay/multiplayer all stay inside the game.
+
+## Verified project identity (from source, 2026-12-07)
+
+- Gradle root `platforms/android`, module `:app`; `compileSdk 36`,
+  `minSdk 23`, NDK `28.2.13676358`, ABI `arm64-v8a`, external CMake build of
+  the root `CMakeLists.txt` targeting `oa-game` with `-DOA_REQUIRE_GAME=ON`,
+  `-DOA_NATIVE_FOLDER_DIALOG=OFF`, `-DOA_PROCESS_SPAWNING=OFF`.
+- Engine arguments reach `SDL_main` through SDLActivity's `getArguments()`;
+  `--game-dir` is the engine's highest-priority folder resolution step
+  (`src/app/game_directory.cpp`).
+- A playable folder holds `.hpi` / `.ufo` / `.ccx` / `rev31.gp3` archives;
+  required resources live inside `totala1.hpi`.
+- CI: `.github/workflows/android-apk.yml` ("Android ARM64 APK"), JDK 17,
+  Gradle 8.13, pinned SDL 3.4.16 AAR by SHA-256.
+
+## Launcher redesign (this change)
+
+- New `LauncherActivity` (`platforms/android/app`, plain `android.app.Activity`)
+  holds MAIN/LAUNCHER. It never loads the native engine library: rendering
+  its interface, validating files and sharing diagnostics use no SDL and no
+  JNI. Only **PLAY** starts the game.
+- `MainActivity` (SDLActivity) is preserved as the native game activity,
+  now `exported=false` and running in its own `:game` process, so a native
+  crash cannot take the launcher down. It receives the validated folder as
+  `--game-dir` via `getArguments()` and records start/destroyed markers in
+  `files/launcher/game-session.log`.
+- Exactly three actions: **PLAY** (disabled until validation passes),
+  **LOCATE GAME FILES**, **SHARE DIAGNOSTICS** — plus validation status,
+  selected folder and build version text. No settings screens in the
+  launcher; upstream in-game settings are untouched.
+- File handling (RA3-Native-inspired, reference only): persisted selection
+  in launcher preferences; RA3-style storage-root enumeration (internal
+  storage, then StorageManager volumes, then `/storage/*`) and bounded
+  breadth-first auto-discovery (depth 3, 20 000-folder cap, dot-folders and
+  `Android/` skipped, `totala1.hpi` preferred). All-files access
+  (`MANAGE_EXTERNAL_STORAGE`) is the primary direct-filesystem path for
+  sideloaded builds; the SAF tree picker (`ACTION_OPEN_DOCUMENT_TREE` with
+  persistable permission) is the fallback locator, mapped to a real device
+  path for the engine.
+- Diagnostics begin in the launcher (bounded rotating log in
+  `files/launcher/launcher.log`, independent of the engine). SHARE builds a
+  small ZIP (report with redacted paths, launcher logs, game-session log —
+  so previous crashed sessions are included) and shares it through a
+  framework-only `DiagnosticsProvider`.
+
+## TALogs issues addressed
+
+- **User home unavailable for preferences:** `preferences.cpp`'s
+  non-Windows branch required `$HOME` (XDG), which Android does not provide.
+  Added an `__ANDROID__` branch using `SDL_GetPrefPath` (internal files
+  directory) for the preferences file, data folder and documents folder;
+  `oa-platform-preferences` links `SDL3::SDL3` on Android only.
+- **Document-picker delivery crash:** the picker result is null-checked
+  (`data == null`, `data.getData() == null`, cancelled result) before any
+  use; no extras bundle is dereferenced.
+- **No confirmation after folder selection:** a valid pick shows
+  "Game files confirmed: N archive(s), including totala1.hpi"; an invalid
+  one names exactly what is missing.
+- **SDLActivity lifecycle interrupted by picking:** picking now happens in
+  the launcher activity while the game is not running; the game activity
+  is separate and never recreated by picker results.
+- **Native startup failures invisible:** the handoff is logged; leftover
+  `start` markers without `destroyed` are detected on the next launcher
+  visit and surfaced ("previous game session ended unexpectedly") with the
+  launcher fully usable. Successful rendering evidence still requires a
+  device run — SDL/renderer init alone is not claimed as gameplay.
+- **Revoked permission / moved folder:** the stored selection is
+  re-validated on every resume; PLAY disables itself when validation fails.
+
+## Tests
+
+- Host JVM unit tests (`GameFilesTest`, JUnit 4) cover archive recognition,
+  validation outcomes, discovery preference/depth/skip rules,
+  tree-document-id → device-path mapping (including unmappable provider
+  ids), path redaction and incomplete-session detection. CI runs
+  `:app:testDebugUnitTest` before the APK build.
+- CI results for this change: see the "Android ARM64 APK" run on
+  `android-development` (unit tests + ARM64 debug APK artifact).
+- **Not yet verified:** on-device launch, actual rendering/gameplay, crash
+  recovery and repeated launches. No device was attached during
+  development; none of that is claimed.
+
+## Known remaining work
+
+- Device verification pass (Poco/emulator): install APK, grant all-files
+  access, auto-discovery, PLAY into real rendering, force a native failure
+  and confirm launcher recovery + diagnostics share.
+- The in-engine Game files screen/importer (upstream shared code) still
+  exists inside the game and is untouched; deciding how the launcher flow
+  and the in-engine screen coexist on first run is a follow-up.
+- `docs/android/PORT_STATUS.md` predates this work and overstates what was
+  missing; refresh it after the first verified device run.
