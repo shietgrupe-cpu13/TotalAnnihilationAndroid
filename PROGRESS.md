@@ -82,6 +82,22 @@ states its source commit, CI run, and SHA-256.
   three uploads share one name; verify by size/modtime). Public-link
   downloads still return the sign-in page.
 
+### Compaction checkpoint — 12:45 AM Asia/Manila (standing instruction)
+
+- At 12:45 AM Asia/Manila, compact. Before compacting, ensure this
+  file's checkpoint below is current and pushed to GitHub
+  (`android-development`) so the work resumes cleanly afterwards.
+- Checkpoint 2026-12-08 00:08 Manila: first device performance
+  measurement recorded above (build 27 / `bd5f7084`, ~119 FPS
+  presentation in Legacy 3D early-game Canal Crossing; Full 3D falls
+  back in-match — turned-view graphics device could not be made).
+  TALogs fetched via rclone `gdrive:TALogs`.
+- Pending the user's go-ahead (no build started yet): next APK build
+  uses persistent signing (update-in-place installs) and is released
+  as `TA01.apk` on nightly — the `TA##` counter starts there.
+- Next measurements wanted: large battle (100+ units); Full 3D vs
+  Legacy 3D once the turned-view device works on Android.
+
 ## Verified project identity (from source, 2026-12-07)
 
 - Gradle root `platforms/android`, module `:app`; `compileSdk 36`,
