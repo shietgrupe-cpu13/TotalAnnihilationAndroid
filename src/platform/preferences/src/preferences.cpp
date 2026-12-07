@@ -151,13 +151,9 @@ std::filesystem::path android_application_folder() {
         if (!text.empty())
             return std::filesystem::path(text);
     }
-    char* base = SDL_GetBasePath();
-    if (base != nullptr) {
-        std::string text(base);
-        SDL_free(base);
-        if (!text.empty())
-            return std::filesystem::path(text) / "open-annihilation";
-    }
+    const char* base = SDL_GetBasePath();
+    if (base != nullptr && base[0] != '\0')
+        return std::filesystem::path(base) / "open-annihilation";
     throw std::runtime_error("Android application folder unavailable for the preferences folder");
 }
 
