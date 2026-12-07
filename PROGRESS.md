@@ -41,6 +41,16 @@ states its source commit, CI run, and SHA-256.
   in the release notes. Until the corrected build lands, nightly notes
   still say to uninstall the previous build first.
 
+### Release APK name: `TA##.apk`
+
+- Every nightly APK asset is named `TA##.apk` (never the generic
+  `app-debug.apk`): `##` is the build number (`TA_BUILD_NUMBER`, the
+  CI run number already shown in the launcher), zero-padded to at
+  least two digits — e.g. `TA07.apk`, `TA42.apk`, `TA118.apk`.
+- The release title/notes keep the source commit, CI run link,
+  signing-certificate fingerprint and SHA-256 alongside the file name,
+  so the user can tell exactly which test build they installed.
+
 ## Verified project identity (from source, 2026-12-07)
 
 - Gradle root `platforms/android`, module `:app`; `compileSdk 36`,
