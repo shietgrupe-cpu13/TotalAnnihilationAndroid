@@ -44,9 +44,18 @@ states its source commit, CI run, and SHA-256.
 ### Release APK name: `TA##.apk`
 
 - Every nightly APK asset is named `TA##.apk` (never the generic
-  `app-debug.apk`): `##` is the build number (`TA_BUILD_NUMBER`, the
-  CI run number already shown in the launcher), zero-padded to at
-  least two digits — e.g. `TA07.apk`, `TA42.apk`, `TA118.apk`.
+  `app-debug.apk`): `##` is a simple sequential test-build counter
+  for published nightlies — `TA01.apk`, `TA02.apk`, … zero-padded to
+  at least two digits (`TA100.apk` after `TA99.apk`).
+- The counter starts at `TA01` with the first persistently-signed
+  build and increases by one per published nightly. It is the
+  user-facing test sequence, independent of the CI run number /
+  `TA_BUILD_NUMBER` shown in the launcher (both are still recorded in
+  the release notes for traceability). CI-only or failed runs do not
+  consume a number, and the earlier `app-debug.apk` nightlies do not
+  count.
+- Counter: last published `TA##` is none yet — the next nightly is
+  `TA01.apk`. Update this line after every published nightly.
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
