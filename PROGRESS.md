@@ -39,6 +39,10 @@ gameplay/multiplayer all stay inside the game.
   preserved. Device diagnostics shared by the user confirm the flow; the
   original ZIP could not be downloaded programmatically (Drive requires
   sign-in), so the milestone rests on the user's verified summary above.
+- Follow-up (same day): gameplay orientation forced to landscape. SDL's
+  default `setOrientationBis` derives orientation from the first window
+  size and could rotate the game to portrait on an upright phone;
+  `MainActivity` now overrides it to always request sensor landscape.
 
 ## Launcher redesign (this change)
 

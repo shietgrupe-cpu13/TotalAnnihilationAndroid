@@ -2,6 +2,7 @@
 package net.coreprime.totalannihilationandroid;
 
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 
 import org.libsdl.app.SDLActivity;
@@ -43,6 +44,17 @@ public final class MainActivity extends SDLActivity {
     protected void onDestroy() {
         appendSessionLine("destroyed");
         super.onDestroy();
+    }
+
+    /**
+     * The game is landscape, full stop. SDLActivity's default picks the
+     * orientation from the first window size, so a phone held upright at
+     * launch rotates the game to portrait despite the manifest; override it
+     * to always request sensor landscape (either landscape side).
+     */
+    @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
     }
 
     /**
