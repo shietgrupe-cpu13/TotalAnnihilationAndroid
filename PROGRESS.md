@@ -103,6 +103,46 @@ gameplay/multiplayer all stay inside the game.
 - The report also records the build number (CI run number locally
   "local") and the checkout git SHA via generated `BuildConfig` fields.
 
+## Gameplay performance diagnostics (2026-12-07)
+
+Objective: measured FPS on the POCO X7 Pro (Mali-G720 MC7), stable 30 FPS
+first, then 60 where the device allows — with no fabricated numbers.
+
+- **TALogs access:** the latest device diagnostics ZIP on Google Drive
+  could not be downloaded from the build environment (Drive returns a
+  sign-in page; no TALogs folder exists on E: either). Measurement
+  therefore starts from source evidence plus the user's verified device
+  summary, and the next TALogs share carries the data below.
+- **New frame recorder** (`FramePerfRecorder`, game process only): driven
+  by Choreographer vsync callbacks, it appends one line per 10 s window
+  to `files/launcher/perf.log` — frames, span, avg FPS, avg ms, 1% low
+  FPS, P95/P99 frame ms, stutter counts (>50 ms, >100 ms), worst frame,
+  cumulative average, and a PSS memory sample. Pauses/background gaps are
+  excluded as discontinuities. Cost during gameplay: one timestamp diff
+  per vsync plus a ~150-byte append every 10 s; no engine hooks.
+  `GameFrameStats` holds the pure math (ring buffer, nearest-rank
+  percentiles, worst-1% low) with host unit tests.
+- **SHARE DIAGNOSTICS** now includes `perf.log` whole and the newest 12
+  windows verbatim in `report.txt` under "gameplay performance".
+- **Existing native evidence** (already harvested): the engine log's
+  timing marks (`window first frame`, `screen main menu first frame`,
+  spans for mounting/fonts/sources/sounds), archive mounts, audio init,
+  and renderer/acceleration-status lines identifying the asked/active
+  renderer (`full-3d` vs `legacy-3d`, incl. fallbacks) and GPU lines.
+- **Benchmark paths on Android:** the engine's `--bench` stage timers
+  and benchmark suite exist, but the suite spawns child processes
+  (`OA_PROCESS_SPAWNING=OFF` here), so single `--bench` runs or sustained
+  real gameplay windows are the device path. Full 3D vs Legacy 3D is
+  compared by toggling the in-game renderer setting
+  (`open-annihilation.renderer`) and replaying the same scene.
+- **Device measurement plan (next TALogs):** main menu idle ~60 s;
+  Canal Crossing skirmish growing to a large battle; record settings,
+  battery/thermal state notes with each share. Optimization targets
+  only what those measurements confirm; the 30→60 FPS path is decided
+  by the numbers, not assumed.
+- Status: recorder implemented and CI-verified (unit tests + APK);
+  first device measurements pending the next diagnostics share.
+
 ## TALogs issues addressed
 
 - **User home unavailable for preferences:** `preferences.cpp`'s
@@ -157,6 +197,9 @@ gameplay/multiplayer all stay inside the game.
   `native-log.txt`, `logcat.txt`, the digest sections and
   "native preferences file: present"; force a native failure and confirm
   launcher recovery evidence.
+- Performance: run the measurement plan above (menu, Canal Crossing,
+  large battle; Full 3D vs Legacy 3D) and optimize only confirmed
+  bottlenecks from the resulting `perf.log` windows.
 - The in-engine Game files screen/importer (upstream shared code) still
   exists inside the game and is untouched; deciding how the launcher flow
   and the in-engine screen coexist on first run is a follow-up.

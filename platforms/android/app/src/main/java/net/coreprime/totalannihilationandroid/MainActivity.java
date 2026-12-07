@@ -28,9 +28,17 @@ public final class MainActivity extends SDLActivity {
 
     private static boolean javaCrashMarkerInstalled;
 
+    private FramePerfRecorder perfRecorder;
+
     @Override
     protected void onCreate(Bundle state) {
         installJavaCrashMarker();
+        try {
+            perfRecorder = new FramePerfRecorder(
+                    new File(new File(getFilesDir(), SESSION_DIR), "perf.log"));
+        } catch (Exception ignored) {
+            perfRecorder = null;
+        }
         appendSessionLine("start");
         try {
             copyEngineAssets("");
@@ -38,6 +46,22 @@ public final class MainActivity extends SDLActivity {
             throw new IllegalStateException("Unable to prepare engine resources", error);
         }
         super.onCreate(state);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (perfRecorder != null) {
+            perfRecorder.start();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        if (perfRecorder != null) {
+            perfRecorder.stop();
+        }
+        super.onPause();
     }
 
     @Override

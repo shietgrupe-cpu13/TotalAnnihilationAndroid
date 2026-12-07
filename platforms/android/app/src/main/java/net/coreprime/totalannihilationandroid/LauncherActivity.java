@@ -450,6 +450,7 @@ public final class LauncherActivity extends Activity {
             addFileEntry(zip, LAUNCHER_LOG, new File(launcherDir, LAUNCHER_LOG));
             addFileEntry(zip, LAUNCHER_LOG_PREVIOUS, new File(launcherDir, LAUNCHER_LOG_PREVIOUS));
             addFileEntry(zip, GAME_SESSION_LOG, new File(launcherDir, GAME_SESSION_LOG));
+            addFileEntry(zip, "perf.log", new File(launcherDir, "perf.log"));
             // The engine's own log (stdout+stderr under files/logs) persists
             // across a native crash because the streams are unbuffered; the
             // newest two files travel tail-capped.
@@ -597,6 +598,21 @@ public final class LauncherActivity extends Activity {
             report.append(GameFiles.nativeLogDigest(readTailLogLines(newest, 512 * 1024)));
         } else {
             report.append("newest native log: none\n");
+        }
+        report.append("--- gameplay performance (frame recorder windows) ---\n");
+        List<String> perfLines = new ArrayList<>();
+        for (String line : readTailLogLines(new File(launcherFolder(), "perf.log"), 256 * 1024)) {
+            if (!line.trim().isEmpty()) {
+                perfLines.add(line.trim());
+            }
+        }
+        if (perfLines.isEmpty()) {
+            report.append("(no perf.log yet — play a session, then share again)\n");
+        } else {
+            int from = Math.max(0, perfLines.size() - 12);
+            for (int i = from; i < perfLines.size(); i++) {
+                report.append(perfLines.get(i)).append("\n");
+            }
         }
         return report.toString();
     }
