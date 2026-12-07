@@ -14,6 +14,14 @@ recoverable launcher in front of the untouched in-game experience:
 original settings, game library, mods, maps, languages, save/load and
 gameplay/multiplayer all stay inside the game.
 
+## Delivery rule (standing instruction)
+
+Whenever a completed APK build is ready for device testing, always
+publish it to a nightly pre-release and give the user the direct APK
+link — never leave a testable build only as a CI artifact. Each nightly
+states its source commit, CI run, and SHA-256, and notes that the debug
+signing key differs per build (uninstall the previous nightly first).
+
 ## Verified project identity (from source, 2026-12-07)
 
 - Gradle root `platforms/android`, module `:app`; `compileSdk 36`,
