@@ -60,6 +60,22 @@ states its source commit, CI run, and SHA-256.
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
 
+### Log source: Google Drive "TALogs" (standing instruction)
+
+- When the user says to fetch/check logs, TALogs means the diagnostics
+  ZIP(s) on the user's Google Drive (the "TALogs" uploads) — that is
+  the canonical source. Do not expect a local TALogs folder on `E:\`
+  (none exists) and do not treat `adb` as the primary source unless a
+  device is actually attached.
+- Download the ZIP to `E:\Temp`, extract, and inspect `report.txt`,
+  `perf.log`, `native-log.txt`, `logcat.txt` and `game-session.log`;
+  record which TALogs file/build (from `report.txt`) was analyzed.
+- The Drive link must be shared as "anyone with the link": an earlier
+  attempt returned a Drive sign-in page (401) instead of the ZIP. If a
+  fetch returns an HTML sign-in page, say so and ask the user to fix
+  the sharing or attach the file directly — never claim logs were
+  checked when the download failed.
+
 ## Verified project identity (from source, 2026-12-07)
 
 - Gradle root `platforms/android`, module `:app`; `compileSdk 36`,
