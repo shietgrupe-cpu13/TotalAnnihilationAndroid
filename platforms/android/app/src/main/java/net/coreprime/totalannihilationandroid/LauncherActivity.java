@@ -26,15 +26,18 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -447,8 +450,79 @@ public final class LauncherActivity extends Activity {
             addFileEntry(zip, LAUNCHER_LOG, new File(launcherDir, LAUNCHER_LOG));
             addFileEntry(zip, LAUNCHER_LOG_PREVIOUS, new File(launcherDir, LAUNCHER_LOG_PREVIOUS));
             addFileEntry(zip, GAME_SESSION_LOG, new File(launcherDir, GAME_SESSION_LOG));
+            // The engine's own log (stdout+stderr under files/logs) persists
+            // across a native crash because the streams are unbuffered; the
+            // newest two files travel tail-capped.
+            List<File> nativeLogs = GameFiles.newestNativeLogs(
+                    new File(getFilesDir(), "logs"), 2);
+            if (!nativeLogs.isEmpty()) {
+                addTailEntry(zip, "native-log.txt", nativeLogs.get(0));
+            }
+            if (nativeLogs.size() > 1) {
+                addTailEntry(zip, "native-log-prev.txt", nativeLogs.get(1));
+            }
+            // Own-UID logcat, captured only now (on SHARE): SDL/stderr tail
+            // plus fatal-signal and tombstone headers from a crashed :game
+            // process, which the log file cannot contain.
+            String logcat = dumpLogcat();
+            if (logcat != null && !logcat.isEmpty()) {
+                addEntry(zip, "logcat.txt", logcat.getBytes("UTF-8"));
+            }
         }
         return zipFile;
+    }
+
+    private void addTailEntry(ZipOutputStream zip, String name, File file) throws IOException {
+        if (file == null || !file.isFile()) {
+            return;
+        }
+        byte[] tail = GameFiles.readTail(file, MAX_DIAGNOSTIC_ENTRY_BYTES);
+        String text = new String(tail, "UTF-8");
+        if (file.length() > MAX_DIAGNOSTIC_ENTRY_BYTES) {
+            int firstBreak = text.indexOf('\n');
+            if (firstBreak >= 0) {
+                text = text.substring(firstBreak + 1);
+            }
+        }
+        addEntry(zip, name, text.getBytes("UTF-8"));
+    }
+
+    /**
+     * Dumps this app's own recent logcat (same UID, so the :game process's
+     * lines are visible) bounded to the last few thousand lines and about a
+     * megabyte. Returns null when logcat is unavailable on this device.
+     */
+    private String dumpLogcat() {
+        Process process = null;
+        try {
+            process = new ProcessBuilder(
+                    "logcat", "-d", "-v", "threadtime", "-b", "main,system,crash", "-t", "6000")
+                    .redirectErrorStream(true)
+                    .start();
+            StringBuilder out = new StringBuilder();
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), "UTF-8"));
+            String line;
+            int maxChars = MAX_DIAGNOSTIC_ENTRY_BYTES;
+            while ((line = reader.readLine()) != null) {
+                out.append(line).append('\n');
+                if (out.length() > maxChars) {
+                    out.delete(0, out.length() - maxChars);
+                }
+            }
+            boolean finished = process.waitFor(15, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroy();
+                appendLog("logcat dump timed out; keeping what was read");
+            }
+            return out.length() == 0 ? null : out.toString();
+        } catch (Exception error) {
+            appendLog("logcat unavailable: " + error);
+            if (process != null) {
+                process.destroy();
+            }
+            return null;
+        }
     }
 
     private void addFileEntry(ZipOutputStream zip, String name, File file) throws IOException {
@@ -483,6 +557,8 @@ public final class LauncherActivity extends Activity {
         report.append("Total Annihilation Android — launcher diagnostics\n");
         report.append("generated: ").append(now()).append("\n");
         report.append("app version: ").append(versionText()).append("\n");
+        report.append("build number: ").append(BuildConfig.TA_BUILD_NUMBER).append("\n");
+        report.append("git sha: ").append(BuildConfig.TA_GIT_SHA).append("\n");
         report.append("device: ").append(deviceSummary()).append("\n");
         report.append("all-files access: ").append(hasDirectAccess() ? "granted" : "not granted").append("\n");
         File dir = selectedDir;
@@ -498,24 +574,53 @@ public final class LauncherActivity extends Activity {
         report.append("launcher log lines kept: ").append(readTailLines(launcherLogFile(), 400).size()).append("\n");
         File engineDir = new File(getFilesDir(), "engine");
         report.append("engine assets folder: ").append(engineDir.isDirectory() ? "present" : "absent").append("\n");
-        report.append("native preferences file present: ")
-                .append(preferencesFilePresent() ? "yes" : "no").append("\n");
+        // SDL's Android pref path is the internal files directory itself
+        // (SDL_SYS_GetPrefPath appends only a slash), so the engine's
+        // preferences file is files/preferences.conf and its logs folder is
+        // files/logs — not a per-vendor subdirectory.
+        File preferencesFile = new File(getFilesDir(), "preferences.conf");
+        if (preferencesFile.isFile()) {
+            report.append("native preferences file: present (")
+                    .append(preferencesFile.length()).append(" bytes)\n");
+            report.append("native preferences stored game-directory key: ")
+                    .append(GameFiles.containsText(preferencesFile, "open-annihilation.game-directory")
+                            ? "yes" : "no").append("\n");
+        } else {
+            report.append("native preferences file: absent\n");
+        }
+        List<File> nativeLogs = GameFiles.newestNativeLogs(new File(getFilesDir(), "logs"), 1);
+        if (!nativeLogs.isEmpty()) {
+            File newest = nativeLogs.get(0);
+            report.append("newest native log: ").append(newest.getName())
+                    .append(" (").append(newest.length()).append(" bytes)\n");
+            report.append("--- native log digest ---\n");
+            report.append(GameFiles.nativeLogDigest(readTailLogLines(newest, 512 * 1024)));
+        } else {
+            report.append("newest native log: none\n");
+        }
         return report.toString();
     }
 
-    private boolean preferencesFilePresent() {
-        File files = getFilesDir();
-        String[] candidates = {
-                "coreprime/open-annihilation/preferences.conf",
-                "open-annihilation/preferences.conf",
-                ".config/open-annihilation/preferences.conf",
-        };
-        for (String candidate : candidates) {
-            if (new File(files, candidate).isFile()) {
-                return true;
+    /** Decodes the tail of {@code file}, dropping a partial first line. */
+    private List<String> readTailLogLines(File file, int maxBytes) {
+        List<String> lines = new ArrayList<>();
+        try {
+            byte[] tail = GameFiles.readTail(file, maxBytes);
+            String text = new String(tail, "UTF-8");
+            if (file.length() > maxBytes) {
+                int firstBreak = text.indexOf('\n');
+                if (firstBreak >= 0) {
+                    text = text.substring(firstBreak + 1);
+                }
             }
+            String[] split = text.split("\n");
+            for (String line : split) {
+                lines.add(line);
+            }
+        } catch (Exception ignored) {
+            // An unreadable native log digests as empty.
         }
-        return false;
+        return lines;
     }
 
     // ------------------------------------------------------------ refresh

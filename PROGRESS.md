@@ -28,6 +28,18 @@ gameplay/multiplayer all stay inside the game.
 - CI: `.github/workflows/android-apk.yml` ("Android ARM64 APK"), JDK 17,
   Gradle 8.13, pinned SDL 3.4.16 AAR by SHA-256.
 
+## Verified device milestone (2026-12-07)
+
+- TotalAnnihilationAndroid launched successfully on a real POCO X7 Pro.
+- Independent launcher works; All Files Access works; automatic game-file
+  discovery works (30 archives validated, including `totala1.hpi`).
+- Native game handoff works; the game activity ran ~140 seconds and the
+  launcher reopened successfully afterwards; diagnostics sharing works.
+- The dedicated `:game` process architecture works as designed and is
+  preserved. Device diagnostics shared by the user confirm the flow; the
+  original ZIP could not be downloaded programmatically (Drive requires
+  sign-in), so the milestone rests on the user's verified summary above.
+
 ## Launcher redesign (this change)
 
 - New `LauncherActivity` (`platforms/android/app`, plain `android.app.Activity`)
@@ -57,6 +69,35 @@ gameplay/multiplayer all stay inside the game.
   small ZIP (report with redacted paths, launcher logs, game-session log —
   so previous crashed sessions are included) and shares it through a
   framework-only `DiagnosticsProvider`.
+
+## Native diagnostics restoration
+
+- The engine already persists its stdout/stderr (unbuffered) to
+  `files/logs/open-annihilation-<stamp>.log` via
+  `oa::platform::log_files` under SDL's pref path. The launcher now
+  harvests the newest two such logs (tail-capped at 1 MiB each) into the
+  diagnostics ZIP as `native-log.txt` / `native-log-prev.txt`, so native
+  evidence survives a crash of the `:game` process.
+- `report.txt` gains a bounded digest of the newest native log: timing
+  marks, first-frame evidence, archive-mount lines, renderer/GPU lines,
+  audio lines, error/fatal lines and any `bench: RESULT/SEGMENT` lines
+  (the engine's benchmark output; no per-frame instrumentation was added,
+  keeping gameplay overhead at zero).
+- At SHARE time only, the launcher also dumps its own-UID logcat
+  (`logcat -d`, main/system/crash buffers, last 6000 lines, ~1 MiB tail)
+  as `logcat.txt` — fatal-signal and tombstone headers from a crashed game
+  process live there, not in the log file. No Java-side capture runs
+  during gameplay beyond the existing session markers, plus a one-time
+  uncaught-exception marker in the game activity.
+- **Preferences mystery solved:** SDL's Android `GetPrefPath` returns the
+  internal files directory itself (org/app ignored), so the engine's
+  preferences file is `files/preferences.conf` — the earlier report
+  checked invented subpaths and wrongly said "absent". The report now
+  checks the real location (existence, size, and whether the stored
+  game-directory key is present, without dumping values). Settings
+  therefore persist across launches in app-private storage.
+- The report also records the build number (CI run number locally
+  "local") and the checkout git SHA via generated `BuildConfig` fields.
 
 ## TALogs issues addressed
 
@@ -98,15 +139,20 @@ gameplay/multiplayer all stay inside the game.
 - The upstream "Portable build" workflow fails at its Configure step
   (AccessKit not bootstrapped, `cmake/OaAccessKit.cmake`) on this branch
   and on `main` alike; pre-existing and unrelated to this change.
-- **Not yet verified:** on-device launch, actual rendering/gameplay, crash
-  recovery and repeated launches. No device was attached during
-  development; none of that is claimed.
+- **Verified on device (2026-12-07, POCO X7 Pro):** launcher, All Files
+  Access, auto-discovery (30 archives incl. `totala1.hpi`), native handoff,
+  ~140 s game session, launcher reopen, diagnostics sharing. Still to
+  exercise deliberately: a forced native crash (launcher recovery +
+  `logcat.txt`/incomplete-session evidence) and repeated launches; and
+  re-sharing diagnostics to confirm the restored native-log entries and
+  the corrected preferences-file detection.
 
 ## Known remaining work
 
-- Device verification pass (Poco/emulator): install APK, grant all-files
-  access, auto-discovery, PLAY into real rendering, force a native failure
-  and confirm launcher recovery + diagnostics share.
+- Device follow-up: re-share diagnostics from the POCO X7 Pro and confirm
+  `native-log.txt`, `logcat.txt`, the digest sections and
+  "native preferences file: present"; force a native failure and confirm
+  launcher recovery evidence.
 - The in-engine Game files screen/importer (upstream shared code) still
   exists inside the game and is untouched; deciding how the launcher flow
   and the in-engine screen coexist on first run is a follow-up.

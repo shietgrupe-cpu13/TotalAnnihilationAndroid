@@ -254,10 +254,10 @@ public final class GameFiles {
     }
 
     /**
-     * Whether the game session log ends mid-session: a {@code start} line
-     * with no later {@code destroyed} line. A native crash kills the game
-     * process before it can write {@code destroyed}, which is how the
-     * launcher recognises an unclean exit on the next visit.
+     * Whether {@code lines} end mid-session: a {@code start} line with no
+     * later {@code destroyed} line. A native crash kills the game process
+     * before it can write {@code destroyed}, which is how the launcher
+     * recognises an unclean exit on the next visit.
      */
     public static boolean hasIncompleteSession(List<String> lines) {
         if (lines == null || lines.isEmpty()) {
@@ -275,5 +275,213 @@ public final class GameFiles {
             }
         }
         return started;
+    }
+
+    // ------------------------------------------------------- native logs
+
+    /** The engine's own log file names: {@code open-annihilation-<stamp>.log}. */
+    private static final String NATIVE_LOG_PREFIX = "open-annihilation-";
+    private static final String NATIVE_LOG_SUFFIX = ".log";
+
+    public static boolean isNativeLogName(String name) {
+        return name != null
+                && name.startsWith(NATIVE_LOG_PREFIX)
+                && name.endsWith(NATIVE_LOG_SUFFIX)
+                && name.length() > NATIVE_LOG_PREFIX.length() + NATIVE_LOG_SUFFIX.length();
+    }
+
+    /**
+     * The newest native engine logs in {@code logsDir} (the folder the
+     * engine writes under SDL's pref path), newest first.
+     */
+    public static List<File> newestNativeLogs(File logsDir, int count) {
+        List<File> result = new ArrayList<>();
+        if (logsDir == null || count <= 0) {
+            return result;
+        }
+        File[] entries = logsDir.listFiles();
+        if (entries == null) {
+            return result;
+        }
+        List<File> matched = new ArrayList<>();
+        for (File entry : entries) {
+            if (entry.isFile() && isNativeLogName(entry.getName())) {
+                matched.add(entry);
+            }
+        }
+        matched.sort((a, b) -> {
+            long byTime = Long.compare(b.lastModified(), a.lastModified());
+            return byTime != 0 ? byTime : b.getName().compareTo(a.getName());
+        });
+        for (int i = 0; i < Math.min(count, matched.size()); i++) {
+            result.add(matched.get(i));
+        }
+        return result;
+    }
+
+    /**
+     * Reads the last {@code maxBytes} of {@code file} (the whole file when it
+     * fits), so a multi-megabyte engine log is shared tail-first and bounded.
+     */
+    public static byte[] readTail(File file, int maxBytes) throws java.io.IOException {
+        if (file == null || maxBytes <= 0) {
+            return new byte[0];
+        }
+        long length = file.length();
+        long start = Math.max(0L, length - maxBytes);
+        int wanted = (int) Math.min(length - start, (long) maxBytes);
+        byte[] data = new byte[wanted];
+        java.io.RandomAccessFile input = new java.io.RandomAccessFile(file, "r");
+        try {
+            input.seek(start);
+            int offset = 0;
+            while (offset < wanted) {
+                int read = input.read(data, offset, wanted - offset);
+                if (read < 0) {
+                    break;
+                }
+                offset += read;
+            }
+            if (offset < wanted) {
+                byte[] trimmed = new byte[offset];
+                System.arraycopy(data, 0, trimmed, 0, offset);
+                return trimmed;
+            }
+            return data;
+        } finally {
+            input.close();
+        }
+    }
+
+    /** Whether {@code file} contains {@code needle} in its first 256 KiB. */
+    public static boolean containsText(File file, String needle) {
+        if (file == null || needle == null || !file.isFile()) {
+            return false;
+        }
+        try (java.io.FileInputStream input = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            byte[] tail = new byte[0];
+            int read;
+            long budget = 256L * 1024L;
+            while (budget > 0 && (read = input.read(buffer)) != -1) {
+                budget -= read;
+                byte[] haystack = new byte[tail.length + read];
+                System.arraycopy(tail, 0, haystack, 0, tail.length);
+                System.arraycopy(buffer, 0, haystack, tail.length, read);
+                if (new String(haystack, "UTF-8").contains(needle)) {
+                    return true;
+                }
+                int keep = Math.min(haystack.length, Math.max(0, needle.length() - 1));
+                tail = new byte[keep];
+                if (keep > 0) {
+                    System.arraycopy(haystack, haystack.length - keep, tail, 0, keep);
+                }
+            }
+            return false;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /**
+     * A bounded digest of the engine's own log: counts and samples of the
+     * lines that answer "did it load the archives, which renderer/GPU and
+     * audio backend came up, did the first frame/menu happen, how did any
+     * benchmark run". Every section is capped; the full log travels as its
+     * own entry when the player shares diagnostics.
+     */
+    public static String nativeLogDigest(List<String> lines) {
+        StringBuilder out = new StringBuilder();
+        if (lines == null || lines.isEmpty()) {
+            return "(no native log lines)\n";
+        }
+        int timing = 0;
+        List<String> timingTail = new ArrayList<>();
+        List<String> bench = new ArrayList<>();
+        List<String> archives = new ArrayList<>();
+        int archiveMentions = 0;
+        List<String> renderer = new ArrayList<>();
+        int rendererMentions = 0;
+        List<String> audio = new ArrayList<>();
+        int audioMentions = 0;
+        List<String> errors = new ArrayList<>();
+        int errorMentions = 0;
+        String firstFrame = null;
+        for (String raw : lines) {
+            if (raw == null) {
+                continue;
+            }
+            String lower = raw.toLowerCase(Locale.ROOT);
+            if (lower.contains("timing:")) {
+                timing++;
+                timingTail.add(raw.trim());
+                if (timingTail.size() > 5) {
+                    timingTail.remove(0);
+                }
+            }
+            if ((lower.contains("bench: result") || lower.contains("bench: segment"))
+                    && bench.size() < 20) {
+                bench.add(raw.trim());
+            }
+            if (lower.contains(".hpi") || lower.contains(".ufo")
+                    || lower.contains(".ccx") || lower.contains(".gp3")) {
+                archiveMentions++;
+                if (archives.size() < 40) {
+                    archives.add(raw.trim());
+                }
+            }
+            if (lower.contains("vulkan") || lower.contains("renderer")
+                    || lower.contains("opengl") || lower.contains("gpu")) {
+                rendererMentions++;
+                if (renderer.size() < 15) {
+                    renderer.add(raw.trim());
+                }
+            }
+            if (lower.contains("audio")) {
+                audioMentions++;
+                if (audio.size() < 10) {
+                    audio.add(raw.trim());
+                }
+            }
+            if (lower.contains("fatal") || lower.contains("error:")) {
+                errorMentions++;
+                if (errors.size() < 10) {
+                    errors.add(raw.trim());
+                }
+            }
+            if (firstFrame == null && (lower.contains("first frame")
+                    || lower.contains("screen main menu begin")
+                    || lower.contains("main menu begin"))) {
+                firstFrame = raw.trim();
+            }
+        }
+        out.append("lines: ").append(lines.size()).append("\n");
+        out.append("timing marks: ").append(timing).append("\n");
+        for (String line : timingTail) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("first-frame evidence: ")
+                .append(firstFrame == null ? "(none found)" : firstFrame).append("\n");
+        out.append("archive mentions: ").append(archiveMentions).append("\n");
+        for (String line : archives) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("renderer/GPU mentions: ").append(rendererMentions).append("\n");
+        for (String line : renderer) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("audio mentions: ").append(audioMentions).append("\n");
+        for (String line : audio) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("error/fatal mentions: ").append(errorMentions).append("\n");
+        for (String line : errors) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("benchmark lines: ").append(bench.size()).append("\n");
+        for (String line : bench) {
+            out.append("  ").append(line).append("\n");
+        }
+        return out.toString();
     }
 }

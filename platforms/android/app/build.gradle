@@ -3,6 +3,22 @@ plugins {
     id "com.android.application"
 }
 
+// Diagnostics identity: the checkout commit this APK was built from and the
+// CI run number when Actions builds it. Both are shown in diagnostics only.
+def taGitSha = "unknown"
+try {
+    def repoDir = new File(rootDir, "../..").canonicalFile
+    def process = ["git", "-C", repoDir.absolutePath, "rev-parse", "HEAD"].execute()
+    def out = new ByteArrayOutputStream()
+    process.consumeProcessOutput(out, System.err)
+    if (process.waitFor() == 0) {
+        taGitSha = out.toString().trim()
+    }
+} catch (Exception ignored) {
+    taGitSha = "unknown"
+}
+def taBuildNumber = System.getenv("GITHUB_RUN_NUMBER") ?: "local"
+
 android {
     namespace "net.coreprime.totalannihilationandroid"
     compileSdk 36
@@ -14,6 +30,8 @@ android {
         targetSdk 36
         versionCode 1
         versionName "0.1.0"
+        buildConfigField "String", "TA_GIT_SHA", "\"${taGitSha}\""
+        buildConfigField "String", "TA_BUILD_NUMBER", "\"${taBuildNumber}\""
 
         ndk {
             abiFilters "arm64-v8a"
@@ -53,6 +71,7 @@ android {
 
     buildFeatures {
         prefab true
+        buildConfig true
     }
 
     packaging {

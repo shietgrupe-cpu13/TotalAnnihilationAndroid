@@ -175,4 +175,92 @@ public final class GameFilesTest {
         List<String> noisy = Arrays.asList("noise", "start 5 pid=9", "unrelated");
         assertTrue(GameFiles.hasIncompleteSession(noisy));
     }
+
+    @Test
+    public void nativeLogNamesMatchEnginePattern() {
+        assertTrue(GameFiles.isNativeLogName("open-annihilation-20261207-123045.log"));
+        assertTrue(GameFiles.isNativeLogName("open-annihilation-20261207-123045-2.log"));
+        assertFalse(GameFiles.isNativeLogName("open-annihilation.log"));
+        assertFalse(GameFiles.isNativeLogName("launcher.log"));
+        assertFalse(GameFiles.isNativeLogName("open-annihilation-20261207.txt"));
+        assertFalse(GameFiles.isNativeLogName(null));
+    }
+
+    @Test
+    public void newestNativeLogsAreNewestFirst() throws Exception {
+        File logs = tempDir();
+        File older = touch(logs, "open-annihilation-20261206-100000.log");
+        File newer = touch(logs, "open-annihilation-20261207-100000.log");
+        touch(logs, "notes.txt");
+        older.setLastModified(1000000L);
+        newer.setLastModified(2000000L);
+
+        List<File> found = GameFiles.newestNativeLogs(logs, 2);
+
+        assertEquals(2, found.size());
+        assertEquals(newer.getName(), found.get(0).getName());
+        assertEquals(older.getName(), found.get(1).getName());
+        assertEquals(1, GameFiles.newestNativeLogs(logs, 1).size());
+        assertTrue(GameFiles.newestNativeLogs(null, 1).isEmpty());
+    }
+
+    @Test
+    public void readTailReturnsOnlyTheLastBytes() throws Exception {
+        File file = tempDir();
+        File log = new File(file, "big.log");
+        Files.write(log.toPath(), "0123456789".getBytes("UTF-8"));
+
+        assertEquals("6789", new String(GameFiles.readTail(log, 4), "UTF-8"));
+        assertEquals("0123456789", new String(GameFiles.readTail(log, 4096), "UTF-8"));
+        assertEquals(0, GameFiles.readTail(log, 0).length);
+    }
+
+    @Test
+    public void containsTextFindsPreferenceKeyWithoutReadingValues() throws Exception {
+        File file = tempDir();
+        File prefs = new File(file, "preferences.conf");
+        Files.write(prefs.toPath(),
+                "\"open-annihilation.game-directory\" \"/somewhere\"\n".getBytes("UTF-8"));
+
+        assertTrue(GameFiles.containsText(prefs, "open-annihilation.game-directory"));
+        assertFalse(GameFiles.containsText(prefs, "open-annihilation.other-key"));
+        assertFalse(GameFiles.containsText(new File(file, "missing.conf"),
+                "open-annihilation.game-directory"));
+    }
+
+    @Test
+    public void nativeLogDigestSummarisesSectionsWithCaps() {
+        List<String> lines = new ArrayList<>();
+        lines.add("open-annihilation: timing: preferences 12");
+        lines.add("open-annihilation: timing: screen main menu begin 340");
+        lines.add("mounting totala1.hpi");
+        lines.add("mounting rev31.gp3");
+        lines.add("Vulkan device: Mali-G710");
+        lines.add("renderer backend: vulkan");
+        lines.add("audio device opened");
+        lines.add("bench: RESULT label=flyover seconds 10.0 frames 900 fps 90.00");
+        lines.add("fatal: something broke");
+        for (int i = 0; i < 60; i++) {
+            lines.add("mounting extra" + i + ".hpi");
+        }
+
+        String digest = GameFiles.nativeLogDigest(lines);
+
+        assertTrue(digest.contains("timing marks: 2"));
+        assertTrue(digest.contains("screen main menu begin"));
+        assertTrue(digest.contains("archive mentions: 62"));
+        assertTrue(digest.contains("mounting totala1.hpi"));
+        assertTrue(digest.contains("Vulkan device: Mali-G710"));
+        assertTrue(digest.contains("audio device opened"));
+        assertTrue(digest.contains("bench: RESULT"));
+        assertTrue(digest.contains("error/fatal mentions: 1"));
+        // Archive samples are capped at 40 regardless of input size.
+        int archiveSamples = 0;
+        for (String line : digest.split("\n")) {
+            if (line.contains("mounting extra")) {
+                archiveSamples++;
+            }
+        }
+        assertEquals(38, archiveSamples);
+    }
 }

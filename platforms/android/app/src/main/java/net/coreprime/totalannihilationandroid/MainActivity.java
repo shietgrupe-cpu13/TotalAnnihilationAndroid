@@ -25,8 +25,11 @@ public final class MainActivity extends SDLActivity {
     private static final String SESSION_DIR = "launcher";
     private static final String SESSION_LOG = "game-session.log";
 
+    private static boolean javaCrashMarkerInstalled;
+
     @Override
     protected void onCreate(Bundle state) {
+        installJavaCrashMarker();
         appendSessionLine("start");
         try {
             copyEngineAssets("");
@@ -60,6 +63,37 @@ public final class MainActivity extends SDLActivity {
             // Fall through to the engine's own folder resolution.
         }
         return super.getArguments();
+    }
+
+    /**
+     * Records a Java-side crash in this process into the session log (the
+     * first line only, bounded) before handing over to the previous handler,
+     * so a Java failure is distinguishable from a native one in diagnostics.
+     * Runs only when the process is already dying; no gameplay cost.
+     */
+    private void installJavaCrashMarker() {
+        synchronized (MainActivity.class) {
+            if (javaCrashMarkerInstalled) {
+                return;
+            }
+            javaCrashMarkerInstalled = true;
+        }
+        final Thread.UncaughtExceptionHandler previous =
+                Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            String message = error == null || error.getMessage() == null
+                    ? "" : error.getMessage().replace('\n', ' ').trim();
+            if (message.length() > 200) {
+                message = message.substring(0, 200);
+            }
+            String kind = "java-crash "
+                    + (error == null ? "?" : error.getClass().getSimpleName())
+                    + ": " + message;
+            appendSessionLine(kind);
+            if (previous != null) {
+                previous.uncaughtException(thread, error);
+            }
+        });
     }
 
     /**
