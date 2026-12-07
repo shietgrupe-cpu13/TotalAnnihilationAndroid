@@ -75,6 +75,12 @@ states its source commit, CI run, and SHA-256.
   fetch returns an HTML sign-in page, say so and ask the user to fix
   the sharing or attach the file directly — never claim logs were
   checked when the download failed.
+- Working fetch method on this PC: rclone (`gdrive:` remote,
+  `E:\Tools\rclone\rclone-v1.76.0-windows-amd64\rclone.exe`) — list
+  `gdrive:TALogs` with `lsjson`/`lsl`, then `copyto` the newest
+  "Total Annihilation Android diagnostics" ZIP to `E:\Temp` (the
+  three uploads share one name; verify by size/modtime). Public-link
+  downloads still return the sign-in page.
 
 ## Verified project identity (from source, 2026-12-07)
 
@@ -202,8 +208,25 @@ first, then 60 where the device allows — with no fabricated numbers.
   battery/thermal state notes with each share. Optimization targets
   only what those measurements confirm; the 30→60 FPS path is decided
   by the numbers, not assumed.
-- Status: recorder implemented and CI-verified (unit tests + APK);
-  first device measurements pending the next diagnostics share.
+- Status: recorder implemented and CI-verified (unit tests + APK).
+- **First device measurement** (TALogs fetched via rclone
+  `gdrive:TALogs`, 2026-12-08 00:06 Manila; build 27 / `bd5f7084`):
+  ~5 min 4 s session (menu ~75 s, screens, Canal Crossing skirmish).
+  Presentation held ~119 FPS average (120 Hz panel; P95/P99
+  8.3/8.4 ms, vsync-bound), 1% low mostly 65–84 FPS, usually 0–1
+  stutters over 50 ms per 10 s window, worst frames mostly 66–92 ms
+  (first window 491 ms during startup). PSS rose 248 MB → ~850–874 MB
+  in the match, 216 MB after exit. No error/fatal mentions; audio
+  AAudio low-latency OK. Caveats: Choreographer measures presented
+  vsync intervals, and the busiest frame was only 31,816 vertices
+  (early game, 8 units per slot snapshot) — not a large-battle result.
+- **Full 3D was not active in the match.** The renderer asked/starts
+  as Full 3D in menus, but the match fell back: "Full 3D stops (no
+  graphics device for the turned view: no graphics device could be
+  made); the game uses Legacy 3D" (Mali-G720 MC7, OpenGL ES 2). The
+  ~119 FPS above is therefore Legacy 3D gameplay; a Full 3D vs
+  Legacy 3D comparison still needs the turned-view device to work on
+  Android.
 
 ## TALogs issues addressed
 
