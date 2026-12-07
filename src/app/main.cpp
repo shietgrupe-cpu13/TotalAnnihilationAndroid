@@ -909,7 +909,16 @@ bool run_game_files_until_resolved(
         if constexpr (self_checks_built)
             if (options.check_game_files)
                 request.check = game_files_check_hooks(options);
-        if (run_game_files_screen(request) == GameFilesEnd::quit)
+        const GameFilesEnd ended = run_game_files_screen(request);
+#if defined(__ANDROID__)
+        SDL_Log(
+            "Android diagnostics: first-run Game files screen ended (%s)",
+            ended == GameFilesEnd::quit ? "quit"
+            : ended == GameFilesEnd::play ? "play"
+                                          : "done"
+        );
+#endif
+        if (ended == GameFilesEnd::quit)
             return false;
         // The continue banner shows once.
         start.recovery = {};
@@ -2077,8 +2086,17 @@ int run_once(
         if (!run_game_files_until_resolved(options, display, game_files, needed, game_directory))
             return game_files_status(options, 0);
         SDL_Log("Android diagnostics: engine game-file resolution completed");
-        if (!game_directory)
+        if (!game_directory) {
+#if defined(__ANDROID__)
+            SDL_Log(
+                "Android diagnostics: no usable game directory remains after the Game files "
+                "screen (needed=%s, chooser=%s)",
+                needed.needed ? "yes" : "no",
+                needed.chooser ? "yes" : "no"
+            );
+#endif
             return game_files_status(options, 1);
+        }
     }
     // The game files are kept out of device backups unless the player put
     // them back in, with or without the screen.
@@ -2123,6 +2141,14 @@ int run_once(
             mount_copy,
             found_install
         );
+#if defined(__ANDROID__)
+        const char* const setup_result =
+            setup == SetupBefore::quit     ? "quit"
+            : setup == SetupBefore::skipped ? "skipped"
+            : setup == SetupBefore::copied  ? "copied"
+                                            : "not_run";
+        SDL_Log("Android diagnostics: first-run setup ended (%s)", setup_result);
+#endif
         if (setup == SetupBefore::quit)
             return game_files_status(options, 0);
         copied_on_setup = setup == SetupBefore::copied;
@@ -2604,6 +2630,13 @@ bool hand_over_or_lock(const Options& options, std::unique_ptr<package_install::
 // error box instead.
 void report_fatal(const std::string& message) {
     const auto line = "open-annihilation: " + message + "\n";
+#if defined(__ANDROID__)
+    SDL_LogError(
+        SDL_LOG_CATEGORY_APPLICATION,
+        "Android diagnostics: engine startup error: %s",
+        message.c_str()
+    );
+#endif
     if (!oa::platform::log_files::current_file().empty())
         std::fputs(line.c_str(), stderr);
     // Status lines own standard output. With no log yet, the message would
@@ -2877,6 +2910,9 @@ int main(int argc, char** argv) {
                 package_install::finish_pending_change(change);
                 const int code = automation::status_exit_code(status);
                 automation::finish_status_lines(code);
+#if defined(__ANDROID__)
+                SDL_Log("Android diagnostics: engine main returning with status %d", code);
+#endif
                 return code;
             }
             package_install::finish_pending_change(change);
