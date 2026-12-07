@@ -2,11 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package net.coreprime.totalannihilationandroid;
 
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
+import android.os.Build;
 import android.provider.DocumentsContract;
 
 import org.libsdl.app.SDLActivity;
@@ -15,6 +19,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import java.util.ArrayList;
 import java.util.UUID;
 
@@ -31,7 +38,15 @@ public final class MainActivity extends SDLActivity {
     };
 
     @Override
+    protected String[] getLibraries() {
+        String[] libraries = new String[] {"SDL3", "main"};
+        StartupDiagnostics.nativeLibrariesRequested(libraries);
+        return libraries;
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
+        StartupDiagnostics.activityStarting();
         try {
             copyEngineAssets("");
         } catch (IOException error) {
@@ -40,7 +55,81 @@ public final class MainActivity extends SDLActivity {
         super.onCreate(state);
     }
 
+    @Override protected void onResume() { super.onResume(); StartupDiagnostics.record("INFO", "MainActivity.onResume"); }
+    @Override protected void onPause() { StartupDiagnostics.record("INFO", "MainActivity.onPause"); super.onPause(); }
+    @Override protected void onDestroy() { StartupDiagnostics.record("INFO", "MainActivity.onDestroy"); super.onDestroy(); }
+
+    public void oaRecordDiagnostic(String message) { StartupDiagnostics.record("INFO", message); }
+
+    public void oaShowDiagnostics() {
+        runOnUiThread(() -> new AlertDialog.Builder(this)
+            .setTitle("Total Annihilation diagnostics")
+            .setItems(new String[] {"Share Diagnostics ZIP", "Copy Logs", "Clear Logs"}, (dialog, which) -> {
+                if (which == 0) shareDiagnostics();
+                else if (which == 1) copyDiagnostics();
+                else new AlertDialog.Builder(this).setTitle("Clear saved diagnostics?")
+                    .setMessage("This removes saved diagnostic sessions from this app.")
+                    .setNegativeButton("Cancel", null).setPositiveButton("Clear", (d, v) -> clearDiagnostics()).show();
+            }).setNegativeButton("Close", null).show());
+    }
+
+    private void shareDiagnostics() {
+        new Thread(() -> {
+            try {
+                File archive = new File(getCacheDir(), "total-annihilation-diagnostics.zip");
+                try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
+                    android.content.pm.PackageInfo packageInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    zipText(zip, "device-and-build.txt", "Total Annihilation Android diagnostics\nPackage: " + getPackageName()
+                        + "\nVersion: " + packageInfo.versionName + " (" + packageInfo.versionCode + ")"
+                        + "\nAndroid: " + Build.VERSION.RELEASE + " API " + Build.VERSION.SDK_INT
+                        + "\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
+                        + "\nABI: " + (Build.SUPPORTED_ABIS.length == 0 ? "unknown" : Build.SUPPORTED_ABIS[0])
+                        + "\nGame data is excluded.\n");
+                    zipText(zip, "latest-session.txt", StartupDiagnostics.latestLogs());
+                    StartupDiagnostics.writeArchive(zip);
+                }
+                runOnUiThread(() -> {
+                    Uri uri = Uri.parse("content://" + getPackageName() + ".diagnostics/diagnostics.zip");
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("application/zip");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, "Total Annihilation Android diagnostics");
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(send, "Share diagnostics"));
+                });
+            } catch (Exception error) {
+                StartupDiagnostics.record("ERROR", "Preparing diagnostics ZIP failed: " + error.getClass().getSimpleName());
+                runOnUiThread(() -> android.widget.Toast.makeText(this, "Could not prepare diagnostics ZIP", android.widget.Toast.LENGTH_LONG).show());
+            }
+        }, "ta-diagnostics-zip").start();
+    }
+
+    private void copyDiagnostics() {
+        new Thread(() -> {
+            try {
+                String logs = StartupDiagnostics.latestLogs();
+                runOnUiThread(() -> {
+                    ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Total Annihilation logs", logs));
+                    android.widget.Toast.makeText(this, "Diagnostics copied", android.widget.Toast.LENGTH_SHORT).show();
+                });
+            } catch (IOException error) {
+                StartupDiagnostics.record("ERROR", "Copying diagnostics failed: " + error.getClass().getSimpleName());
+            }
+        }, "ta-diagnostics-copy").start();
+    }
+
+    private void clearDiagnostics() {
+        new Thread(() -> {
+            StartupDiagnostics.clearAll();
+            runOnUiThread(() -> android.widget.Toast.makeText(this, "Saved diagnostics cleared", android.widget.Toast.LENGTH_SHORT).show());
+        }, "ta-diagnostics-clear").start();
+    }
+
+    private static void zipText(ZipOutputStream zip, String name, String text) throws IOException {
+        zip.putNextEntry(new ZipEntry(name)); zip.write(text.getBytes(StandardCharsets.UTF_8)); zip.closeEntry();
+    }
+
     public void oaShowGameFolderPicker() {
+        StartupDiagnostics.gameImport("document picker requested");
         runOnUiThread(() -> {
             try {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -155,6 +244,7 @@ public final class MainActivity extends SDLActivity {
                     throw new IOException("Android could not remember access to that folder");
                 }
                 paths = new String[] {SAF_PREFIX + token};
+                StartupDiagnostics.gameImport("folder access granted by system document picker");
             }
         } catch (Exception failure) {
             error = failure.getMessage() == null ? "Android could not keep access to that folder" : failure.getMessage();

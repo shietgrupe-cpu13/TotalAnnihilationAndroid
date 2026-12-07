@@ -195,6 +195,7 @@ struct Model {
     bool offers_pick_folder{};            ///< capability pick_folder
     bool offers_pick_files{};             ///< capability pick_files
     bool offers_copy_yourself{};          ///< capability shared_documents (card 2)
+    bool offers_diagnostics{};            ///< the platform offers diagnostics actions
     std::array<std::string, 8> words{};   ///< GameFilesText words, by its order; empty: neutral
     std::string location{};               ///< the source's display location
     std::string detail{};                 ///< the engine's or the importer's sentence (S6, banner)
@@ -270,6 +271,7 @@ enum class ControlKind : uint8_t {
     manage_remove_all,     ///< S8 Remove all game files…
     manage_cancel_pending, ///< S8 Cancel THE REPLACEMENT
     manage_done,           ///< S8 Done
+    diagnostics,           ///< startup diagnostics actions
 };
 
 /// A control: its kind and, for repeated ones, its index. Each part that draws a control
@@ -327,6 +329,7 @@ enum class Command : uint8_t {
     remove_demo_data,      ///< S8 remove the demo's unused data, after its confirm
     retry,                 ///< S6 TRY AGAIN (picker or staging)
     done,                  ///< S8 Done: close the screen
+    show_diagnostics,      ///< open platform diagnostics actions
 };
 
 /// A command and its index.

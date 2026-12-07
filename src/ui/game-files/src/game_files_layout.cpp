@@ -1225,9 +1225,22 @@ Column first_run_column(const Form& form, int x, int room) {
     const std::string hint =
         form.compact ? tr("OA settings › Game files manages them later.")
                      : tr("OA settings › Game files adds an expansion or removes the files later.");
+    if (model.offers_diagnostics) {
+        Action diagnostics{};
+        diagnostics.label = tr("Diagnostics");
+        diagnostics.control = {ControlKind::diagnostics};
+        diagnostics.command = Command::show_diagnostics;
+        const int width = kit::button_span(form.type, spec_of(diagnostics), metrics.button_text,
+                                           metrics.button_pad, 0.0f);
+        const int height = kit::canvas_pixels(form.type, min_button_points);
+        kit::button_part(footer.items, form.type, {x, pad, width, height},
+                         spec_of(diagnostics), metrics.button_text);
+        at = std::max(at, x + width + kit::canvas_pixels(form.type, 12.0f));
+        footer.height = std::max(footer.height, pad * 2 + height);
+    }
     if (x + room - at > kit::canvas_pixels(form.type, 60.0f))
         kit::line_part(footer.items, form.type, at, middle, x + room - at, hint, small);
-    footer.height = pad * 2 + line_height;
+    footer.height = std::max(footer.height, pad * 2 + line_height);
     return column;
 }
 
@@ -2066,8 +2079,15 @@ Column manage_column(const Form& form, int x, int room) {
     done.control = {ControlKind::manage_done};
     done.command = Command::done;
     done.role = Role::button_main;
-    column.bottom.height =
-        button_row_of(form, column.bottom, x, 0, room, {replace, remove_all}, {done});
+    if (model.offers_diagnostics) {
+        Action diagnostics{};
+        diagnostics.label = tr("Diagnostics");
+        diagnostics.control = {ControlKind::diagnostics};
+        diagnostics.command = Command::show_diagnostics;
+        column.bottom.height = button_row_of(form, column.bottom, x, 0, room, {diagnostics}, {});
+    }
+    column.bottom.height += button_row_of(form, column.bottom, x, column.bottom.height, room,
+                                          {replace, remove_all}, {done});
     return column;
 }
 

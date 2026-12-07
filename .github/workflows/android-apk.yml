@@ -64,7 +64,7 @@ jobs:
         working-directory: platforms/android
         env:
           OA_ANDROID_CCACHE: ccache
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
       - name: Report native compiler cache
         run: ccache --show-stats
       - uses: actions/upload-artifact@v4

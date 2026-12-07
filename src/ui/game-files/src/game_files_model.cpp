@@ -193,6 +193,8 @@ Outcome act(Model& model, Control control) {
             return redraw();
         }
         return {Command::done, 0};
+    case ControlKind::diagnostics:
+        return model.offers_diagnostics ? Outcome{Command::show_diagnostics, 0} : Outcome{};
     }
     return {};
 }
@@ -280,7 +282,7 @@ Control screen_control(kit::ControlId id) noexcept {
     if (id < 0)
         return {};
     const uint32_t kind = static_cast<uint32_t>(id) >> control_index_bits;
-    if (kind == 0 || kind > static_cast<uint32_t>(ControlKind::manage_done))
+    if (kind == 0 || kind > static_cast<uint32_t>(ControlKind::diagnostics))
         return {};
     return {
         static_cast<ControlKind>(kind),

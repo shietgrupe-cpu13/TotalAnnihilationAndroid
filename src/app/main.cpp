@@ -384,13 +384,29 @@ struct HostDisplay {
         // their own hints from the first event; a desktop build keeps SDL's.
         if constexpr (kTouchFirst)
             set_input_hints();
-        if (!SDL_Init(SDL_INIT_VIDEO))
+        SDL_Log("Android diagnostics: SDL3 video initialization starting");
+        if (!SDL_Init(SDL_INIT_VIDEO)) {
+            SDL_LogError(
+                SDL_LOG_CATEGORY_APPLICATION,
+                "Android diagnostics: SDL3 video initialization failed: %s",
+                SDL_GetError()
+            );
             throw std::runtime_error(std::string("SDL_Init: ") + SDL_GetError());
+        }
+        SDL_Log("Android diagnostics: SDL3 video initialized");
         // Sound starts on its own: a system with no sound driver SDL can use,
         // such as a Windows 95 that lacks the sound library SDL loads, plays
         // silently rather than not at all.
-        if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
+        if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+            SDL_LogError(
+                SDL_LOG_CATEGORY_APPLICATION,
+                "Android diagnostics: SDL3 audio unavailable: %s",
+                SDL_GetError()
+            );
             std::cerr << "warning: sound is not available: " << SDL_GetError() << '\n';
+        } else {
+            SDL_Log("Android diagnostics: SDL3 audio initialized");
+        }
         active = true;
         // Gamepads reach the folder chooser and the Game files screen too.
         start_gamepad_subsystem();
@@ -573,6 +589,9 @@ struct HostDisplay {
         report_window_size(window, desktop, steam_game_mode);
         set_window_icon(window);
         renderer_host.create(window, start_faults(options));
+        const char* renderer_name = SDL_GetRendererName(renderer_host.renderer());
+        SDL_Log("Android diagnostics: graphics renderer initialized (%s)",
+                renderer_name != nullptr ? renderer_name : "unknown");
         // A check's OA_PIXEL_DENSITY grows the drawing surface now, after the
         // size is chosen and before the first frame, so the setup and the
         // menu lay out from the points the window opened at.
@@ -2057,6 +2076,7 @@ int run_once(
         // Without a usable folder, the Game files screen brings one in.
         if (!run_game_files_until_resolved(options, display, game_files, needed, game_directory))
             return game_files_status(options, 0);
+        SDL_Log("Android diagnostics: engine game-file resolution completed");
         if (!game_directory)
             return game_files_status(options, 1);
     }

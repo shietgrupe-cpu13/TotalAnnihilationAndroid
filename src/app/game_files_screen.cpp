@@ -491,6 +491,7 @@ void GameFilesScreen::State::start() {
     model.offers_pick_files = has_capability(capabilities, GameFilesCapability::pick_files);
     model.offers_copy_yourself =
         has_capability(capabilities, GameFilesCapability::shared_documents);
+    model.offers_diagnostics = hooks_.show_diagnostics != nullptr;
     for (std::size_t which = 0; which < model.words.size(); ++which) {
         const char* word = hooks_.text != nullptr
                                ? hooks_.text(hooks_.context, static_cast<GameFilesText>(which))
@@ -1743,6 +1744,10 @@ void GameFilesScreen::State::act(view::Outcome outcome) {
     switch (outcome.command) {
     case view::Command::none:
     case view::Command::redraw:
+        return;
+    case view::Command::show_diagnostics:
+        if (hooks_.show_diagnostics != nullptr)
+            hooks_.show_diagnostics(hooks_.context);
         return;
     case view::Command::pick_game_folder:
         // From the continue banner, the same folder continues the copy that waits.

@@ -979,6 +979,9 @@ void presses_return_their_commands() {
     const Form phone = forms()[1];
     // S1.
     Model first = base_model();
+    first.offers_diagnostics = true;
+    OA_CHECK(press(first, tablet, {ControlKind::diagnostics}).command == Command::show_diagnostics);
+    OA_CHECK(has_control(lay_out(first, tablet), {ControlKind::diagnostics}));
     OA_CHECK(
         press(first, tablet, {ControlKind::choose_folder}).command == Command::pick_game_folder
     );
@@ -1119,6 +1122,9 @@ void presses_return_their_commands() {
     );
     // S8.
     Model manage = manage_model();
+    manage.offers_diagnostics = true;
+    OA_CHECK(press(manage, tablet, {ControlKind::diagnostics}).command == Command::show_diagnostics);
+    OA_CHECK(has_control(lay_out(manage, tablet), {ControlKind::diagnostics}));
     OA_CHECK(press(manage, tablet, {ControlKind::manage_check}).command == Command::manage_check);
     OA_CHECK(
         press(manage, tablet, {ControlKind::manage_replace}).command == Command::manage_replace
@@ -1870,6 +1876,8 @@ std::string_view control_kind_name(ControlKind kind) {
         return "manage_cancel_pending";
     case ControlKind::manage_done:
         return "manage_done";
+    case ControlKind::diagnostics:
+        return "diagnostics";
     }
     return "?";
 }

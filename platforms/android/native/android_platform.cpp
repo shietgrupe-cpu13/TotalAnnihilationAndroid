@@ -97,6 +97,7 @@ bool game_folder(void*, std::string* folder) noexcept {
     }
     *folder = from_java(e, path);
     e->DeleteLocalRef(path);
+    SDL_Log("Android diagnostics: app-private game folder resolved");
     return !folder->empty();
 }
 
@@ -131,6 +132,7 @@ const char* check_again(void*) noexcept {
 void show_picker(void*, PickKind kind, PickerDone done, void* userdata) noexcept {
     if ((kind != PickKind::game_folder && kind != PickKind::additions_folder) || done == nullptr)
         return;
+    SDL_Log("Android diagnostics: game-file folder picker requested");
     bool already_open = false;
     {
         const std::lock_guard<std::mutex> lock(picker.mutex);
@@ -214,6 +216,7 @@ bool list_source(
     std::string* error
 ) noexcept {
     try {
+        SDL_Log("Android diagnostics: provider-backed game-file listing started");
         JNIEnv* e = env();
         LocalRef app_ref(e, activity());
         jobject app = app_ref.get();
@@ -292,6 +295,7 @@ bool list_source(
 /// @param error receives the read or write failure
 /// @return the chunked copy result
 CopyOutcome copy_file(void*, const FileCopy& file, std::string* error) noexcept {
+    SDL_Log("Android diagnostics: provider-backed game-file copy started");
     JNIEnv* e = env();
     LocalRef app_ref(e, activity());
     jobject app = app_ref.get();
@@ -308,6 +312,10 @@ CopyOutcome copy_file(void*, const FileCopy& file, std::string* error) noexcept 
         e->ExceptionClear();
         if (error)
             *error = "Android could not open a file from the selected folder";
+        SDL_LogError(
+            SDL_LOG_CATEGORY_APPLICATION,
+            "Android diagnostics: provider could not open imported file"
+        );
         return CopyOutcome::unreadable;
     }
     jclass type = e->GetObjectClass(descriptor);
@@ -322,6 +330,10 @@ CopyOutcome copy_file(void*, const FileCopy& file, std::string* error) noexcept 
     FileCopy provider_file = file;
     provider_file.source_metadata_from_provider = true;
     const CopyOutcome outcome = file.copy(readable.c_str(), provider_file, error);
+    SDL_Log(
+        "Android diagnostics: provider-backed game-file copy finished with outcome %u",
+        static_cast<unsigned>(outcome)
+    );
     e->CallVoidMethod(descriptor, e->GetMethodID(type, "close", "()V"));
     e->DeleteLocalRef(type);
     e->DeleteLocalRef(descriptor);
@@ -331,6 +343,20 @@ CopyOutcome copy_file(void*, const FileCopy& file, std::string* error) noexcept 
 }
 
 } // namespace
+
+/// Opens the app's Android diagnostics panel from the native game-files screen.
+void show_diagnostics(void*) noexcept {
+    JNIEnv* e = env();
+    LocalRef app_ref(e, activity());
+    jobject app = app_ref.get();
+    if (e == nullptr || app == nullptr)
+        return;
+    e->CallVoidMethod(app, method(e, app, "oaShowDiagnostics", "()V"));
+    if (e->ExceptionCheck()) {
+        e->ExceptionClear();
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Android diagnostics panel could not open");
+    }
+}
 
 /// Installs Android's platform hooks before the game resolves its data directory.
 void oa_extension_init_android_platform(oa::app::Extension*) {
@@ -360,6 +386,7 @@ void oa_extension_init_android_platform(oa::app::Extension*) {
     set_platform_hooks(platform);
     GameFilesHooks files{};
     files.capabilities = capabilities;
+    files.show_diagnostics = show_diagnostics;
     files.game_folder = game_folder;
     files.show_picker = show_picker;
     files.release_source = release_source;

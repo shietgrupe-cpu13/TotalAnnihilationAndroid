@@ -152,6 +152,8 @@ struct GameFilesHooks {
     ){};
     /// Keeps `path` out of device backups (false) or puts it back (true). Null: not managed.
     bool (*set_backed_up)(void* context, const char* path, bool backed_up){};
+    /// Opens the platform's diagnostics actions. Null: diagnostics are not offered.
+    void (*show_diagnostics)(void* context){};
 };
 
 /// Installs the platform's game files hooks (a copy is kept).
