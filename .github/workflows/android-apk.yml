@@ -37,13 +37,18 @@ jobs:
           key: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-${{ github.run_id }}
           restore-keys: android-arm64-ccache-ndk28-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'platforms/android/app/build.gradle') }}-
       - name: Configure native compiler cache
-        run: ccache --max-size=2G
+        run: |
+          ccache --max-size=2G
+          # Key the compiler by contents so cache identity survives hosted-runner toolchain reinstalls.
+          ccache --set-config=compiler_check=content
+          ccache --zero-stats
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+          cache-read-only: false
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "cmake;3.31.6" "ndk;28.2.13676358"
       - name: Prepare licensed engine fonts
@@ -66,7 +71,7 @@ jobs:
           OA_ANDROID_CCACHE: ccache
         run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:assembleDebug
       - name: Report native compiler cache
-        run: ccache --show-stats
+        run: ccache --show-stats --verbose
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug
