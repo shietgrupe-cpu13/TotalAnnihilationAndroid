@@ -310,7 +310,7 @@ public final class GameFiles {
             }
         }
         matched.sort((a, b) -> {
-            long byTime = Long.compare(b.lastModified(), a.lastModified());
+            int byTime = Long.compare(b.lastModified(), a.lastModified());
             return byTime != 0 ? byTime : b.getName().compareTo(a.getName());
         });
         for (int i = 0; i < Math.min(count, matched.size()); i++) {
