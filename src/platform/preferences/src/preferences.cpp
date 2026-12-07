@@ -15,6 +15,9 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#ifdef __ANDROID__
+#include <SDL3/SDL_system.h>
+#endif
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -93,8 +96,36 @@ std::filesystem::path apple_data_directory(const std::filesystem::path& applicat
     return earlier;
 }
 
+std::filesystem::path android_data_directory(const std::filesystem::path& internal_storage) {
+    if (!internal_storage.is_absolute())
+        throw std::runtime_error("Android internal storage directory unavailable");
+    return internal_storage / "open-annihilation";
+}
+
 #ifndef __APPLE__
-#ifdef _WIN32
+#ifdef __ANDROID__
+namespace {
+/// Returns Android's app-private folder for preferences and engine data.
+std::filesystem::path application_folder() {
+    const char* const internal_storage = SDL_GetAndroidInternalStoragePath();
+    if (internal_storage == nullptr)
+        throw std::runtime_error("Android internal storage directory unavailable");
+    return android_data_directory(internal_storage);
+}
+} // namespace
+
+std::filesystem::path default_file() {
+    return application_folder() / "preferences.conf";
+}
+
+std::filesystem::path data_directory() {
+    return application_folder();
+}
+
+std::filesystem::path documents_directory() {
+    return application_folder() / "Documents";
+}
+#elif defined(_WIN32)
 namespace {
 /// Returns Local AppData/CorePrime/Open Annihilation, which holds the
 /// preferences file and the data the engine keeps.

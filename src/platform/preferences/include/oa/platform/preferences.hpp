@@ -33,6 +33,12 @@ std::filesystem::path default_file();
 ///
 /// @return the folder; it need not exist
 std::filesystem::path data_directory();
+/// Returns Open Annihilation's app-private data directory on Android.
+///
+/// @param internal_storage SDL's absolute Android internal storage directory
+/// @return the directory for preferences and engine data
+/// @throws std::runtime_error when Android did not provide an absolute directory
+std::filesystem::path android_data_directory(const std::filesystem::path& internal_storage);
 /// Returns the engine's per-user folder inside a macOS Application Support folder.
 ///
 /// The folder is net.coreprime.open-annihilation. Earlier versions named it

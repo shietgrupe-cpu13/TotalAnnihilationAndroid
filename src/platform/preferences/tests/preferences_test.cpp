@@ -178,6 +178,12 @@ int main() {
         rejects([&] { (void)oa::platform::preferences::load(file); });
         require(oa::platform::preferences::default_file().is_absolute());
         require(oa::platform::preferences::data_directory().is_absolute());
+        require(
+            oa::platform::preferences::android_data_directory(
+                temporary / "android-files"
+            ) == temporary / "android-files" / "open-annihilation"
+        );
+        rejects([&] { (void)oa::platform::preferences::android_data_directory("relative"); });
 #if defined(__APPLE__) || defined(_WIN32)
         require(
             oa::platform::preferences::data_directory() ==
