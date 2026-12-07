@@ -264,4 +264,21 @@ public final class GameFilesTest {
         }
         assertEquals(38, archiveSamples);
     }
+
+    @Test
+    public void frameStatsDigestKeepsCountAndNewestLines() {
+        List<String> lines = new ArrayList<>();
+        lines.add("open-annihilation: graphics: frame stats t_ms=0 marker=FIRSTSTAT nano=0");
+        for (int i = 1; i < 15; i++) {
+            lines.add("open-annihilation: graphics: frame stats t_ms=" + (i * 1000)
+                    + " nano=" + i);
+        }
+        lines.add("open-annihilation: graphics: frame stats t_ms=15000 marker=LASTSTAT nano=99");
+
+        String digest = GameFiles.nativeLogDigest(lines);
+
+        assertTrue(digest.contains("frame stats lines: 16"));
+        assertTrue(digest.contains("LASTSTAT"));
+        assertFalse(digest.contains("FIRSTSTAT"));
+    }
 }

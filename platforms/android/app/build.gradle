@@ -28,7 +28,7 @@ android {
         applicationId "net.coreprime.totalannihilationandroid"
         minSdk 23
         targetSdk 36
-        versionCode 1
+        versionCode System.getenv("GITHUB_RUN_NUMBER")?.toInteger() ?: 1
         versionName "0.1.0"
         buildConfigField "String", "TA_GIT_SHA", "\"${taGitSha}\""
         buildConfigField "String", "TA_BUILD_NUMBER", "\"${taBuildNumber}\""
@@ -66,6 +66,37 @@ android {
         cmake {
             path file("../../../CMakeLists.txt")
             version "3.31.6"
+        }
+    }
+
+    // Persistent signing for device-test nightlies: where CI restores the
+    // stable keystore (OA_ANDROID_DEVICE_* secrets, decoded by the
+    // workflow into OA_ANDROID_DEVICE_SIGNING_FILE), the debug build is
+    // signed with it, so each nightly installs as an update over the
+    // previous one. Without it, local/CI builds keep the per-machine
+    // debug key.
+    def deviceSigningFile = System.getenv("OA_ANDROID_DEVICE_SIGNING_FILE")
+    def deviceSigningConfigured = deviceSigningFile != null &&
+        !deviceSigningFile.isBlank() &&
+        System.getenv("OA_ANDROID_DEVICE_KEY_ALIAS")?.trim() &&
+        System.getenv("OA_ANDROID_DEVICE_KEYSTORE_PASSWORD")?.trim() &&
+        System.getenv("OA_ANDROID_DEVICE_KEY_PASSWORD")?.trim()
+
+    if (deviceSigningConfigured) {
+        signingConfigs {
+            deviceTest {
+                storeFile file(deviceSigningFile)
+                storePassword System.getenv("OA_ANDROID_DEVICE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("OA_ANDROID_DEVICE_KEY_ALIAS")
+                keyPassword System.getenv("OA_ANDROID_DEVICE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (deviceSigningConfigured)
+                signingConfig signingConfigs.deviceTest
         }
     }
 

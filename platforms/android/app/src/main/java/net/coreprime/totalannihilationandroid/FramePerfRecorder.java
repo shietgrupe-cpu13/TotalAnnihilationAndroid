@@ -94,13 +94,14 @@ final class FramePerfRecorder {
         if (frames >= MIN_WINDOW_FRAMES) {
             double cumulativeMean = totalFrames > 0 ? totalFrameMs / totalFrames : 0.0;
             String line = String.format(Locale.US,
-                    "perf %s frames=%d span_ms=%d avg_fps=%.1f avg_ms=%.2f low1_fps=%.1f "
-                            + "p95_ms=%.1f p99_ms=%.1f stutter50=%d stutter100=%d max_ms=%.1f "
+                    "perf %s t=%d frames=%d span_ms=%d avg_fps=%.1f avg_ms=%.2f low1_fps=%.1f "
+                            + "p95_ms=%.1f p99_ms=%.1f stutter33=%d stutter50=%d stutter100=%d max_ms=%.1f "
                             + "cum_frames=%d cum_avg_fps=%.1f pss_mb=%d",
-                    reason, frames, now - windowStartMs,
+                    reason, now, frames, now - windowStartMs,
                     window.avgFps(), window.meanMs(), window.low1Fps(),
                     window.p95Ms(), window.p99Ms(),
-                    window.stuttersOver(50.0), window.stuttersOver(100.0), window.maxMs(),
+                    window.stuttersOver(33.0), window.stuttersOver(50.0), window.stuttersOver(100.0),
+                    window.maxMs(),
                     totalFrames, cumulativeMean > 0.0 ? 1000.0 / cumulativeMean : 0.0,
                     memoryPssMb());
             appendLine(line);

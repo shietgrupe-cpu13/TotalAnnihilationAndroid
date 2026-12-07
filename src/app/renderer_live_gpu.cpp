@@ -3,6 +3,7 @@
 #include "renderer_live_gpu.hpp"
 #include "bench_timers.hpp"
 #include "card_transform_gpu.hpp"
+#include "graphics_report.hpp"
 #include "renderer_live_lights.hpp"
 #include "renderer_water_appearance.hpp"
 #include "root_prefix_geometry.hpp"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <iostream>
 #include <new>
 #include <string>
 #include <tuple>
@@ -2247,9 +2249,21 @@ bool open_device(Context& context, std::string& error) {
     // setting asks for.
     resources.device = oa::platform::render_probe::create_gpu_device(shader_formats);
     if (!resources.device) {
-        error = std::string("Live GPU unavailable: ") + SDL_GetError();
-        context.device_unavailable = true;
-        return false;
+        // Some drivers (notably Android's Vulkan) refuse the properties
+        // above while taking a named device with SPIR-V stages alone, so
+        // that is asked next before the turned view gives up on the card.
+        const std::string first_error = SDL_GetError();
+        SDL_ClearError();
+        resources.device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, "vulkan");
+        if (!resources.device) {
+            error = "Live GPU unavailable: " + first_error +
+                "; explicit vulkan device: " + SDL_GetError();
+            std::cout << graphics_log_prefix
+                      << "turned-view graphics device could not be made: " << error << '\n'
+                      << std::flush;
+            context.device_unavailable = true;
+            return false;
+        }
     }
     return true;
 }

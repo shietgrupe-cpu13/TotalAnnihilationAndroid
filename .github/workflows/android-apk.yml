@@ -50,6 +50,23 @@ jobs:
           echo "e1da8d9298471ea4ab8c6d48a804c0ac5415f35f30fcf7eba61aa7357e165765  $RUNNER_TEMP/sdl-android.zip" | sha256sum --check
           unzip -p "$RUNNER_TEMP/sdl-android.zip" SDL3-3.4.16.aar \
             > platforms/android/app/libs/SDL3-3.4.16.aar
+      - name: Restore persistent device-test signing key
+        env:
+          OA_DEVICE_KEYSTORE_BASE64: ${{ secrets.OA_ANDROID_DEVICE_KEYSTORE_BASE64 }}
+          OA_ANDROID_DEVICE_KEY_ALIAS: ${{ secrets.OA_ANDROID_DEVICE_KEY_ALIAS }}
+          OA_ANDROID_DEVICE_KEYSTORE_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEYSTORE_PASSWORD }}
+          OA_ANDROID_DEVICE_KEY_PASSWORD: ${{ secrets.OA_ANDROID_DEVICE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$OA_DEVICE_KEYSTORE_BASE64" ]; then
+            echo "No persistent signing secret configured; using the ephemeral CI debug key."
+            exit 0
+          fi
+          signing_file="$RUNNER_TEMP/oa-device-test-signing.jks"
+          printf '%s' "$OA_DEVICE_KEYSTORE_BASE64" | base64 --decode > "$signing_file"
+          echo "OA_ANDROID_DEVICE_SIGNING_FILE=$signing_file" >> "$GITHUB_ENV"
+          echo "OA_ANDROID_DEVICE_KEY_ALIAS=$OA_ANDROID_DEVICE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "OA_ANDROID_DEVICE_KEYSTORE_PASSWORD=$OA_ANDROID_DEVICE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "OA_ANDROID_DEVICE_KEY_PASSWORD=$OA_ANDROID_DEVICE_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Run launcher unit tests
         working-directory: platforms/android
         run: gradle --no-daemon :app:testDebugUnitTest

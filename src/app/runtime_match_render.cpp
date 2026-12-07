@@ -3364,6 +3364,8 @@ bool Runtime::draw_match_surface() {
             draw_list.spatial_particles.push_back(
                 {shown_position, color, effect_layer == oa::sim::effect_particles::layer_nano}
             );
+            if (effect_layer == oa::sim::effect_particles::layer_nano)
+                ++frame_draws_.nano_particles;
             // The square covers the scene pixels of its map pixels, from
             // its top left corner at the point, and one at least; clipped to
             // the frame before it is filled.

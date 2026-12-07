@@ -1753,6 +1753,7 @@ void Runtime::idle_tick() {
     // chose; whatever draws after it shows whole ticks.
     frame_draws_.units_drawn = 0;
     frame_draws_.units_between_ticks = 0;
+    frame_draws_.nano_particles = 0;
     frame_draws_.units_as_dots = false;
     frame_draws_.probe_drawn = false;
     // A new renderer record is told of once the main menu shows, the saved

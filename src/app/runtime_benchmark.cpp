@@ -1578,6 +1578,7 @@ void Runtime::run_headless_frames(std::size_t ticks, uint32_t frames_per_second)
         step_match_frame();
         frame_draws_.units_drawn = 0;
         frame_draws_.units_between_ticks = 0;
+        frame_draws_.nano_particles = 0;
         frame_draws_.probe_drawn = false;
         rebuild_surface();
         frames_digest = fold_frame(frames_digest, match_world_cpu_);

@@ -28,11 +28,14 @@ states its source commit, CI run, and SHA-256.
 - Cause: `build.gradle` declares no `signingConfig`, so each CI run
   uses a fresh ephemeral debug key and Android rejects the next APK as
   a signature mismatch.
-- Correction for the next APK build (not yet built): sign every nightly
-  with one persistent key. The keystore lives in GitHub Actions secrets
-  (base64 keystore plus alias/password secrets, decoded by the
-  workflow) — never committed to the repository — with `signingConfigs`
-  in `build.gradle` wired to it and a local-debug fallback.
+- Correction implemented (next build publishes it): every nightly is
+  signed with the stable device-test key already held in the
+  `OA_ANDROID_DEVICE_*` GitHub secrets (the same key the
+  `feature/android-game-import` branch uses) — never committed to the
+  repository. The workflow decodes it to the runner temp dir,
+  `build.gradle` signs the debug build with it when present (local
+  fallback: per-machine debug key), and `versionCode` follows the CI
+  run number so updates always move forward.
 - One-time cost: the first persistently-signed nightly needs a single
   uninstall of the current ephemeral-signed build; after that, every
   nightly updates in place, preserving app data, preferences and saves.
@@ -243,6 +246,22 @@ first, then 60 where the device allows — with no fabricated numbers.
   ~119 FPS above is therefore Legacy 3D gameplay; a Full 3D vs
   Legacy 3D comparison still needs the turned-view device to work on
   Android.
+- **Suspected build-beam cost (user report, 2026-12-08):** FPS drops
+  worst while the commander/builders construct — the nano-stream
+  particles reused for building and repairing. Diagnostics expanded
+  to pinpoint it (next build): the classic draw now counts drawn
+  nano-stream pixel effects per frame, and on Android each completed
+  statistics second logs one `frame stats` line to the native log
+  (frame/work/tick/draw/present mean+max ms, units drawn, nano count,
+  paced rate). The launcher digest surfaces the newest 12 such lines;
+  `perf.log` windows now carry an epoch timestamp and a >33 ms
+  stutter count for cross-correlation. Also, a failed turned-view
+  GPU device creation now logs the SDL error and retries once with
+  an explicit named Vulkan/SPIR-V device before falling back.
+- **Next measurement protocol:** build a sizable base with the
+  commander + several builders constructing/repairing for ~2 min,
+  then a large battle; share TALogs and correlate `nano=` against
+  `draw_ms`/`tick_ms` spikes second-by-second.
 
 ## TALogs issues addressed
 

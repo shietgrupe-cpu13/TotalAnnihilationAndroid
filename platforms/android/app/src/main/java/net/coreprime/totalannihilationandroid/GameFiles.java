@@ -397,6 +397,8 @@ public final class GameFiles {
         }
         int timing = 0;
         List<String> timingTail = new ArrayList<>();
+        int frameStats = 0;
+        List<String> frameStatsTail = new ArrayList<>();
         List<String> bench = new ArrayList<>();
         List<String> archives = new ArrayList<>();
         int archiveMentions = 0;
@@ -417,6 +419,13 @@ public final class GameFiles {
                 timingTail.add(raw.trim());
                 if (timingTail.size() > 5) {
                     timingTail.remove(0);
+                }
+            }
+            if (lower.contains("frame stats")) {
+                frameStats++;
+                frameStatsTail.add(raw.trim());
+                if (frameStatsTail.size() > 12) {
+                    frameStatsTail.remove(0);
                 }
             }
             if ((lower.contains("bench: result") || lower.contains("bench: segment"))
@@ -458,6 +467,10 @@ public final class GameFiles {
         out.append("lines: ").append(lines.size()).append("\n");
         out.append("timing marks: ").append(timing).append("\n");
         for (String line : timingTail) {
+            out.append("  ").append(line).append("\n");
+        }
+        out.append("frame stats lines: ").append(frameStats).append("\n");
+        for (String line : frameStatsTail) {
             out.append("  ").append(line).append("\n");
         }
         out.append("first-frame evidence: ")

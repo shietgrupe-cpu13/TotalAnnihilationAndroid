@@ -41,6 +41,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -208,6 +210,61 @@ int label_width(void* context, std::string_view text) {
     );
 }
 
+#if defined(__ANDROID__)
+/// Logs one completed statistics second for Android diagnostics: the shown
+/// second's mean and worst frame, work, tick, draw and present times, with
+/// what the last frame drew (units and nano-stream build/repair particles),
+/// so a TALogs share can attribute slow frames to a system. Written at most
+/// once a second, in a match only; nothing is drawn or simulated for it.
+///
+/// @param window the frame statistics, its shown second complete
+/// @param notes the notes for the last frame
+/// @param nano_particles nano-stream particles the last frame drew
+/// @param now_ns the steady clock, nanoseconds
+void log_frame_stats_second(
+    const frame_pacing::FrameStatsWindow& window,
+    const frame_pacing::FrameStatsNotes& notes,
+    uint32_t nano_particles,
+    uint64_t now_ns
+) {
+    using MeasureSpread = frame_pacing::MeasureSpread;
+    const auto mean_ms = [](const MeasureSpread& spread) {
+        return spread.count == 0
+            ? 0.0
+            : static_cast<double>(spread.total_ns) / spread.count /
+                  static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
+    };
+    const auto max_ms = [](const MeasureSpread& spread) {
+        return static_cast<double>(spread.most_ns) /
+            static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
+    };
+    static uint64_t first_ns = 0;
+    if (first_ns == 0)
+        first_ns = now_ns;
+    const auto& shown = window.shown;
+    const auto& frame = shown[static_cast<size_t>(frame_pacing::FrameMeasure::frame)];
+    const auto& work = shown[static_cast<size_t>(frame_pacing::FrameMeasure::work)];
+    const auto& tick = shown[static_cast<size_t>(frame_pacing::FrameMeasure::tick)];
+    const auto& draw = shown[static_cast<size_t>(frame_pacing::FrameMeasure::draw)];
+    const auto& present = shown[static_cast<size_t>(frame_pacing::FrameMeasure::present)];
+    const double fps = window.shown_span_ns == 0
+        ? 0.0
+        : static_cast<double>(frame.count) *
+              static_cast<double>(frame_pacing::kNanosecondsPerSecond) /
+              static_cast<double>(window.shown_span_ns);
+    std::cout << graphics_log_prefix << "frame stats t_ms="
+              << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond << " fps="
+              << std::fixed << std::setprecision(1) << fps << std::setprecision(2)
+              << " frame_ms=" << mean_ms(frame) << '/' << max_ms(frame)
+              << " work_ms=" << mean_ms(work) << '/' << max_ms(work) << " tick_ms=" << mean_ms(tick)
+              << '/' << max_ms(tick) << " draw_ms=" << mean_ms(draw) << '/' << max_ms(draw)
+              << " present_ms=" << mean_ms(present) << '/' << max_ms(present)
+              << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles
+              << " paced=" << notes.paced_frames_per_second << " units=" << notes.units << '\n'
+              << std::flush;
+}
+#endif
+
 } // namespace
 
 float Runtime::presentation_alpha() const noexcept {
@@ -232,7 +289,12 @@ void Runtime::begin_loop_frame() {
     loop_frame_time_ = true;
     // The statistics are drawn from the shown second whenever they are
     // drawn, so whether this frame ended a second does not matter here.
-    std::ignore = roll_frame_stats(frame_stats_, now);
+    const bool second_rolled = roll_frame_stats(frame_stats_, now);
+    std::ignore = second_rolled;
+#if defined(__ANDROID__)
+    if (second_rolled && match_)
+        log_frame_stats_second(frame_stats_, frame_stats_notes(), frame_draws_.nano_particles, now);
+#endif
     // A gap of a second or more (the loop waited for the window's focus) is
     // no frame's time.
     if (previous_loop_frame_start_ns_ != 0 && now > previous_loop_frame_start_ns_ &&
