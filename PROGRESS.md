@@ -1,6 +1,6 @@
 # TotalAnnihilationAndroid — progress
 
-Last updated: 2026-12-07 (Asia/Manila)
+Last updated: 2026-12-08 (Asia/Manila)
 Repository: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid
 Upstream: https://github.com/open-annihilation/open-annihilation
 Branch: `android-development`
@@ -28,21 +28,28 @@ states its source commit, CI run, and SHA-256.
 - Cause: `build.gradle` declares no `signingConfig`, so each CI run
   uses a fresh ephemeral debug key and Android rejects the next APK as
   a signature mismatch.
-- Correction implemented (next build publishes it): every nightly is
+- Correction implemented and verified with TA01 (published
+  2026-12-08): every nightly is
   signed with the stable device-test key already held in the
   `OA_ANDROID_DEVICE_*` GitHub secrets (the same key the
   `feature/android-game-import` branch uses) — never committed to the
   repository. The workflow decodes it to the runner temp dir,
   `build.gradle` signs the debug build with it when present (local
   fallback: per-machine debug key), and `versionCode` follows the CI
-  run number so updates always move forward.
+  run number so updates always move forward. TA01's
+  signing-certificate SHA-256 fingerprint is
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (subject `CN=Total Annihilation Android Device Test,
+  OU=Development, O=Open Annihilation, C=US`); every later nightly
+  must present the identical fingerprint.
 - One-time cost: the first persistently-signed nightly needs a single
   uninstall of the current ephemeral-signed build; after that, every
   nightly updates in place, preserving app data, preferences and saves.
 - Verify before publishing: confirm the signing-certificate SHA-256
   fingerprint is identical across consecutive nightlies and record it
-  in the release notes. Until the corrected build lands, nightly notes
-  still say to uninstall the previous build first.
+  in the release notes. Before TA01, nightly notes said to uninstall
+  the previous build first; from TA01 on, only the one-time
+  switch-over uninstall is needed.
 
 ### Release APK name: `TA##.apk`
 
@@ -57,8 +64,17 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is none yet — the next nightly is
-  `TA01.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA01` — the next nightly is
+  `TA02.apk`. Update this line after every published nightly.
+- TA01 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta01`, source commit
+  `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
+  asset `TA01.apk`, SHA-256
+  `7ACF03EE247D8292D005A972C78846CEA4040C917FC630F1DF87B85DA218C23A`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`.
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta01/TA01.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -90,16 +106,33 @@ states its source commit, CI run, and SHA-256.
 - At 12:45 AM Asia/Manila, compact. Before compacting, ensure this
   file's checkpoint below is current and pushed to GitHub
   (`android-development`) so the work resumes cleanly afterwards.
-- Checkpoint 2026-12-08 00:08 Manila: first device performance
-  measurement recorded above (build 27 / `bd5f7084`, ~119 FPS
-  presentation in Legacy 3D early-game Canal Crossing; Full 3D falls
-  back in-match — turned-view graphics device could not be made).
-  TALogs fetched via rclone `gdrive:TALogs`.
-- Pending the user's go-ahead (no build started yet): next APK build
-  uses persistent signing (update-in-place installs) and is released
-  as `TA01.apk` on nightly — the `TA##` counter starts there.
-- Next measurements wanted: large battle (100+ units); Full 3D vs
-  Legacy 3D once the turned-view device works on Android.
+- Checkpoint 2026-12-08 ~00:52 Manila: TA01 published and verified.
+  CI run 47867574885 for `fea0f962` succeeded (launcher unit tests +
+  ARM64 build + persistent-signing restore); artifact downloaded to
+  `E:\Temp`, SHA-256
+  `7ACF03EE247D8292D005A972C78846CEA4040C917FC630F1DF87B85DA218C23A`
+  matches the uploaded release asset digest, and the APK certificate
+  is the persistent device-test key (SHA-256 fingerprint starting
+  `61:DF:DC:34:…:76:18:D6`, subject `CN=Total Annihilation Android
+  Device Test…`) — not an ephemeral debug key. Published as
+  pre-release `android-nightly-2026.12.08-ta01` with asset
+  `TA01.apk`; the `TA##` counter now stands at TA01, next is TA02.
+- Awaiting the user: one-time uninstall of the ephemeral-signed
+  build, install TA01, then run the nano-beam measurement protocol
+  (commander + several builders constructing/repairing ~2 min, then
+  a large battle) and share TALogs. Fetch TALogs via rclone
+  `gdrive:TALogs` and correlate `perf.log` timestamps against the
+  native `frame stats` lines (`nano=`, `draw_ms`, `tick_ms`,
+  `present_ms`, `units_drawn`); also read TA01's turned-view device
+  error line to judge the explicit Vulkan retry.
+- Earlier baseline still stands: first device measurement (build 27 /
+  `bd5f7084`, ~119 FPS presentation in Legacy 3D early-game Canal
+  Crossing; Full 3D fell back in-match — turned-view graphics device
+  could not be made). No FPS improvement has been measured or
+  claimed yet; optimize only the bottleneck TA01 TALogs confirm.
+- Next measurements wanted: construction/repair-heavy play and a
+  large battle (100+ units); Full 3D vs Legacy 3D once the
+  turned-view device works on Android.
 
 ## Verified project identity (from source, 2026-12-07)
 
@@ -249,7 +282,7 @@ first, then 60 where the device allows — with no fabricated numbers.
 - **Suspected build-beam cost (user report, 2026-12-08):** FPS drops
   worst while the commander/builders construct — the nano-stream
   particles reused for building and repairing. Diagnostics expanded
-  to pinpoint it (next build): the classic draw now counts drawn
+  to pinpoint it (in TA01): the classic draw now counts drawn
   nano-stream pixel effects per frame, and on Android each completed
   statistics second logs one `frame stats` line to the native log
   (frame/work/tick/draw/present mean+max ms, units drawn, nano count,
