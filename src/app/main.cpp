@@ -2335,7 +2335,14 @@ int run_once(
 // When the log cannot be opened they stay where they were, and standard error
 // says why.
 void start_log_in(const fs::path& folder) {
-    if (!oa::platform::log_files::begin(folder) && !oa::platform::log_files::lines_held_for_log())
+    const bool opened = oa::platform::log_files::begin(folder);
+#if defined(__ANDROID__)
+    SDL_Log(
+        opened ? "Android diagnostics: native engine file log opened"
+               : "Android diagnostics: native engine file log unavailable"
+    );
+#endif
+    if (!opened && !oa::platform::log_files::lines_held_for_log())
         std::cerr << "open-annihilation: cannot open a log in " << path_to_utf8(folder)
                   << "; the output stays here\n";
 }
@@ -2792,8 +2799,12 @@ int main(int argc, char** argv) {
             start_log_in(*parsed.log_dir);
         else if (
             automation::status_stdout_wanted() || mcp_stdio ||
+#if defined(__ANDROID__)
+            (!parsed.headless_check && !parsed.unattended)
+#else
             (!parsed.headless_check && !parsed.unattended &&
              !oa::platform::log_files::output_captured())
+#endif
         )
             start_log();
         oa::platform::log_files::note_timing_at("process start", process_started_ms);

@@ -15,6 +15,7 @@ import android.os.Process;
 import android.provider.MediaStore;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
@@ -135,6 +136,21 @@ final class StartupDiagnostics {
         }
         File crashes = new File(root, "crashes"); File[] traces = crashes.listFiles(File::isFile);
         if (traces != null) for (int i = Math.max(0, traces.length - MAX_SESSIONS); i < traces.length; i++) addFile(zip, traces[i], "crashes/" + traces[i].getName());
+        File[] engineLogs = nativeEngineLogs();
+        if (engineLogs.length == 0) {
+            record("WARN", "No native engine log file was found for the diagnostics archive");
+        } else {
+            File latest = engineLogs[0];
+            try {
+                byte[] tail = readEngineLogTail(latest);
+                zip.putNextEntry(new ZipEntry("engine-logs/" + latest.getName() + "-tail.txt"));
+                zip.write(tail);
+                zip.closeEntry();
+                record("INFO", "Included bounded native engine log tail: " + latest.getName());
+            } catch (IOException error) {
+                record("WARN", "Could not read native engine log: " + error.getClass().getSimpleName());
+            }
+        }
     }
 
     static String latestLogs() throws IOException {
@@ -142,6 +158,15 @@ final class StartupDiagnostics {
         StringBuilder out = new StringBuilder();
         readInto(eventsFile, out, MAX_EVENT_BYTES);
         out.append("\n--- app UID logcat ---\n"); readInto(logcatFile, out, MAX_LOGCAT_BYTES);
+        File[] engineLogs = nativeEngineLogs();
+        if (engineLogs.length > 0) {
+            try {
+                out.append("\n--- native engine log tail: ").append(engineLogs[0].getName()).append(" ---\n");
+                out.append(new String(readEngineLogTail(engineLogs[0]), StandardCharsets.UTF_8));
+            } catch (IOException error) {
+                out.append("\nNative engine log could not be read: ").append(error.getClass().getSimpleName()).append('\n');
+            }
+        }
         return out.toString();
     }
 
@@ -259,6 +284,35 @@ final class StartupDiagnostics {
     private static String identity(Context c) {
         String version="unknown"; try { version=c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName; } catch(Exception ignored){}
         return "Device/build: app="+c.getPackageName()+" version="+version+" Android="+Build.VERSION.RELEASE+" API="+Build.VERSION.SDK_INT+" device="+Build.MANUFACTURER+"/"+Build.MODEL+" ABI="+(Build.SUPPORTED_ABIS.length==0?"unknown":Build.SUPPORTED_ABIS[0]);
+    }
+    private static File[] nativeEngineLogs() {
+        String home = System.getenv("HOME");
+        if (home == null || home.isEmpty()) return new File[0];
+        String xdg = System.getenv("XDG_DATA_HOME");
+        File data = xdg != null && new File(xdg).isAbsolute() ? new File(xdg) : new File(home, ".local/share");
+        File folder = new File(new File(data, "open-annihilation"), "logs");
+        File[] files = folder.listFiles(file -> file.isFile()
+            && file.getName().startsWith("open-annihilation-") && file.getName().endsWith(".log"));
+        if (files == null) return new File[0];
+        java.util.Arrays.sort(files, (left, right) -> Long.compare(right.lastModified(), left.lastModified()));
+        return files;
+    }
+    private static byte[] readEngineLogTail(File file) throws IOException {
+        long length = file.length();
+        long toSkip = DiagnosticsLimits.engineLogStart(length);
+        try (InputStream input = new java.io.FileInputStream(file);
+             ByteArrayOutputStream output = new ByteArrayOutputStream(DiagnosticsLimits.engineLogBytes(length))) {
+            while (toSkip > 0) {
+                long skipped = input.skip(toSkip);
+                if (skipped == 0) {
+                    if (input.read() < 0) break;
+                    skipped = 1;
+                }
+                toSkip -= skipped;
+            }
+            copyLimited(input, output, DiagnosticsLimits.engineLogBytes(length));
+            return output.toByteArray();
+        }
     }
     private static void recordThrowable(String message, Throwable error) {
         StringBuilder text = new StringBuilder(message).append('\n');

@@ -23,4 +23,12 @@ public final class DiagnosticsLimitsTest {
             DiagnosticsLimits.archiveBytes(Long.MAX_VALUE));
         assertEquals(0, DiagnosticsLimits.archiveBytes(-5));
     }
+
+    @Test public void engineLogArchiveKeepsOnlyTheBoundedTail() {
+        long cap = DiagnosticsLimits.MAX_ENGINE_LOG_BYTES;
+        assertEquals(0, DiagnosticsLimits.engineLogStart(cap - 1));
+        assertEquals(17, DiagnosticsLimits.engineLogStart(cap + 17));
+        assertEquals((int)cap, DiagnosticsLimits.engineLogBytes(Long.MAX_VALUE));
+        assertEquals(0, DiagnosticsLimits.engineLogBytes(-1));
+    }
 }
