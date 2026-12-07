@@ -89,8 +89,15 @@ gameplay/multiplayer all stay inside the game.
   tree-document-id → device-path mapping (including unmappable provider
   ids), path redaction and incomplete-session detection. CI runs
   `:app:testDebugUnitTest` before the APK build.
-- CI results for this change: see the "Android ARM64 APK" run on
-  `android-development` (unit tests + ARM64 debug APK artifact).
+- CI results for this change (verified 2026-12-07): "Android ARM64 APK" run
+  `47832413414` on `android-development` (`a84eed7a`) — **success**:
+  launcher unit tests pass, ARM64 debug APK builds and is published as
+  artifact `total-annihilation-android-arm64-debug` (id 16065714206,
+  expires 2026-12-21). The first attempt (`47831469078`) failed on
+  `SDL_GetBasePath` returning `const char*` in SDL3; fixed in `a84eed7a`.
+- The upstream "Portable build" workflow fails at its Configure step
+  (AccessKit not bootstrapped, `cmake/OaAccessKit.cmake`) on this branch
+  and on `main` alike; pre-existing and unrelated to this change.
 - **Not yet verified:** on-device launch, actual rendering/gameplay, crash
   recovery and repeated launches. No device was attached during
   development; none of that is claimed.
