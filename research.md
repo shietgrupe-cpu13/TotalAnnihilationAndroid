@@ -472,6 +472,23 @@ and times the world draw itself (`wdraw_ms`: `draw_scaled_world`
 incl. prescale target switches, or `draw_one_to_one`) separately
 from clear/scale-mode/HUD-strip draws.
 
+**TA04/TA05 outcome (TALogs 2026-12-08 11:45–12:38 Manila):** the
+magnified accelerated path never ran (`mag=0` in all 277 TA04/TA05
+active seconds, even at zoom 2.6–3.4 while building) — the actual
+presenter is `present_full_match_layers` (Full presenter over the
+Legacy CPU canvas; keyed-overlay upload, executor batches), which
+TA04's `wdraw` timing did not cover (`wdraw_ms=0.00` throughout)
+and TA05's prescale bypass therefore barely touched (only HUD
+strips via `sharp_draw`: `pfinish_ms` 3.5 → 1.3–1.8 ms).
+Construction `pdraw_ms` is unchanged (~100 ms, ~8 FPS) in TA05 —
+**prescale was not the bound; no improvement is claimed.**
+Remaining owner: inside `present_full_match_layers` — batch build
+vs `executor.execute` (SDL_RenderGeometryRaw runs). TA06: log the
+already-accumulated `full.build_ns`/`execute_ns` + executor
+draw-call/target-switch deltas, then correct the larger one
+(batch coalescing/cache, switch reduction, quad reduction) —
+the CUS-style batching lesson, applied to the executor path.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

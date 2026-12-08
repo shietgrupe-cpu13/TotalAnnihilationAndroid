@@ -222,15 +222,19 @@ states its source commit, CI run, and SHA-256.
   consistent with the magnified path while building. TA04 (in
   this push) logs `mag=`/`zoom100=`, times the world draw as
   `wdraw_ms`, and counts magnified overlay bands.
-- Awaiting the user: install TA05 (published) as an in-place
-  update over TA04, repeat the identical construction protocol
-  (commander + several builders constructing/repairing ~2 min
-  zoomed in, then zoom out, then a large battle) and share
-  TALogs; note whether fractional-scale scaling looks too soft.
-  Fetch via rclone `gdrive:TALogs`; segment the appended native
-  log by its per-process header; compare `wdraw_ms`, `pdraw_ms`,
-  `mag=`, `zoom100=`, FPS against TA04 at the same zoom/activity.
-  No improvement claimed until TA05 TALogs measure it.
+- Checkpoint 2026-12-08 ~12:45 Manila: TA04+TA05 TALogs analyzed.
+  `mag=0` throughout: the presenter is `present_full_match_layers`
+  (executor batches over the Legacy canvas), not the accelerated
+  magnified path. TA05 prescale bypass only cut `pfinish_ms`
+  (3.5→1.3–1.8 ms); construction `pdraw_ms` unchanged ~100 ms —
+  no improvement claimed. Next: TA06 logs the Full presenter's
+  existing `build_ns`/`execute_ns` + executor call counts, then
+  corrects build-vs-execute, whichever owns the ~100 ms.
+- Awaiting the user: TA05 TALogs received and analyzed (above).
+  Next device run needed only for TA06 once built: identical
+  construction protocol/zoom (zoomed-in build ~2 min, zoom out,
+  large battle), share TALogs; compare `build_ms`/`exec_ms`
+  and draw-call deltas against TA04/TA05 construction seconds.
 - Build speed: the Android workflow now caches ccache
   (`~/.cache/ccache`, keyed on sources with prefix restore) and
   `build.gradle` uses it as the CMake compiler launcher when
@@ -530,6 +534,41 @@ first, then 60 where the device allows — with no fabricated numbers.
   for device validation, then TA05 on identical protocol —
   compare `wdraw_ms`/`pdraw_ms`/FPS at the same zoom/activity.
   No improvement claimed without TA05 TALogs.
+- **TA04+TA05 device measurements** (TALogs via rclone
+  `gdrive:TALogs`, shares 2026-12-08 11:45–12:38 Manila; TA04
+  session 03:43:10 UTC, TA05 sessions 04:32:29 + 04:36:47 UTC —
+  all in the newest ZIP's appended native log):
+  - **The magnified accelerated path never ran** (`mag=0` in every
+    TA04/TA05 second, even at zoom100 260–340 while building).
+    The actual presenter is `present_full_match_layers`
+    (Full presenter over the Legacy CPU canvas): it uploads the
+    keyed overlay (not world tiles — hence `up_bands=0/0`), and
+    its executor world draw is not covered by TA04's `wdraw`
+    timing in the accelerated/standard paths (`wdraw_ms=0.00`
+    throughout). The TA03 "magnified prescale" hypothesis is
+    superseded by this presenter identification.
+  - **TA05 verdict: no construction improvement.** TA04
+    construction (`nano>=100`): present 91.8 ms, pdraw 84.7 ms,
+    10.6 FPS. TA05a: 107.4 / 100.8 ms, 8.6 FPS. TA05b: 107.8 /
+    99.8 ms, 8.4 FPS. Prescale bypass only shrank `pfinish_ms`
+    (3.5 → 1.3–1.8 ms mean; HUD strips were its only real cost).
+    Sessions differ in length/scene, so small deltas are not
+    claimed either way; the ~100 ms construction `pdraw` is
+    unchanged. The correction is kept (small finish gain, no
+    measured harm) but was not the bound.
+  - **Remaining owner, precisely:** inside
+    `present_full_match_layers`, between `present_start` and
+    `finish_match_layers`: batch build (terrain/fog/water/
+    model-stage appends into `full.frame`) + `executor.execute`
+    (SDL_RenderGeometryRaw runs over those batches) + overlay
+    draw. `swap_ms` ~1 ms and `pfinish_ms` small in all sessions.
+  - **Next (TA06 candidate, one batched change):** log the Full
+    presenter's existing accumulated `build_ns`/`execute_ns`
+    (and executor draw-call/target-switch count deltas) in the
+    Android frame stats, then attack the larger of build vs
+    execute (batch coalescing/cache, target-switch reduction,
+    or quad-count reduction at zoom) — a correction, not another
+    broad diagnostic expansion. Identical protocol/zoom A/B.
 
 ## TALogs issues addressed
 
