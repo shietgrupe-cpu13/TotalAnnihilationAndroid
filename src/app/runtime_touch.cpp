@@ -713,9 +713,16 @@ gestures::Thresholds TouchDispatchAccess::thresholds(const Runtime& runtime, boo
             scroll ? gestures::OneFingerDrag::scroll : gestures::OneFingerDrag::box;
     }
     // Photo mode pans with one finger whatever the drag setting says, and a
-    // two-finger twist turns the view. Twist stays off outside photo mode.
+    // two-finger twist turns the view. Outside photo mode the twist is
+    // the touch twin of the mouse Alt-drag orbit, enabled wherever a
+    // turned-view renderer is asked (the orbit itself applies the
+    // locked or unlocked angle limits), so turned views are reachable
+    // on touch at all.
     if (runtime.photo_mode()) {
         result.one_finger_drag = gestures::OneFingerDrag::scroll;
+        result.twist_degrees = 8.0F;
+    } else if (runtime.asked_renderer() == settings::Renderer::legacy_3d ||
+               runtime.asked_renderer() == settings::Renderer::full_3d) {
         result.twist_degrees = 8.0F;
     }
     return result;

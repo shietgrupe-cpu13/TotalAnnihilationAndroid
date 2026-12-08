@@ -937,6 +937,27 @@ bool Runtime::photo_tilt(float pitch_delta_degrees) {
     return true;
 }
 
+bool Runtime::orbit_live_view(float yaw_delta_degrees, float pitch_delta_degrees) {
+    // The touch twin of the mouse orbit drag (which needs an Alt chord
+    // touch cannot produce): the two-finger twist calls this in normal
+    // play. Photo mode keeps photo_turn/photo_tilt above.
+    if (photo_mode() || photo_camera_locked())
+        return false;
+    ensure_live_renderer();
+    auto& live = *live_renderer_;
+    renderer_live_camera::set_unlocked(live.camera, engine_settings().unlocked_camera);
+    const bool was_turned = live_renderer_active();
+    renderer_live_camera::orbit(live.camera, yaw_delta_degrees, pitch_delta_degrees);
+    live.dragging = false;
+    live.drag_button = 0;
+    live.failed = false;
+    if (!was_turned && live_renderer_active())
+        pull_place_for_turned_view();
+    else if (was_turned && !live_renderer_active())
+        restore_classic_place_after_turn();
+    return true;
+}
+
 bool Runtime::aim_live_view_at_match(bool quiet_ground, std::size_t& terrain_vertices) {
     ensure_live_renderer();
     auto& live = *live_renderer_;

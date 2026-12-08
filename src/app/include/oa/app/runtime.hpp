@@ -3237,6 +3237,17 @@ class Runtime final : public menu::Host,
     /// @return true when the turned view accepted the tilt
     [[nodiscard]] bool photo_tilt(float pitch_delta_degrees);
 
+    /// Orbits the live camera by a yaw and pitch change outside photo
+    /// mode: the mouse orbit drag's twin for touch, where no Alt chord
+    /// exists (the two-finger twist). Accepted and refused as the orbit
+    /// drag is, and refused in photo mode, which keeps photo_turn and
+    /// photo_tilt.
+    ///
+    /// @param yaw_delta_degrees the turn, in degrees
+    /// @param pitch_delta_degrees the tilt, in degrees
+    /// @return true when the turned view accepted the orbit
+    [[nodiscard]] bool orbit_live_view(float yaw_delta_degrees, float pitch_delta_degrees);
+
     /// Why a turn or a tilt is refused. Empty when photo mode can turn the
     /// view, and when photo mode is not open. A held picture refuses them
     /// with no reason here; photo mode's line says Held.

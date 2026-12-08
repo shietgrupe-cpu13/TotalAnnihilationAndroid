@@ -283,8 +283,12 @@ void TouchDispatchAccess::battlefield_gestures(
         case gestures::GestureKind::pinch_ended:
             break;
         case gestures::GestureKind::twist_began:
-        case gestures::GestureKind::twist_moved:
         case gestures::GestureKind::twist_ended:
+            break;
+        case gestures::GestureKind::twist_moved:
+            // The touch twin of the Alt-drag orbit (photo mode's twist
+            // turns arrive through photo_battlefield_gestures instead).
+            std::ignore = runtime.orbit_live_view(gesture.turn, 0.0F);
             break;
         case gestures::GestureKind::two_finger_tap:
             if (!close_overlay(runtime))

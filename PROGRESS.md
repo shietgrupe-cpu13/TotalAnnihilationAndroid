@@ -578,6 +578,17 @@ states its source commit, CI run, and SHA-256.
   tilt the view in-match, share TALogs; optionally also turn
   Enhanced on for the isolated LOD test. Counter: TA15
   published, next TA16.
+- Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
+  two-finger twist orbits the live camera in normal play when
+  a turned-view renderer is asked (`orbit_live_view` +
+  thresholds + gesture routing; syntax clean). User couldn't
+  find Photo Mode because this device classifies as tablet
+  (phone-menu sheet never opens; MENU opens game menu), and
+  touch has no Alt chord for the mouse orbit — TA16 removes
+  both dead ends. Next: push, publish TA16.apk, user sets
+  Renderer Full 3D, twists in-match, shares TALogs (look for
+  live-renderer seconds: fbuild=0 with real present times and
+  any step-down lines). Counter: TA15 published, next TA16.
 - Checkpoint 2026-12-08 ~22:42 Manila: user reports they cannot
   tilt the camera angle on touch. Code check: normal-mode orbit
   is Alt+drag (`pointer.camera-orbit`, Alt+MouseLeft/Middle
@@ -1436,6 +1447,21 @@ first, then 60 where the device allows — with no fabricated numbers.
     (texture cache + variance); overview present 83.7 ms
     (n=15) vs 83.4 — texture cache is minor at overview as
     scoped. No overflow drops.
+- **TA16 changes (this push): two-finger twist orbits in normal
+  play.** User cannot tilt on touch: normal-mode orbit is an
+  Alt+drag chord (`pointer.camera-orbit` defaults
+  Alt+MouseLeft/Middle) and no touch gesture produces Alt;
+  Photo Mode (two-finger twist) is only in the phone-menu sheet,
+  which the tablet layout (this device classifies tablet) never
+  opens. Fix: `TouchDispatchAccess::thresholds` now enables
+  `twist_degrees` outside photo mode when a turned-view
+  renderer is asked (Legacy 3D / Full 3D), and normal-mode
+  `twist_moved` routes to the new `Runtime::orbit_live_view`
+  (same orbit + place pull/restore transitions as the mouse
+  drag; locked/unlocked angle limits apply inside `orbit()`).
+  Yaw twist alone activates `live_renderer_active()`, so the
+  GPU turned view TA15 unblocked is reachable on touch. Pitch
+  on touch remains photo-panel territory.
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
