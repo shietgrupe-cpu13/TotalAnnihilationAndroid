@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA07` — the next nightly is
-  `TA08.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA08` — the next nightly is
+  `TA09.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -137,6 +137,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA06).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta07/TA07.apk
+- TA08 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta08`, source commit
+  `b9beb479c8e44b713dd24337c2c7ef15420a1be2`, CI run 48007821970,
+  asset `TA08.apk` (versionCode 36), SHA-256
+  `82DC581B6AE93E3CCDF0C61427C860263175103086F0F3AD324CAB24BA3CE660`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA07).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta08/TA08.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -239,6 +249,16 @@ states its source commit, CI run, and SHA-256.
   bounds). TA08 (in this push) extends the light fallback to
   zoom ≥ 2.0 on Android. Overview fbuild/fstage regime
   (~120 ms at zoom 0.43 in TA06) follows after TA08 TALogs.
+- Checkpoint 2026-12-08 ~15:31 Manila: TA08 published and verified.
+  CI run 48007821970 for `b9beb479` succeeded (22m11s); artifact
+  SHA-256 `82DC581B…CE660` matches the release asset digest;
+  apksigner confirms the identical persistent certificate
+  (versionCode 36), so it installs over TA07 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta08` with asset
+  `TA08.apk`; the counter now stands at TA08, next is TA09.
+  Awaiting TA08 TALogs on the identical protocol (zoomed-in
+  D-gun/construction): compare worst `ffx_ms` at zoom100 ≥200
+  against TA07's 106–127 ms spikes, and construction FPS.
 - Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
   CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
   failed on Maven Central HTTP 429 during dependency resolution —
