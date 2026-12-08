@@ -25,6 +25,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -241,6 +242,32 @@ class TiledTexture {
         platform::job_pool::Pool* pool
     );
 
+    /// Uploads an RGB24 picture the way upload_rgb24_tiles did, but only
+    /// the bands of xrgb_band_rows rows that differ from the picture last
+    /// uploaded through this method: a still battlefield uploads almost
+    /// nothing instead of the whole picture every frame. The first such
+    /// upload, and one whose size or gamma differs from the last, upload
+    /// whole. The last picture is kept packed (rows of width * 3 bytes)
+    /// to compare with; a picture with any other pitch always uploads
+    /// whole and is not kept. Remaking the tiles (ensure, create, reset)
+    /// forgets the kept picture.
+    ///
+    /// @param rgb the picture's first row
+    /// @param rgb_pitch bytes from one row of the picture to the next
+    /// @param width columns of the picture, the texture's width
+    /// @param height rows of the picture, the texture's height
+    /// @param gamma the display gamma's table; null when the gamma is 1
+    /// @param pool threads to convert the rows on; null converts them on the calling thread
+    /// @return how many bands of the picture were uploaded; every band on a whole upload
+    uint32_t upload_rgb24_bands(
+        const uint8_t* rgb,
+        std::size_t rgb_pitch,
+        uint32_t width,
+        uint32_t height,
+        const std::array<uint8_t, 256>* gamma,
+        platform::job_pool::Pool* pool
+    );
+
     /// Sets the scale mode every tile is drawn with.
     ///
     /// @param mode the scale mode
@@ -376,6 +403,15 @@ class TiledTexture {
     /// Where create counts the tiles; null for a texture ensure made, whose
     /// failures are the standard tier's.
     ScaledWorldCounts* counts_{};
+    /// The RGB24 picture upload_rgb24_bands last held, packed rows of
+    /// uploaded_width_ * 3 bytes, and its gamma; empty until one is kept.
+    std::vector<uint8_t> uploaded_rgb_{};
+    std::optional<std::array<uint8_t, 256>> uploaded_gamma_{};
+    uint32_t uploaded_width_{};
+    uint32_t uploaded_height_{};
+    bool uploaded_valid_{};
+    /// Scratch bands for upload_rgb24_bands' comparisons, kept allocated.
+    std::vector<uint8_t> uploaded_changed_{};
 };
 
 /// A render target a source is drawn into NEAREST at a whole-number

@@ -117,19 +117,29 @@ states its source commit, CI run, and SHA-256.
   Device Test…`) — not an ephemeral debug key. Published as
   pre-release `android-nightly-2026.12.08-ta01` with asset
   `TA01.apk`; the `TA##` counter now stands at TA01, next is TA02.
-- Awaiting the user: one-time uninstall of the ephemeral-signed
-  build, install TA01, then run the nano-beam measurement protocol
-  (commander + several builders constructing/repairing ~2 min, then
-  a large battle) and share TALogs. Fetch TALogs via rclone
-  `gdrive:TALogs` and correlate `perf.log` timestamps against the
-  native `frame stats` lines (`nano=`, `draw_ms`, `tick_ms`,
-  `present_ms`, `units_drawn`); also read TA01's turned-view device
-  error line to judge the explicit Vulkan retry.
-- Earlier baseline still stands: first device measurement (build 27 /
-  `bd5f7084`, ~119 FPS presentation in Legacy 3D early-game Canal
-  Crossing; Full 3D fell back in-match — turned-view graphics device
-  could not be made). No FPS improvement has been measured or
-  claimed yet; optimize only the bottleneck TA01 TALogs confirm.
+- Checkpoint 2026-12-08 ~09:10 Manila: TA01 TALogs analyzed (details
+  under FPS diagnostics below). Headline correction: the engine
+  rendered ~9–17 FPS in the match, not the flat 119 FPS `perf.log`
+  showed — the Java recorder measured vsync cadence, not presented
+  frames. Tick (~0.5 ms) and draw (~11–18 ms) are cheap; the present
+  path (whole-world texture upload + swap) dominates and tracks
+  construction activity. TA02 (in this push) uploads only changed
+  world bands, splits `upload_ms`/`present_phase_ms` in the frame
+  stats, and makes the Java recorder PSS-only.
+- Awaiting the user: install TA02 as an in-place update exactly like
+  TA01, repeat the construction protocol (commander + several
+  builders constructing/repairing ~2 min, then a large battle) and
+  share TALogs. Fetch via rclone `gdrive:TALogs`; read the new
+  `upload_ms`, `present_phase_ms`, `up_bands=` fields. If
+  construction seconds stay slow while `up_bands` is low, the swap /
+  present phase is the next target.
+- Earlier baseline corrected: first device measurement (build 27 /
+  `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
+  true engine FPS was never measured. Full 3D still falls back
+  in-match — TA01's error line shows the explicit-Vulkan retry is
+  refused by the driver hint, so a different device-creation
+  approach is needed there. No FPS improvement has been measured or
+  claimed yet; TA02's TALogs are the first real before/after.
 - Next measurements wanted: construction/repair-heavy play and a
   large battle (100+ units); Full 3D vs Legacy 3D once the
   turned-view device works on Android.
@@ -243,7 +253,8 @@ first, then 60 where the device allows — with no fabricated numbers.
   `GameFrameStats` holds the pure math (ring buffer, nearest-rank
   percentiles, worst-1% low) with host unit tests.
 - **SHARE DIAGNOSTICS** now includes `perf.log` whole and the newest 12
-  windows verbatim in `report.txt` under "gameplay performance".
+  windows verbatim in `report.txt` under the memory-recorder heading
+  (since TA02; before that, "gameplay performance").
 - **Existing native evidence** (already harvested): the engine log's
   timing marks (`window first frame`, `screen main menu first frame`,
   spans for mounting/fonts/sources/sounds), archive mounts, audio init,
@@ -295,6 +306,46 @@ first, then 60 where the device allows — with no fabricated numbers.
   commander + several builders constructing/repairing for ~2 min,
   then a large battle; share TALogs and correlate `nano=` against
   `draw_ms`/`tick_ms` spikes second-by-second.
+- **TA01 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 09:01 Manila; build 28 / `fea0f962`; game session
+  08:54:32–09:01:36, Canal Crossing match ~392 s, window 2712x1220):
+  - **True engine FPS was ~9–17, not 119.** 349 native `frame stats`
+    seconds: match seconds averaged ~11–16 FPS early, ~9–12 later.
+    `perf.log` stayed flat at 119.3 FPS because its Choreographer
+    callback reposts every vsync whether a frame was presented or
+    not — it measured the panel's refresh cadence. The same flaw
+    applies to the build-27 "~119 FPS" reading above; both are
+    superseded by the native stats.
+  - **Split:** tick ~0.4–0.6 ms mean; draw (CPU painters) ~11–18 ms
+    and flat through construction; present (measured from
+    `upload_start`: world/HUD texture upload + quad draws +
+    `SDL_RenderPresent`) dominates. Seconds sampled with no
+    construction (`nano=0`): present 44.6 ms mean, 17.3 FPS.
+    Seconds sampled mid-construction (`nano>=150`): present
+    117.2 ms mean, 8.1 FPS. corr(nano, present) = 0.71;
+    corr(nano, draw) = 0.08 — the nano particles are not the draw
+    cost; construction activity tracks the present path.
+  - **Code cause in the present path:** the Legacy/accelerated tier
+    re-uploaded the whole world texture every presented frame
+    (`upload_rgb24_tiles` locked and converted every tile
+    unconditionally), unlike the HUD's dirty-band upload.
+  - Scene was modest (units drawn 1→12 max; busiest frame 129,136
+    vertices at zoom 0.50; PSS 248 MB → ~830–1004 MB in match). No
+    large battle yet. Full 3D fell back again; TA01's device error
+    reads "No supported SDL_GPU backend found!; explicit vulkan
+    device: SDL_HINT_GPU_DRIVER vulkan unsupported!", so the
+    named-device retry as hinted cannot work here.
+- **TA02 changes (this push):** `TiledTexture::upload_rgb24_bands`
+  uploads only the 32-row bands that differ from the last uploaded
+  picture (full upload on first use or size/gamma change; forgotten
+  whenever tiles are remade) and `upload_rgb24_tiles` uses it;
+  `frame stats` lines now also carry per-frame `upload_ms` and
+  `present_phase_ms` (from the engine's accumulated phase times)
+  plus `up_bands=changed/total`; the Java recorder is PSS-only.
+  Touched native files syntax-checked locally with the NDK clang
+  and the Java with javac; CI is authoritative. Success criterion
+  on the next TALogs: `upload_ms` collapses and construction-second
+  FPS rises; if not, `present_phase_ms` names the next suspect.
 
 ## TALogs issues addressed
 

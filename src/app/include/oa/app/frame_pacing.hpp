@@ -558,6 +558,8 @@ struct FrameDrawCounts {
     uint32_t units_drawn{};         ///< unit models drawn
     uint32_t units_between_ticks{}; ///< of those, drawn between two ticks' states
     uint32_t nano_particles{};      ///< nano-stream pixel effects drawn (build/repair)
+    uint32_t upload_bands_changed{}; ///< world-upload bands uploaded by the last present
+    uint32_t upload_bands_total{};   ///< world-upload bands in that present's picture
     bool units_as_dots{};           ///< the frame drew the units as dots
     uint16_t probe_unit{};          ///< unit slot the frame log follows; 0 for none
     bool probe_drawn{};             ///< the drawing drew the probe unit this frame

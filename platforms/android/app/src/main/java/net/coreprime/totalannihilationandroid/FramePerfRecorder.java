@@ -2,44 +2,56 @@
 package net.coreprime.totalannihilationandroid;
 
 import android.os.Debug;
-import android.view.Choreographer;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Locale;
 
 /**
- * Lightweight gameplay frame recorder for the game process. Driven by
- * Choreographer vsync callbacks (no engine hooks, no per-frame allocation
- * beyond the callback), it appends one summary line per 10-second window
- * to {@code perf.log}: average FPS, 1% low, P95/P99 frame times, stutter
- * counts, worst frame and a PSS memory sample. The launcher harvests the
- * file into diagnostics shares; nothing here runs while the game is
+ * Lightweight memory recorder for the game process. Every 10 seconds it
+ * appends one PSS sample line to {@code perf.log}; the launcher harvests
+ * the file into diagnostics shares. Nothing here runs while the game is
  * backgrounded, and a crashed game process simply leaves the last written
  * windows behind.
+ *
+ * <p>Gameplay FPS is deliberately not measured here. A Choreographer
+ * callback fires on every vsync whether or not the engine presented a
+ * frame, so on TA01 it reported a flat 119 FPS (the panel's refresh)
+ * through a session whose engine rendered at roughly 10 FPS. The
+ * engine's own per-second {@code frame stats} lines in the native log
+ * are the frame-rate record; this recorder only keeps the memory
+ * windows, which the native log does not have.
  */
 final class FramePerfRecorder {
 
     private static final long WINDOW_MS = 10_000L;
-    private static final int MIN_WINDOW_FRAMES = 30;
+    private static final long MIN_STOP_SPAN_MS = 250L;
     private static final long MAX_LOG_BYTES = 512L * 1024L;
     private static final int ROTATE_TAIL_BYTES = 256 * 1024;
 
     private final File logFile;
-    private final Choreographer choreographer;
-    private final GameFrameStats window = new GameFrameStats();
-    private final Choreographer.FrameCallback callback = this::onFrame;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private boolean running;
-    private long lastFrameNanos = -1L;
     private long windowStartMs;
-    private int framesSinceWindowCheck;
-    private long totalFrames;
-    private double totalFrameMs;
+
+    private final Runnable sampleTask = new Runnable() {
+        @Override
+        public void run() {
+            synchronized (FramePerfRecorder.this) {
+                if (!running) {
+                    return;
+                }
+                writeWindow("window");
+                handler.postDelayed(this, WINDOW_MS);
+            }
+        }
+    };
 
     FramePerfRecorder(File logFile) {
         this.logFile = logFile;
-        this.choreographer = Choreographer.getInstance();
     }
 
     synchronized void start() {
@@ -47,11 +59,9 @@ final class FramePerfRecorder {
             return;
         }
         running = true;
-        lastFrameNanos = -1L;
-        window.clear();
         windowStartMs = System.currentTimeMillis();
-        framesSinceWindowCheck = 0;
-        choreographer.postFrameCallback(callback);
+        handler.removeCallbacks(sampleTask);
+        handler.postDelayed(sampleTask, WINDOW_MS);
     }
 
     synchronized void stop() {
@@ -59,56 +69,19 @@ final class FramePerfRecorder {
             return;
         }
         running = false;
-        choreographer.removeFrameCallback(callback);
-        writeWindow("stop");
-    }
-
-    private void onFrame(long frameTimeNanos) {
-        synchronized (this) {
-            if (!running) {
-                return;
-            }
-            if (lastFrameNanos >= 0L) {
-                double intervalMs = (frameTimeNanos - lastFrameNanos) / 1_000_000.0;
-                int before = window.count();
-                window.add(intervalMs);
-                if (window.count() > before) {
-                    totalFrames++;
-                    totalFrameMs += intervalMs;
-                }
-            }
-            lastFrameNanos = frameTimeNanos;
-            if (++framesSinceWindowCheck >= 30) {
-                framesSinceWindowCheck = 0;
-                if (System.currentTimeMillis() - windowStartMs >= WINDOW_MS) {
-                    writeWindow("window");
-                }
-            }
+        handler.removeCallbacks(sampleTask);
+        if (System.currentTimeMillis() - windowStartMs >= MIN_STOP_SPAN_MS) {
+            writeWindow("stop");
         }
-        choreographer.postFrameCallback(callback);
     }
 
     private void writeWindow(String reason) {
         long now = System.currentTimeMillis();
-        int frames = window.count();
-        if (frames >= MIN_WINDOW_FRAMES) {
-            double cumulativeMean = totalFrames > 0 ? totalFrameMs / totalFrames : 0.0;
-            String line = String.format(Locale.US,
-                    "perf %s t=%d frames=%d span_ms=%d avg_fps=%.1f avg_ms=%.2f low1_fps=%.1f "
-                            + "p95_ms=%.1f p99_ms=%.1f stutter33=%d stutter50=%d stutter100=%d max_ms=%.1f "
-                            + "cum_frames=%d cum_avg_fps=%.1f pss_mb=%d",
-                    reason, now, frames, now - windowStartMs,
-                    window.avgFps(), window.meanMs(), window.low1Fps(),
-                    window.p95Ms(), window.p99Ms(),
-                    window.stuttersOver(33.0), window.stuttersOver(50.0), window.stuttersOver(100.0),
-                    window.maxMs(),
-                    totalFrames, cumulativeMean > 0.0 ? 1000.0 / cumulativeMean : 0.0,
-                    memoryPssMb());
-            appendLine(line);
-        }
-        window.clear();
+        String line = String.format(Locale.US,
+                "perf %s t=%d span_ms=%d pss_mb=%d",
+                reason, now, now - windowStartMs, memoryPssMb());
+        appendLine(line);
         windowStartMs = now;
-        framesSinceWindowCheck = 0;
     }
 
     private int memoryPssMb() {

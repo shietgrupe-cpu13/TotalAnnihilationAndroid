@@ -700,22 +700,15 @@ void Runtime::upload_rgb24_tiles(
     if (source.rgb.empty() || static_cast<int>(source.width) != texture.width() ||
         static_cast<int>(source.height) != texture.height())
         return;
-    const auto convert = texture.format() == SDL_PIXELFORMAT_RGB565 ? convert_rgb24_rgb565_rect
-                                                                    : convert_rgb24_xrgb_rect;
     const auto rgb_pitch = static_cast<std::size_t>(source.width) * 3U;
-    texture.upload([&](const SDL_Rect& part, uint8_t* pixels, int pitch) {
-        convert(
-            source.rgb.data() + static_cast<std::size_t>(part.y) * rgb_pitch +
-                static_cast<std::size_t>(part.x) * 3U,
-            rgb_pitch,
-            static_cast<uint32_t>(part.w),
-            static_cast<uint32_t>(part.h),
-            pixels,
-            static_cast<std::size_t>(pitch),
-            gamma,
-            draw_pool_.get()
-        );
-    });
+    const uint32_t uploaded_bands = texture.upload_rgb24_bands(
+        source.rgb.data(), rgb_pitch, source.width, source.height, gamma, draw_pool_.get()
+    );
+    if (&texture == &match_world_tex_) {
+        frame_draws_.upload_bands_changed = uploaded_bands;
+        frame_draws_.upload_bands_total =
+            platform::job_pool::bands_of_rows(source.height, xrgb_band_rows);
+    }
 }
 
 void Runtime::destroy_match_layer_textures() {

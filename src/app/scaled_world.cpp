@@ -747,6 +747,130 @@ void TiledTexture::upload_rgb24(
     }
 }
 
+uint32_t TiledTexture::upload_rgb24_bands(
+    const uint8_t* rgb,
+    std::size_t rgb_pitch,
+    uint32_t width,
+    uint32_t height,
+    const std::array<uint8_t, 256>* gamma,
+    platform::job_pool::Pool* pool
+) {
+    const uint32_t bands = platform::job_pool::bands_of_rows(height, xrgb_band_rows);
+    if (!made() || rgb == nullptr || width != grid_.width || height != grid_.height)
+        return 0;
+    const auto convert = format_ == SDL_PIXELFORMAT_RGB565 ? convert_rgb24_rgb565_rect
+                                                            : convert_rgb24_xrgb_rect;
+    const bool packed = rgb_pitch == static_cast<std::size_t>(width) * 3U;
+    // The kept picture stands for what the tiles hold when it is the
+    // picture last uploaded whole or by bands, at this size, through the
+    // same gamma.
+    const bool follows = uploaded_valid_ && packed && uploaded_width_ == width &&
+        uploaded_height_ == height &&
+        uploaded_rgb_.size() == static_cast<std::size_t>(height) * rgb_pitch &&
+        uploaded_gamma_.has_value() == (gamma != nullptr) &&
+        (gamma == nullptr || *uploaded_gamma_ == *gamma);
+    if (!follows) {
+        upload([&](const SDL_Rect& part, uint8_t* pixels, int pitch) {
+            convert(
+                rgb + static_cast<std::size_t>(part.y) * rgb_pitch +
+                    static_cast<std::size_t>(part.x) * 3U,
+                rgb_pitch,
+                static_cast<uint32_t>(part.w),
+                static_cast<uint32_t>(part.h),
+                pixels,
+                static_cast<std::size_t>(pitch),
+                gamma,
+                pool
+            );
+        });
+        if (packed) {
+            uploaded_rgb_.assign(rgb, rgb + static_cast<std::size_t>(height) * rgb_pitch);
+            uploaded_width_ = width;
+            uploaded_height_ = height;
+            uploaded_gamma_.reset();
+            if (gamma != nullptr)
+                uploaded_gamma_ = *gamma;
+            uploaded_valid_ = true;
+        } else {
+            uploaded_valid_ = false;
+        }
+        return bands;
+    }
+    uploaded_changed_.assign(bands, 0);
+    find_changed_rgb24_bands(rgb, uploaded_rgb_.data(), width, height, uploaded_changed_);
+    uint32_t uploaded = 0;
+    for (uint8_t changed : uploaded_changed_)
+        uploaded += changed;
+    if (uploaded == 0)
+        return 0;
+    // Only the changed bands' rows, in each tile that holds them, are
+    // locked and converted, a run of neighbouring bands at once.
+    for (const auto& piece : tiles_) {
+        const SDL_Rect held = source_rect(piece);
+        for (uint32_t band = 0; band < bands;) {
+            if (uploaded_changed_[band] == 0) {
+                ++band;
+                continue;
+            }
+            uint32_t end = band + 1;
+            while (end < bands && uploaded_changed_[end] != 0)
+                ++end;
+            const int32_t first_row = std::max(
+                static_cast<int32_t>(band * xrgb_band_rows), static_cast<int32_t>(held.y)
+            );
+            const int32_t end_row = std::min(
+                static_cast<int32_t>(std::min(height, end * xrgb_band_rows)),
+                static_cast<int32_t>(held.y + held.h)
+            );
+            if (end_row > first_row) {
+                const SDL_Rect locked{
+                    held.x - static_cast<int>(piece.tile.texture.x),
+                    first_row - held.y,
+                    held.w,
+                    static_cast<int>(end_row - first_row)
+                };
+                void* pixels = nullptr;
+                int pitch = 0;
+                if (!SDL_LockTexture(piece.texture, &locked, &pixels, &pitch))
+                    fail("SDL_LockTexture");
+                convert(
+                    rgb + static_cast<std::size_t>(first_row) * rgb_pitch +
+                        static_cast<std::size_t>(held.x) * 3U,
+                    rgb_pitch,
+                    static_cast<uint32_t>(held.w),
+                    static_cast<uint32_t>(end_row - first_row),
+                    static_cast<uint8_t*>(pixels),
+                    static_cast<std::size_t>(pitch),
+                    gamma,
+                    pool
+                );
+                SDL_UnlockTexture(piece.texture);
+            }
+            band = end;
+        }
+    }
+    // The kept picture becomes this one in the bands just uploaded; in
+    // the others it already matches.
+    for (uint32_t band = 0; band < bands;) {
+        if (uploaded_changed_[band] == 0) {
+            ++band;
+            continue;
+        }
+        uint32_t end = band + 1;
+        while (end < bands && uploaded_changed_[end] != 0)
+            ++end;
+        const std::size_t first =
+            static_cast<std::size_t>(band * xrgb_band_rows) * rgb_pitch;
+        const std::size_t bytes = static_cast<std::size_t>(
+                                      std::min(height, end * xrgb_band_rows) - band * xrgb_band_rows
+                                  ) *
+            rgb_pitch;
+        std::memcpy(uploaded_rgb_.data() + first, rgb + first, bytes);
+        band = end;
+    }
+    return uploaded;
+}
+
 bool TiledTexture::set_scale_mode(SDL_ScaleMode mode) noexcept {
     bool all = true;
     for (const auto& piece : tiles_)
@@ -790,6 +914,12 @@ void TiledTexture::reset() noexcept {
     blend_ = SDL_BLENDMODE_NONE;
     limit_ = 0;
     counts_ = nullptr;
+    // The tiles are gone, so the picture they held goes with them.
+    uploaded_rgb_.clear();
+    uploaded_gamma_.reset();
+    uploaded_width_ = 0;
+    uploaded_height_ = 0;
+    uploaded_valid_ = false;
 }
 
 void PrescaleTarget::ensure(

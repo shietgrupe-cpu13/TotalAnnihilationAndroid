@@ -599,7 +599,7 @@ public final class LauncherActivity extends Activity {
         } else {
             report.append("newest native log: none\n");
         }
-        report.append("--- gameplay performance (frame recorder windows) ---\n");
+        report.append("--- memory recorder windows (perf.log; gameplay frame stats are in the native log above) ---\n");
         List<String> perfLines = new ArrayList<>();
         for (String line : readTailLogLines(new File(launcherFolder(), "perf.log"), 256 * 1024)) {
             if (!line.trim().isEmpty()) {
