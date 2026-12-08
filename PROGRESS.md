@@ -157,6 +157,14 @@ states its source commit, CI run, and SHA-256.
   appended native log by its per-process header; read
   `pdraw_ms`, `pfinish_ms`, `swap_ms`, `up_bands=` — the
   construction-second owner names the next optimization.
+- Build speed: the Android workflow now caches ccache
+  (`~/.cache/ccache`, keyed on sources with prefix restore) and
+  `build.gradle` uses it as the CMake compiler launcher when
+  `OA_ANDROID_CCACHE` is set — the same wiring the
+  `feature/android-game-import` branch already had. First run
+  after this change populates the cache at full price; later
+  runs should skip most native compilation. Gradle's own
+  dependency cache (setup-gradle) was already in use.
 - Earlier baseline corrected: first device measurement (build 27 /
   `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
   true engine FPS was never measured. Full 3D still falls back

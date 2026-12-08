@@ -36,6 +36,14 @@ jobs:
           gradle-version: "8.13"
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "cmake;3.31.6" "ndk;28.2.13676358"
+      - name: Install ccache if missing
+        run: command -v ccache >/dev/null || (sudo apt-get update && sudo apt-get install -y ccache)
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-arm64-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'platforms/android/app/build.gradle') }}
+          restore-keys: |
+            ccache-android-arm64-
       - name: Prepare licensed engine fonts
         run: |
           python -m pip install -r tools/text-fonts/requirements.txt
@@ -72,7 +80,12 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build ARM64 debug APK
         working-directory: platforms/android
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        env:
+          OA_ANDROID_CCACHE: ccache
+        run: |
+          ccache --set-config=max_size=2G
+          gradle --no-daemon --stacktrace :app:assembleDebug
+          ccache --show-stats
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug

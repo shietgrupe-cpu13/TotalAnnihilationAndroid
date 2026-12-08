@@ -51,6 +51,14 @@ android {
                     "-DOA_PROCESS_SPAWNING=OFF",
                     "-DOA_SELF_UPDATE=OFF",
                     "-DOA_BONEYARDS=OFF"
+                // CI restores a ccache (see android-apk.yml): where ccache
+                // is named, it launches the native compile so unchanged
+                // translation units come from cache instead of recompiling.
+                def compilerCache = System.getenv("OA_ANDROID_CCACHE")
+                if (compilerCache != null && !compilerCache.isBlank()) {
+                    arguments "-DCMAKE_C_COMPILER_LAUNCHER=${compilerCache}",
+                        "-DCMAKE_CXX_COMPILER_LAUNCHER=${compilerCache}"
+                }
                 targets "oa-game"
             }
         }
