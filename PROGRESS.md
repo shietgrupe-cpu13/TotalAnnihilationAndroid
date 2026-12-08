@@ -518,6 +518,18 @@ states its source commit, CI run, and SHA-256.
   zoom, defaulting the Android renderer to Software (or
   Hardware 2D) becomes a TA15 candidate alongside stmod.
   Counter still TA14 published / TA15 next.
+- Checkpoint 2026-12-08 ~22:05 Manila: TA14+Enhanced/Lighter
+  TALogs analyzed (build 46, session 13:56:29 UTC, 69 active
+  seconds, Legacy 3D). Deep overview present −12% (84.5 ms,
+  stmod −13%) vs TA14 default; zoomed-in unchanged (33.5 ms /
+  20.4 FPS). Enhanced/Lighter is mildly positive at deep zoom,
+  not transformative; whether Enhanced was on is unconfirmed.
+  Software presenter (previous session) remains fastest at
+  zoom≥0.5 but floors zoom at 0.5 by design. Next (TA15):
+  SDL_GPU probe build (enumerate drivers, minimal-creation
+  attempts, per-driver errors on device) toward Full 3D, plus
+  stmod per-draw overhead caches and terrain batch caching
+  scoping. Counter: TA14 published, next TA15.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1296,6 +1308,25 @@ first, then 60 where the device allows — with no fabricated numbers.
   Enhanced + Lighter (body LOD) on the Legacy 3D presenter.
   Next device test: renderer back to Legacy 3D, Enhanced Mode
   on, Lighter far units on, both protocols.
+- **TA14 + Enhanced/Lighter on Legacy 3D** (TALogs via rclone
+  `gdrive:TALogs`, 2026-12-08 21:58 Manila; build 46; session
+  from 13:56:29 UTC, 69 active seconds, busiest frame 253 119
+  vertices / 55 809 sprites at zoom 0.17; renderer asked and
+  started as Legacy 3D; a 13:55:32 UTC stub session had 0
+  active seconds):
+  - **Deep overview (zoom<25, n=11):** present mean 84.5 vs
+    TA14-default 96.5 ms (−12%), FPS 8.79 vs 7.55, `stmod`
+    9.61 vs 11.07 (−13%), `stemit` total 37.8 vs 46.6 ms.
+    Directionally positive for body LOD, within scene variance.
+  - **Zoomed-in unchanged:** present 33.5 vs 33.7 ms, FPS
+    20.4 vs 20.3 at zoom≥200 (large units → full-quality LOD;
+    thread-gather tradeoff not visible either way).
+  - Overview <100 overall: present 78.3 vs 83.4 ms. Remaining
+    deep-zoom costs: `stspr` ~21.5, `fbterr` ~14.2, `fexec`
+    ~13.4, `stmod` ~9.6 ms — Enhanced/Lighter alone does not
+    reach 30 FPS at overview. Whether Enhanced was actually
+    on in this session is unconfirmed (no settings lines in
+    the log; prefs 10806 → 10807 bytes).
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
