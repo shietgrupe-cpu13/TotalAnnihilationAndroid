@@ -519,6 +519,18 @@ distortion would read back; distortion survives only at low
 zoom with small bounds. Overview `fbuild+fstage` (~120 ms at
 zoom 0.43 in TA06) is the following target.
 
+**TA08 outcome (TALogs 2026-12-08 15:35 Manila, build 36):**
+worst construction `ffx` fell 126.6 → 98.8 ms, but the light
+pass itself still costs ~94 ms mean in sustained zoom≈3.3
+construction (per-pixel composition over the bounds dominates
+once the readback sync is gone; corr(nano, ffx) = 0.913).
+Session composition differs from TA07, so mean comparisons
+are directional only. **TA09 (pushed):** an Android governor —
+effects passes over 40 ms trigger a 30-frame skip cooldown
+before re-probing, bounding sustained effects cost while
+leaving light moments untouched. Overview build/stage regime
+is next after TA09 validation.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

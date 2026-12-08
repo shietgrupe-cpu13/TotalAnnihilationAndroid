@@ -259,6 +259,11 @@ states its source commit, CI run, and SHA-256.
   Awaiting TA08 TALogs on the identical protocol (zoomed-in
   D-gun/construction): compare worst `ffx_ms` at zoom100 ≥200
   against TA07's 106–127 ms spikes, and construction FPS.
+  TA08 TALogs analyzed (FPS section): worst ffx 126.6→98.8 ms
+  but light-pass composition itself is ~94 ms at sustained
+  zoom≈3.3 construction. TA09 (in this push) adds an Android
+  governor: effects passes over 40 ms skip the next 30 frames.
+  Awaiting TA09 TALogs on the identical zoomed-in protocol.
 - Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
   CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
   failed on Maven Central HTTP 429 during dependency resolution —
@@ -711,6 +716,29 @@ first, then 60 where the device allows — with no fabricated numbers.
   TALogs still spiked. Overview fbuild/fstage (~120 ms at
   zoom 0.43 in TA06; milder in TA07's shorter session) remains
   the following target. No improvement claimed until TA08 TALogs.
+- **TA08 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 15:35 Manila; build 36 / `b9beb479`; session from
+  07:32:47 UTC, 95 active seconds, busiest frame only 22 106
+  vertices — a focused zoomed-in test):
+  - **Worst-case ffx fell, means are not comparable:** worst
+    construction second ffx 126.6 (TA07) → 98.8 ms (TA08);
+    `nano>=100` means ffx 58.3 → 94.0 ms and FPS 9.4 → 6.7 are
+    *not* an apples-to-apples regression claim — TA08's session
+    was sustained zoom≈3.3 construction (zoom100 326–331 in
+    nearly every bucket) vs TA07's mixed zoom. corr(nano, ffx)
+    = 0.913, the strongest yet. Idle seconds: 20.1 FPS.
+  - **Light pass is still expensive at close zoom:** ffx ~94 ms
+    mean in construction seconds even with no readback — the
+    per-pixel composition over the bounds (plus surface fill +
+    texture upload) dominates once the sync wait is removed.
+- **TA09 correction (this push):** Android effects-pass governor
+  — if the previous frame's effects pass took >40 ms, skip the
+  pass for the next 30 frames, then probe again
+  (`effects_cooldown` in `FullPresentation`). Heavy effect
+  moments thus cost occasional skipped lighting frames instead
+  of sustained 90–125 ms frames; light moments are unaffected.
+  Desktop unchanged. Overview fbuild/fstage follows after TA09
+  TALogs. No improvement claimed until measured.
 
 ## TALogs issues addressed
 

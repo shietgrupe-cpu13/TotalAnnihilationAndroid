@@ -2596,6 +2596,20 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         // effects pass's own.
         const bool effects_fault = render_fault_due(RenderFaultPoint::effects);
         const auto effects_start = std::chrono::steady_clock::now();
+        bool skip_effects_pass = false;
+#if defined(__ANDROID__)
+        // The effects pass has no budget of its own: TA06-TA08 TALogs
+        // measured 75-124 ms frames from it alone at zoomed-in views
+        // (readback in the distortion pass, then per-pixel processing
+        // over the bounds in either pass). When the previous pass took
+        // over 40 ms, skip this one and cool down for 30 frames before
+        // probing again, so heavy effects cost a few skipped frames of
+        // lighting instead of a sustained single-digit frame rate.
+        if (full.effects_cooldown > 0) {
+            skip_effects_pass = true;
+            --full.effects_cooldown;
+        }
+#endif
         if (effects_fault || match_effects_enabled()) {
             const auto place = match_view_place();
             const float effect_zoom = match_zoom();
@@ -2674,7 +2688,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             const full_effects::Pass effective_pass = pass;
 #endif
             std::string failure(forced_effects_failure);
-            if (!effects_fault)
+            if (!effects_fault && !skip_effects_pass)
                 failure = full_effects::compose(
                     sdl_.renderer,
                     full.effects_upload,
@@ -2701,6 +2715,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             }
         }
         full.effects_ns = nanoseconds_since(effects_start);
+#if defined(__ANDROID__)
+        if (full.effects_ns > 40'000'000ULL)
+            full.effects_cooldown = 30;
+#endif
         // The frame counts towards the stage of Full's first frames.
         if (render_run_)
             render_run_->paths_drawn = static_cast<PathSet>(
