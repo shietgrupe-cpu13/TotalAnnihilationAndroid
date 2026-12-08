@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA14` — the next nightly is
-  `TA15.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA15` — the next nightly is
+  `TA16.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -208,6 +208,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA13).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta14/TA14.apk
+- TA15 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta15`, source commit
+  `d8792a76450bedb2c6205ec4810462d4eefd4497` (includes `6151bc98`),
+  CI run 48079496525, asset `TA15.apk` (versionCode 48), SHA-256
+  `A033914305D809E1EF71A5C4B27DA8EA75E4E8F94F014C277D4888B5B758338B`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA14).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta15/TA15.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -540,6 +550,22 @@ states its source commit, CI run, and SHA-256.
   attempts, per-driver errors on device) toward Full 3D, plus
   stmod per-draw overhead caches and terrain batch caching
   scoping. Counter: TA14 published, next TA15.
+- Checkpoint 2026-12-08 ~22:28 Manila: TA15 published and verified.
+  CI run 48079496525 for `d8792a76` succeeded (5m2s job);
+  artifact SHA-256 `A0339143…758338B` matches the release asset
+  digest; apksigner confirms the identical persistent
+  certificate (versionCode 48), so it installs over TA14 in
+  place. Published as pre-release
+  `android-nightly-2026.12.08-ta15` with asset `TA15.apk`;
+  counter now TA15, next TA16. Awaiting TA15 TALogs with
+  Renderer set to **Full 3D**: read the `gpu probe:` /
+  `gpu device retry` lines and whether the renderer stays
+  Full 3D or steps down; frame stats now end with
+  enh=/light=/rend=. If a disabled-feature device is made and
+  the Full 3D check passes stages, measure present/FPS vs
+  TA14 baselines (zoomed-in present 33.7 ms, overview ~83 ms).
+  Terrain batch caching and stmod emitter-session work queued
+  behind the probe verdict.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
