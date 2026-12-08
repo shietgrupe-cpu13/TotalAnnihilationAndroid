@@ -257,11 +257,19 @@ states its source commit, CI run, and SHA-256.
   no improvement claimed. Next: TA06 logs the Full presenter's
   existing `build_ns`/`execute_ns` + executor call counts, then
   corrects build-vs-execute, whichever owns the ~100 ms.
-- Awaiting the user: TA05 TALogs received and analyzed (above).
-  Next device run needed only for TA06 once built: identical
-  construction protocol/zoom (zoomed-in build ~2 min, zoom out,
-  large battle), share TALogs; compare `build_ms`/`exec_ms`
-  and draw-call deltas against TA04/TA05 construction seconds.
+- Checkpoint 2026-12-08 ~13:45 Manila: TA06 TALogs analyzed.
+  Effects pass (`ffx_ms`) confirmed as the zoomed-in
+  construction/D-gun cost (75.5 ms vs 7.2 ms idle; worst 124 ms);
+  overview regime is fbuild+fstage (~120 ms at zoom 0.43).
+  TA07 (in this push): Android falls back to the light effects
+  pass (no readback) when effect bounds exceed 1/8 of the
+  battlefield. No FPS improvement claimed until TA07 TALogs.
+- Awaiting the user: install TA07 when published as an in-place
+  update, identical protocol (zoomed-in construction/D-gun
+  ~2 min, zoom out, large battle), share TALogs; compare
+  `ffx_ms` in construction seconds vs TA06 (75.5 ms mean,
+  120 ms worst) at the same zoom/activity, and note whether
+  heat-distortion loss on big effects is acceptable.
 - Build speed: the Android workflow now caches ccache
   (`~/.cache/ccache`, keyed on sources with prefix restore) and
   `build.gradle` uses it as the CMake compiler launcher when
@@ -606,6 +614,35 @@ first, then 60 where the device allows — with no fabricated numbers.
   already existed in `FullPresentation`. This is the last
   diagnostic split: TA07 corrects whichever of build/execute
   owns the ~100 ms construction `pdraw`.
+- **TA06 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 13:36 Manila; build 34 / `fab5bec3`; session from
+  05:33:02 UTC, 163 active seconds, busiest frame 105 217 vertices):
+  - **Effects pass (`ffx_ms`) is the zoomed-in construction/D-gun
+    cost — the user's particle discovery, confirmed:** at
+    `nano>=100`, ffx mean 75.5 ms vs 7.2 ms at `nano=0`
+    (corr(nano, ffx) = 0.763, the strongest correlation);
+    worst seconds 120–124 ms at zoom100=400 with fbuild ~8 ms,
+    fstage ~6–19 ms, fexec ~2 ms. Mechanism in code: distortion
+    pass (`Pass::world`) does `SDL_RenderReadPixels` of the
+    effect bounds (**waiting for the card**), converts, processes
+    pixels on CPU, re-uploads — cost ∝ bounds area. D-gun fire
+    and nano lathes are heat sources, so they trigger it.
+  - **Second regime at zoomed-out overview** (t≈90–110 s,
+    zoom100≈43): fbuild ~55–59 ms + fstage ~57–65 ms dominate
+    (~120 ms combined) even at `nano=0`; fexec ~10 ms,
+    ecalls ~2 400–2 800/s. Executor execution itself is cheap
+    in both regimes (fexec 1.5–11 ms throughout).
+  - Overall TA06: 13.1 FPS avg; construction 7.0 FPS. No
+    improvement claimed (diagnostics build, as designed).
+- **TA07 correction (this push):** on Android, when the effects
+  bounds exceed 1/8 of the battlefield, the Full present falls
+  back from the distortion world pass to the light pass (no
+  readback; additive lights kept, heat distortion dropped for
+  that frame). Small localized effects keep distortion.
+  Desktop unchanged. Overview fbuild/fstage regime is the
+  next target (TA08 candidate: batch caching keyed by
+  camera/zoom/fog, or far-zoom quad reduction) after TA07
+  TALogs confirm the ffx drop on the identical protocol.
 
 ## TALogs issues addressed
 

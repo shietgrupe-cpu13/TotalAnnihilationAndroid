@@ -2648,6 +2648,28 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             // back, the processor waiting for the card to finish the world.
             const full_effects::Pass pass =
                 match_effects_distort() ? full_effects::Pass::world : full_effects::Pass::light;
+#if defined(__ANDROID__)
+            // The world pass reads the bounded picture back (waiting for
+            // the card), converts it and processes it pixel by pixel on
+            // the processor before uploading it again: its cost grows
+            // with the bounds' area, and TA06 TALogs measured it at
+            // ~120 ms when effects (D-gun fire, nano lathes) spread over
+            // much of a zoomed-in view. On Android a bounds area over an
+            // eighth of the battlefield therefore takes the light pass
+            // instead: the additive lights without the readback or the
+            // heat distortion, which small localized effects keep.
+            const double effect_area =
+                static_cast<double>(effect_bounds.w) * static_cast<double>(effect_bounds.h);
+            const double battlefield_area =
+                static_cast<double>(battlefield.width) * static_cast<double>(battlefield.height);
+            const full_effects::Pass effective_pass =
+                pass == full_effects::Pass::world && battlefield_area > 0.0 &&
+                        effect_area > battlefield_area / 8.0
+                    ? full_effects::Pass::light
+                    : pass;
+#else
+            const full_effects::Pass effective_pass = pass;
+#endif
             std::string failure(forced_effects_failure);
             if (!effects_fault)
                 failure = full_effects::compose(
@@ -2661,7 +2683,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     // The readback or the light is a buffer the frame can do without.
                     [this](uint64_t bytes) { return accelerated_buffer_fits(bytes); },
                     full.final_target,
-                    pass
+                    effective_pass
                 );
             // A failed effects pass leaves the card's world as it drew it:
             // the frame goes on without the effects, and Full stays.

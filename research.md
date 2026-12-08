@@ -489,6 +489,25 @@ draw-call/target-switch deltas, then correct the larger one
 (batch coalescing/cache, switch reduction, quad reduction) —
 the CUS-style batching lesson, applied to the executor path.
 
+**TA06 outcome (TALogs 2026-12-08 13:36 Manila, build 34) — user's
+particle discovery confirmed and refined:** the Full effects pass
+(`ffx_ms`) owns zoomed-in construction/D-gun cost: 75.5 ms mean at
+`nano>=100` vs 7.2 ms at `nano=0` (corr 0.763), worst seconds
+120–124 ms at zoom 4.0 with build/stage/exec all small. Mechanism:
+the distortion (`Pass::world`) path reads the effect bounds back
+(`SDL_RenderReadPixels` — "the processor waiting for the card"),
+converts, processes per-pixel on CPU, and re-uploads; cost ∝
+bounds area, and D-gun explosions/nano lathes are heat sources.
+A second regime at zoomed-out overview (zoom ≈0.43) is owned by
+batch build + stages (`fbuild` ~55–59 ms + `fstage` ~57–65 ms,
+even at `nano=0`); executor execution is cheap in both regimes
+(`fexec` 1.5–11 ms). **TA07 (pushed):** on Android, effect bounds
+over 1/8 of the battlefield fall back to the light pass (no
+readback; distortion dropped for that frame, lights kept) —
+the BAR lowest-preset pattern (distortion off when it costs),
+gated by measured bounds area. Overview build/stage caching is
+the next candidate after TA07 validation.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 
