@@ -1232,6 +1232,14 @@ Cover greyed_cover(
     const int32_t last_column = tile_of(right, placement.origin_x, grid.offset_x);
     const int32_t first_row = tile_of(top, placement.origin_y, grid.offset_z);
     const int32_t last_row = tile_of(bottom, placement.origin_y, grid.offset_z);
+    // A rectangle within one wholly seen tile covers nothing: the loop
+    // below would reach the same none through its one iteration, after
+    // placing the tile's edges. At far zooms most sprites sit inside a
+    // single seen tile, so this is the common case.
+    if (first_column == last_column && first_row == last_row && first_column >= 0 &&
+        first_row >= 0 && last_column < grid.width && last_row < grid.height &&
+        greyed_mask(grid.at(first_column, first_row)) == 0)
+        return Cover::none;
     // Wholly covered only where every tile it reaches is on the grid and
     // wholly out of sight.
     bool whole =

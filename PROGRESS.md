@@ -456,6 +456,19 @@ states its source commit, CI run, and SHA-256.
   ~20 s finger-off then slow pan; (3) construction ~1 min. Read
   stspr/stmod/stwt to aim the TA14 emit fix; terrain batch
   caching queued after.
+- Checkpoint 2026-12-08 ~21:05 Manila: TA13 TALogs analyzed
+  (build 45, session 12:55:42 UTC, 44 active seconds). Art skip
+  confirmed: zoom≥200 fbuild 14.4→1.6 ms, present 54.0→34.6 ms,
+  FPS 14.1→19.7 (nano≥100 zoom≥200: 19.8 FPS). stemit split:
+  zoomed-in owned by stmod (18.4/22.3 ms), overview by stspr
+  (24–28 ms) + ~3.6 ms loop overhead. TA14 implemented:
+  greyed_cover single-tile fast path + sprite cell cache +
+  single-pass emit when no water surface; syntax clean.
+  Next: push, publish TA14.apk, user tests same protocols
+  (compare stspr/stres at overview and present/FPS zoomed-in;
+  watch for any sprite-stage overflow drops), then stmod
+  deep pass and/or terrain batch caching. Counter: TA13
+  published, next TA14.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1142,6 +1155,44 @@ first, then 60 where the device allows — with no fabricated numbers.
   `stmod_ms` (model emits + shadows), `stwt_ms` (water objects +
   surface) to aim the following emit-loop fix. Terrain batch
   caching remains a candidate after the emit split lands.
+- **TA13 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 20:57 Manila; build 45 / `d33b3bbb`; session from
+  12:55:42 UTC, 44 active seconds, busiest frame 249 218 vertices
+  / 54 100 sprites at zoom 0.17):
+  - **Art-motion skip confirmed, residual owned:** at zoom≥200
+    `fbart_ms` is 0.02–0.03 (pre-check only), `fbuild_ms` fell
+    14.42 → 1.57 mean and the untimed residual 13.5 → 0.67;
+    present 54.0 → 34.6 ms, FPS 14.1 → 19.7 (nano≥100 at zoom≥200:
+    13.9 → 19.8 FPS). Where the rect has sea and zoom >0.25 the
+    grid still computes (`fbart` up to 4.5 ms at zoom 0.77) —
+    intended, the stages use it there.
+  - **`stemit` split:** zoomed-in stage cost is model emit
+    (`stmod` 18.4 of 22.3 ms at zoom≥200; sprites 3.0, water 0.7).
+    At overview sprites own it (`stspr` mean 24.2 / median 28.2,
+    `stmod` 11.4, `stwt` median 2.1 with shore-second spikes to
+    ~27 ms), plus ~3.6 ms loop overhead (`stres`: the extra
+    sea-bed scan over the whole draw list when no surface draws).
+  - Overview totals like TA12 (present ~91 ms; the art saving
+    there is small because detail=0 already skipped the grid at
+    zoom≤0.25 and the remaining grid seconds are sea views).
+- **TA14 changes (this push): emit-loop fast paths, all
+  semantics-preserving.** (1) `greyed_cover` single-tile fast
+  path in `full_fog.cpp`: a rect inside one wholly seen tile
+  returns `Cover::none` without placing tile edges/pieces (the
+  loop reached the same result through its one iteration). (2)
+  Sprite cell cache in `SpriteFrame::Impl`: the last resolved
+  (key, mode) cell is reused while no page was evicted since it
+  was placed — feature rows repeat frames, so the page hash
+  lookup, card-page hook, and duplicate `placed` record happen
+  once; finish()'s eviction take-back makes a stale reuse
+  unable to draw. (3) Emit loop single pass when no water
+  surface is drawn: sea-bed draws are then impossible by
+  construction, so the list emits in order with shadows/surface
+  inserted at the ground-pass boundary instead of scanning the
+  whole list beforehand. `stmod` deep work (polygon gather/
+  clip pipeline) and terrain batch caching remain queued —
+  stmod is now the top zoomed-in bucket and needs its own
+  measured pass.
 
 ## TALogs issues addressed
 

@@ -2150,23 +2150,42 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 const std::span<const WorldDraw> list_draws(models.draws.draws);
                 const std::size_t ground_pass =
                     std::min(models.draws.ground_pass_start, list_draws.size());
-                for (const WorldDraw& draw : list_draws)
-                    if (lies_on_sea_bed(draw))
+                const auto emit_shadows_and_surface = [&]() {
+                    before = frame.vertices.size();
+                    const auto shadow_t0 = std::chrono::steady_clock::now();
+                    full.models.emit_shadows(model_inputs, scene, full.executor, frame);
+                    full.stage_model_ns += nanoseconds_since(shadow_t0);
+                    full.frame_vertices.shadows += frame.vertices.size() - before;
+                    const auto surface_t0 = std::chrono::steady_clock::now();
+                    renderer_water_classic::surface(frame, water);
+                    full.stage_water_ns += nanoseconds_since(surface_t0);
+                };
+                if (water_surface_drawn) {
+                    for (const WorldDraw& draw : list_draws)
+                        if (lies_on_sea_bed(draw))
+                            emit_draw(draw);
+                    for (const WorldDraw& draw : list_draws.first(ground_pass))
+                        if (!lies_on_sea_bed(draw))
+                            emit_draw(draw);
+                    emit_shadows_and_surface();
+                    for (const WorldDraw& draw : list_draws.subspan(ground_pass))
+                        if (!lies_on_sea_bed(draw))
+                            emit_draw(draw);
+                } else {
+                    // No draw lies on the sea bed where no water surface is
+                    // drawn, so the list emits in its own order with the
+                    // shadows and surface at the ground-pass boundary,
+                    // without scanning the list twice for sea-bed draws.
+                    std::size_t emitted = 0;
+                    for (const WorldDraw& draw : list_draws) {
+                        if (emitted == ground_pass)
+                            emit_shadows_and_surface();
                         emit_draw(draw);
-                for (const WorldDraw& draw : list_draws.first(ground_pass))
-                    if (!lies_on_sea_bed(draw))
-                        emit_draw(draw);
-                before = frame.vertices.size();
-                const auto shadow_t0 = std::chrono::steady_clock::now();
-                full.models.emit_shadows(model_inputs, scene, full.executor, frame);
-                full.stage_model_ns += nanoseconds_since(shadow_t0);
-                full.frame_vertices.shadows += frame.vertices.size() - before;
-                const auto surface_t0 = std::chrono::steady_clock::now();
-                renderer_water_classic::surface(frame, water);
-                full.stage_water_ns += nanoseconds_since(surface_t0);
-                for (const WorldDraw& draw : list_draws.subspan(ground_pass))
-                    if (!lies_on_sea_bed(draw))
-                        emit_draw(draw);
+                        ++emitted;
+                    }
+                    if (emitted == ground_pass)
+                        emit_shadows_and_surface();
+                }
                 full.sprites = sprites.finish();
             }
             full.stage_emit_ns += nanoseconds_since(emit_start);

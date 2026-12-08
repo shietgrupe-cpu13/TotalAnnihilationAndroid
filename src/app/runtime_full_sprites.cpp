@@ -422,6 +422,15 @@ struct SpriteFrame::Impl {
         float v1{};
     };
 
+    /// The last sprite cell resolved, reused while the same frame key
+    /// and mode draw again and no page was evicted since it was placed
+    /// (an eviction frees cells; finish() takes the stage back on any
+    /// eviction, so a stale reuse cannot draw).
+    uint64_t cell_cache_key{};
+    gpu::DrawMode cell_cache_mode{gpu::DrawMode::opaque};
+    uint64_t cell_cache_evictions{};
+    std::optional<Cell> cell_cache{};
+
     /// Readies the frame's emission.
     ///
     /// @param stage_inputs the list, the view, the sight, the palette and the gamma
@@ -521,6 +530,11 @@ struct SpriteFrame::Impl {
         const auto mode = greyed ? gpu::DrawMode::greyed : gpu::DrawMode::opaque;
         const uint64_t key = frame_key(sprite.frame, decoded_from);
         const auto cell = [&](gpu::DrawMode drawn) -> std::optional<Cell> {
+            if (cell_cache.has_value() && cell_cache_key == key &&
+                cell_cache_mode == drawn &&
+                pages.statistics().evictions == cell_cache_evictions)
+                return cell_cache;
+            cell_cache.reset();
             const gpu::FrameResult found = pages.frame(key, drawn, *sprite.frame);
             if (found.status != gpu::FrameStatus::ok)
                 return std::nullopt;
@@ -530,13 +544,17 @@ struct SpriteFrame::Impl {
             placed.push_back({key, drawn, found.record});
             const auto size = static_cast<float>(pages.pages()[found.record.page].size);
             const gpu::TexelRect& rect = found.record.rect;
-            return Cell{
+            cell_cache = Cell{
                 page,
                 static_cast<float>(rect.x) / size,
                 static_cast<float>(rect.y) / size,
                 static_cast<float>(rect.x + rect.width) / size,
                 static_cast<float>(rect.y + rect.height) / size,
             };
+            cell_cache_key = key;
+            cell_cache_mode = drawn;
+            cell_cache_evictions = pages.statistics().evictions;
+            return cell_cache;
         };
         const std::optional<Cell> drawn = cell(mode);
         if (!drawn) {
