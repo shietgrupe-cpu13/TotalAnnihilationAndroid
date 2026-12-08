@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA10` — the next nightly is
-  `TA11.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA11` — the next nightly is
+  `TA12.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -167,6 +167,17 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA09).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta10/TA10.apk
+- TA11 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta11`, source commit
+  `a8f0245a6ff57d1f6064d4f5fc239f2122933390` (includes the TA11 code
+  `790066f2`), CI run 48040566166, asset `TA11.apk` (versionCode 41),
+  SHA-256
+  `220E8AEE01C974BF5C6BC1ACD7982FEC8F7453526FE9B8C4561EC2B1220DD6BD`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA10).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta11/TA11.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -345,6 +356,21 @@ states its source commit, CI run, and SHA-256.
   TA11 (in this push): planning-site <2 px feature cull plus
   Android scaled frame at 85%. Awaiting TA11 TALogs on both
   protocols; judge upscale softness and touch accuracy.
+- Checkpoint 2026-12-08 ~18:55 Manila: TA11 published and verified.
+  CI run 48040566166 for `a8f0245a` succeeded (18m22s); artifact
+  SHA-256 `220E8AEE…20DD6BD` matches the release asset digest;
+  apksigner confirms the identical persistent certificate
+  (versionCode 41), so it installs over TA10 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta11` with asset
+  `TA11.apk`; the counter now stands at TA11, next is TA12.
+  Awaiting TA11 TALogs on both protocols: zoomed-out overview hold
+  ~1 min with zoom100<100 (TA10 baselines: 7.7 FPS, fbuild ~10.6 ms,
+  fstage ~59.7 ms, draw ~47.0 ms) and zoomed-in construction/D-gun
+  ~2 min (TA09/TA10 baselines ~14–17 FPS); also judge 85% upscale
+  softness and touch accuracy. ccache still 0/11214 on the TA11 run
+  (restored a pre-fix cache; see Build speed note) — the next CI run
+  adds config/before-after stats, CCACHE_LOGFILE summary,
+  direct_mode=false and max_size=3G to settle it.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -436,14 +462,24 @@ states its source commit, CI run, and SHA-256.
   after this change populates the cache at full price; later
   runs should skip most native compilation. Gradle's own
   dependency cache (setup-gradle) was already in use. ccache
-  scored 0 hits through TA10 despite successful restores:
-  sdkmanager/apt install fresh NDK+ccache binaries each run, so
-  the compiler binary's mtime changed per run and ccache's
-  default compiler_check=mtime missed every entry. Fixed with
-  CCACHE_COMPILERCHECK=none (+ include_file_mtime sloppiness)
-  on the build step — the NDK version is pinned in the install
-  step, so skipping the compiler hash is safe; existing cached
-  entries become valid again under the same key prefix.
+  scored 0 hits through TA11 despite successful ~2 GB restores
+  (100% of calls cacheable, both direct and preprocessed modes
+  missing). Ruled out by inspection: per-run compile defines (the
+  git SHA / run number go only into Java BuildConfig, never CMake
+  arguments), `__DATE__`/`__TIME__`/`__TIMESTAMP__` (none in src/),
+  and uncacheable calls (0). Leading theory: sdkmanager installs a
+  fresh NDK each run, so the compiler binary's mtime changes per
+  run and the default compiler_check=mtime missed every entry;
+  `CCACHE_COMPILERCHECK=none` was added for the TA11 run
+  (48040566166) but that run restored a cache saved *before* the
+  setting existed — omitting the compiler hash changes every key,
+  so its 0/11214 is expected and does not disprove the theory.
+  The next run restores entries saved with the setting in effect,
+  and adds before/after stats, a CCACHE_LOGFILE reason summary,
+  direct_mode=false (preprocessor mode only) and max_size=3G
+  (the 2G cache was at 100.1% with 1870 cleanups). The NDK version
+  is pinned, so skipping the compiler hash is safe; if the pin
+  ever changes, change the cache key prefix with it.
 - Earlier baseline corrected: first device measurement (build 27 /
   `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
   true engine FPS was never measured. Full 3D still falls back
