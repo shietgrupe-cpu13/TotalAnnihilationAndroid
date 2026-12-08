@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA01` — the next nightly is
-  `TA02.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA02` — the next nightly is
+  `TA03.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -75,6 +75,16 @@ states its source commit, CI run, and SHA-256.
   `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`.
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta01/TA01.apk
+- TA02 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta02`, source commit
+  `d902a0e4636e7089bbf58a9f9726404e6f949e08`, CI run 47960101739,
+  asset `TA02.apk` (versionCode 29), SHA-256
+  `0589F5B3A4E33348206DA51D2832D38F2BB865B8F4CFCCEB809F22D8FD446FEF`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical to TA01 with apksigner; installs over TA01).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta02/TA02.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -123,9 +133,16 @@ states its source commit, CI run, and SHA-256.
   showed — the Java recorder measured vsync cadence, not presented
   frames. Tick (~0.5 ms) and draw (~11–18 ms) are cheap; the present
   path (whole-world texture upload + swap) dominates and tracks
-  construction activity. TA02 (in this push) uploads only changed
-  world bands, splits `upload_ms`/`present_phase_ms` in the frame
-  stats, and makes the Java recorder PSS-only.
+  construction activity. TA02 uploads only changed world bands,
+  splits `upload_ms`/`present_phase_ms` in the frame stats, and
+  makes the Java recorder PSS-only.
+- Checkpoint 2026-12-08 ~09:28 Manila: TA02 published and verified.
+  CI run 47960101739 for `d902a0e4` succeeded; artifact SHA-256
+  `0589F5B3…446FEF` matches the release asset digest; apksigner
+  confirms the identical persistent certificate as TA01
+  (versionCode 29), so it installs over TA01 in place. Published as
+  pre-release `android-nightly-2026.12.08-ta02` with asset
+  `TA02.apk`; the `TA##` counter now stands at TA02, next is TA03.
 - Awaiting the user: install TA02 as an in-place update exactly like
   TA01, repeat the construction protocol (commander + several
   builders constructing/repairing ~2 min, then a large battle) and
