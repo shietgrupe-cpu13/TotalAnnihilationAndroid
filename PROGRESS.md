@@ -371,6 +371,17 @@ states its source commit, CI run, and SHA-256.
   (restored a pre-fix cache; see Build speed note) — the next CI run
   adds config/before-after stats, CCACHE_LOGFILE summary,
   direct_mode=false and max_size=3G to settle it.
+- Checkpoint 2026-12-08 ~19:05 Manila: TA11 TALogs analyzed
+  (build 41, session 10:56:09 UTC, 86 active seconds). Overview
+  (zoom100<100): mean FPS 9.27 vs TA10 retest 7.66, draw −42%,
+  fstage −34% despite a denser busiest frame (56 096 sprites);
+  fbuild/fexec higher but with ecalls median 3740 vs 3048
+  (busier camera) — see FPS section. Construction retained
+  (nano≥100 zoom≥200 median 16.3 FPS, ffx ≤0.1 ms). Counter at
+  TA11, next TA12. ccache verification run 48044528822 attempt 1
+  died on a Maven 429 in the unit-test step (before any compile);
+  rerun queued — read its before/after stats + log summary for
+  the hit verdict: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/actions/runs/48044528822
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -980,6 +991,29 @@ first, then 60 where the device allows — with no fabricated numbers.
     at the draw-list planning site (`plan_sprite_feature`),
     Android-only, which saves both compose blits and stage
     emits; terrain/fog batch caching after that if needed.
+- **TA11 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 18:59 Manila; build 41 / `a8f0245a`; session from
+  10:56:09 UTC, 86 active seconds, busiest frame 252 415 vertices
+  / 56 096 sprites at zoom 0.17):
+  - **Overview improved on the cull/scale targets:** at
+    zoom100<100 (n=20 vs TA10 retest n=22), mean FPS 9.27 vs 7.66
+    (median 8.2 vs 7.1), `draw_ms` mean 27.2 vs 47.0 (median 28.9
+    vs 49.1, −41%), `fstage_ms` mean 39.6 vs 59.7 (median 39.6 vs
+    62.7, −37%) — despite TA11’s busiest frame being denser
+    (56 096 vs 45 623 sprites).
+  - **`fbuild`/`fexec` higher at overview, scene-confounded:**
+    mean 22.1/12.2 vs TA10 retest 10.6/7.6, with `ecalls` median
+    3740 vs 3048 (busier camera/panning, denser area), so
+    `present_ms` median is ~flat (82.6 vs 84.9). Not attributed
+    to the TA11 changes; terrain/fog batch caching during pans
+    is the next candidate if a static-hold comparison confirms
+    build cost.
+  - **Construction retained:** nano≥100 at zoom≥200 median
+    16.3 FPS (TA10 session mean 13.7, TA09 17.5), `ffx_ms` ≤0.1
+    throughout, corr(nano, present) = 0.059. No regression.
+  - Physical window still logs 2712×1220 (scaled frame is the
+    render target underneath); touch accuracy / 85% upscale
+    softness are user judgments, not in the logs.
 
 ## TALogs issues addressed
 
