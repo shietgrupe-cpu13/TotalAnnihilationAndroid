@@ -566,6 +566,18 @@ states its source commit, CI run, and SHA-256.
   TA14 baselines (zoomed-in present 33.7 ms, overview ~83 ms).
   Terrain batch caching and stmod emitter-session work queued
   behind the probe verdict.
+- Checkpoint 2026-12-08 ~22:35 Manila: TA15 probe TALogs
+  analyzed (build 48, session 14:30:02 UTC, 78 active seconds).
+  **GPU device created** with optional features disabled;
+  Full 3D self-check placement passed (1152 verts, 163 ms).
+  No turned-view frame ran (Unlocked camera off/default, view
+  never tilted) — all seconds are Full presenter. Stats prove
+  `enh=0 light=1 rend=3`: Enhanced Mode was off throughout,
+  so Enhanced+Lighter remains untested. Next device test:
+  Renderer Full 3D (already set) + **Unlocked camera on**,
+  tilt the view in-match, share TALogs; optionally also turn
+  Enhanced on for the isolated LOD test. Counter: TA15
+  published, next TA16.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1386,6 +1398,31 @@ first, then 60 where the device allows — with no fabricated numbers.
   once per run of repeats instead of per polygon. Scissor/mesh
   caches were scoped and dropped (~0.1 ms class, not worth the
   churn); terrain batch caching waits on the probe verdict.
+- **TA15 probe result** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 22:32 Manila; build 48 / `d8792a76`; session from
+  14:30:02 UTC, 78 active seconds; a 14:29:39 stub preceded it):
+  - **GPU device created:** `gpu device retry with optional
+    features disabled: created`, renderer asked and started as
+    Full 3D, and `Full 3D self-check: 1152 vertices placed in
+    163 ms, as the processor places them` — placement matches.
+    The Mali driver lacked an optional feature; disabling
+    features unblocked creation (SDL issue #13046 pattern).
+  - **But no turned-view frame ran:** all 78 active seconds
+    have `fbuild>0` (Full presenter over Legacy canvas); the
+    live GPU renderer only presents turned views, which need
+    the **Unlocked camera** setting + a tilted angle. Next
+    device test: Graphics → Unlocked camera on (Renderer Full
+    3D already set), tilt the view, share TALogs.
+  - **Settings now self-describe:** every stats line reads
+    `enh=0 light=1 rend=3` — **Enhanced Mode was off** in all
+    recent tests (Lighter far units on but inert without it),
+    so the TA14-enhanced deep-zoom delta was variance, and
+    the Enhanced+Lighter test is still outstanding.
+  - TA15 build vs TA14 (same settings, Full presenter):
+    zoom≥200 present 30.8 vs 33.7 ms, FPS 23.1 vs 20.3
+    (texture cache + variance); overview present 83.7 ms
+    (n=15) vs 83.4 — texture cache is minor at overview as
+    scoped. No overflow drops.
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
