@@ -694,6 +694,7 @@ void TouchDispatchAccess::read_settings(Runtime& runtime) {
     seen.one_action = chosen.touch_latches == settings::TouchLatches::one_action;
     seen.haptics = chosen.touch_haptics;
     seen.left_handed = chosen.touch_left_handed;
+    seen.unlocked_camera = chosen.unlocked_camera;
 }
 
 gestures::Thresholds TouchDispatchAccess::thresholds(const Runtime& runtime, bool battlefield) {
@@ -714,15 +715,16 @@ gestures::Thresholds TouchDispatchAccess::thresholds(const Runtime& runtime, boo
     }
     // Photo mode pans with one finger whatever the drag setting says, and a
     // two-finger twist turns the view. Outside photo mode the twist is
-    // the touch twin of the mouse Alt-drag orbit, enabled wherever a
-    // turned-view renderer is asked (the orbit itself applies the
-    // locked or unlocked angle limits), so turned views are reachable
-    // on touch at all.
+    // the touch twin of the mouse Alt-drag orbit, enabled only where a
+    // turned-view renderer is asked and the unlocked camera setting
+    // allows angle changes — that setting is the toggle: off, the
+    // twist does nothing in normal play (photo mode still turns).
     if (runtime.photo_mode()) {
         result.one_finger_drag = gestures::OneFingerDrag::scroll;
         result.twist_degrees = 8.0F;
-    } else if (runtime.asked_renderer() == settings::Renderer::legacy_3d ||
-               runtime.asked_renderer() == settings::Renderer::full_3d) {
+    } else if (seen.unlocked_camera &&
+               (runtime.asked_renderer() == settings::Renderer::legacy_3d ||
+                runtime.asked_renderer() == settings::Renderer::full_3d)) {
         result.twist_degrees = 8.0F;
     }
     return result;

@@ -599,6 +599,17 @@ states its source commit, CI run, and SHA-256.
   per map/rect); also still outstanding: Enhanced Mode truly
   on test (enh=0 in every session so far). Counter: TA16
   published, next TA17.
+- Checkpoint 2026-12-08 ~23:40 Manila: TA16 second session +
+  RA2 reference analyzed. Enhanced finally on (enh=1): live
+  prep still ~590 ms mean (overview live worse, present 54 ms).
+  RA2 (newest branch fix/yuri-maps-powers-50) caches terrain
+  draw lists — terrain at 0.2–0.6 ms/frame on the same device
+  model; TA17 implements the requested twist toggle (gated on
+  Unlocked camera via TouchSettingsSeen; syntax clean).
+  Queued: render-scale setting (100/85/70 replacing hardcoded
+  Android 85%), terrain list/segment caching + live scene-build
+  sub-timers/caching (RA2 pattern), stmod emitter session.
+  Counter: TA16 published, next TA17.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
@@ -1507,6 +1518,34 @@ first, then 60 where the device allows — with no fabricated numbers.
     model flattening vs uploads) and cache what's static
     (terrain mesh per map/rect); the turned view is unusable
     at 2 FPS regardless of the fast present.
+- **TA16 second session + RA2 reference inspection**
+  (2026-12-08 ~23:15 Manila): the 15:13:22 UTC session (build
+  49, 33 active seconds, `enh=1 light=1 rend=3` — Enhanced
+  finally on) twisted at t≈3.3 s; 32/33 seconds live, `draw_ms`
+  mean 590 ms (worse at overview: live zoom<100 present 54 ms),
+  FPS ~1.6. Enhanced did not rescue live prep. RA2 reference
+  (user's `RA2AndroidPort-private`, newest branch
+  `fix/yuri-maps-powers-50` @2df49708, cloned read-only to
+  `E:\Temp\ra2-inspect`): their FPS audit + `iso_renderer.cpp`
+  show a **cached terrain draw list** (painter order, projected
+  positions, texture slots resolved once per map/palette;
+  per frame only viewport culling + `SDL_RenderCopy` per
+  visible tile: 0.2–0.6 ms/frame on the same POCO model),
+  prewarmed/pinned texture cache, and stage timers everywhere.
+  Their known remaining cost is per-frame dynamic draw-order
+  sort/allocations. TA17+ candidates from this: terrain list /
+  segment caching (static parts), live scene-build sub-timers
+  with static terrain caching, and allocation-free emit lists.
+- **TA17 changes (this push): twist gated on Unlocked camera.**
+  The two-finger twist now only turns the view in normal play
+  when the Unlocked camera setting is on (snapshot via
+  `TouchSettingsSeen.unlocked_camera`) with a turned-view
+  renderer asked — the setting is the toggle the user asked
+  for (off = no angle changing in normal play; photo mode
+  twist unchanged). Render-scale as a user setting (100/85/70,
+  replacing the hardcoded Android 85%) is queued next with the
+  terrain cache work, since optimizing the engine instead of
+  resolution is the user's stated preference.
 - **TA16 changes (this push): two-finger twist orbits in normal
   play.** User cannot tilt on touch: normal-mode orbit is an
   Alt+drag chord (`pointer.camera-orbit` defaults

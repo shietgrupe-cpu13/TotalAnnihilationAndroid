@@ -67,6 +67,7 @@ struct TouchSettingsSeen {
     bool one_action{};  ///< QUEUE, ADD and x5 turn off after one action
     bool haptics{true}; ///< haptics are played
     bool left_handed{}; ///< the controls are mirrored
+    bool unlocked_camera{}; ///< the turned view's angles are unlocked (twist gate)
 };
 
 /// The dispatcher's own state.
