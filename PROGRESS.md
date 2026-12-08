@@ -653,6 +653,17 @@ states its source commit, CI run, and SHA-256.
   wired (would fabricate user messages / duplicate native
   wake-ups). Details in global AGENTS.md. No TA code change;
   counter stays TA17 published / TA18 next.
+- Checkpoint 2026-12-09 ~00:20 Manila: supervisor made fully
+  silent on Windows (no TA code change): daemon and scheduled
+  tasks run under pythonw.exe, detached spawns prefer pythonw,
+  and every child process (gh, PowerShell CIM, taskkill,
+  schtasks, ps) goes through one `_run` wrapper setting
+  CREATE_NO_WINDOW; manual status/health stay visible in
+  PowerShell. Verified: tasks reinstalled (Ensure TR is
+  pythonw), daemon stopped and recovered via the scheduled
+  Ensure trigger as a pythonw.exe process with main window
+  handle 0 and healthy heartbeat; all registries/jobs
+  preserved. Counter stays TA17 published / TA18 next.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
