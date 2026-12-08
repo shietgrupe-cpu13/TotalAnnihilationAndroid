@@ -293,6 +293,10 @@ states its source commit, CI run, and SHA-256.
   zoom≈3.3 construction. TA09 (in this push) adds an Android
   governor: effects passes over 40 ms skip the next 30 frames.
   Awaiting TA09 TALogs on the identical zoomed-in protocol.
+  TA09 TALogs analyzed (FPS section): ffx ≈0 all session,
+  construction 17.1 FPS — bulk skip validated. TA10 (in this
+  push) culls sub-pixel sprite/square emits and far-zoom water
+  moved-art appends on Android for the overview regime.
 - Checkpoint 2026-12-08 ~16:06 Manila: TA09 (bulk skip) published
   and verified. CI run 48012511284 for `51e5fc45` succeeded
   (23m55s; the governor run 48012190522 was cancelled before
@@ -815,6 +819,16 @@ first, then 60 where the device allows — with no fabricated numbers.
   as the next counter number (TA09) — the governor build
   (commit `abd5df8a`, CI run 48012190522) is not published and
   consumes no number. No improvement claimed until TALogs.
+- **TA10 changes (this push):** far-zoom append culls on Android —
+  sprite/lit-sprite emits whose screen size is under 1×1 px are
+  skipped (saves fog-cover work and page lookups per sprite),
+  particle pixel-squares under 1 px are skipped, and water
+  moved-art terrain re-appends are skipped below zoom 0.75
+  (ripples are sub-pixel there). All invisible at those zooms;
+  desktop unchanged. Targets the TA06/TA09 overview regime
+  (`fbuild`+`fstage` ~120–230 ms at zoom 0.29–0.47). Terrain/fog
+  batch caching proper remains the following candidate if
+  culls are insufficient. No improvement claimed until TALogs.
 - **TA09 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 16:35 Manila; build 38 / `51e5fc45`; session from
   08:31:33 UTC, 171 active seconds, busiest frame 191 606

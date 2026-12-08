@@ -482,6 +482,14 @@ struct SpriteFrame::Impl {
             static_cast<float>(sprite.frame->width) * sprite.effect_scale * zoom * view.scale;
         const float high =
             static_cast<float>(sprite.frame->height) * sprite.effect_scale * zoom * view.scale;
+#if defined(__ANDROID__)
+        // Sub-pixel at this zoom: thousands of feature/effect sprites
+        // cover the whole map at overview zooms, and each costs fog
+        // coverage work plus a quad for under a screen pixel of
+        // picture. Skipping them is invisible at those zooms.
+        if (wide < 1.0F && high < 1.0F)
+            return;
+#endif
         // A feature's opaque frame takes the fog's greyed pass pixel by
         // pixel, as the ground under it does; any other sprite takes the
         // fog's state where it is drawn: the map pixel under its place, as
@@ -622,6 +630,15 @@ struct SpriteFrame::Impl {
             ++result.refused;
             return;
         }
+#if defined(__ANDROID__)
+        if (static_cast<float>(sprite.frame->width) * sprite.effect_scale * zoom *
+                    inputs.view.scale <
+                1.0F &&
+            static_cast<float>(sprite.frame->height) * sprite.effect_scale * zoom *
+                    inputs.view.scale <
+                1.0F)
+            return;
+#endif
         const uint64_t key = frame_key(sprite.frame, decoded_from);
         const gpu::FrameResult found = pages.frame(key, gpu::DrawMode::lit, *sprite.frame);
         if (found.status != gpu::FrameStatus::ok) {
@@ -687,6 +704,11 @@ struct SpriteFrame::Impl {
             const SquareDraw& square = list.squares[draw.index];
             if (square.right <= square.left || square.bottom <= square.top)
                 break;
+#if defined(__ANDROID__)
+            if (static_cast<float>(square.right - square.left) * view.scale < 1.0F &&
+                static_cast<float>(square.bottom - square.top) * view.scale < 1.0F)
+                break;
+#endif
             emitter.quad(
                 BatchKey{},
                 emitter.place_x(static_cast<float>(square.left)),

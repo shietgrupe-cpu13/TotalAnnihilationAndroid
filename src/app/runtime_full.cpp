@@ -1869,6 +1869,13 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                                           std::span<const ft::TerrainPass> passes,
                                           card::TargetHandle target,
                                           const card::Rect* scissor) {
+#if defined(__ANDROID__)
+            // Water ripples move the map's water art by sub-pixel amounts
+            // at far zooms, but each pass re-appends the moved terrain
+            // batches; skip the work where it cannot be seen.
+            if (zoom < 0.75F)
+                return;
+#endif
             if (water_art.offsets.empty())
                 return;
             for (const ft::TerrainPass& pass : passes) {
