@@ -2654,17 +2654,20 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             // the processor before uploading it again: its cost grows
             // with the bounds' area, and TA06 TALogs measured it at
             // ~120 ms when effects (D-gun fire, nano lathes) spread over
-            // much of a zoomed-in view. On Android a bounds area over an
-            // eighth of the battlefield therefore takes the light pass
-            // instead: the additive lights without the readback or the
-            // heat distortion, which small localized effects keep.
+            // much of a zoomed-in view. TA07 TALogs showed the wait
+            // itself dominates at high zoom even for small bounds
+            // (120 ms at zoom 4 with a single source cluster), so on
+            // Android a bounds area over an eighth of the battlefield
+            // or a zoom of 2 or more takes the light pass instead: the
+            // additive lights without the readback or the heat
+            // distortion, which small localized effects at low zoom keep.
             const double effect_area =
                 static_cast<double>(effect_bounds.w) * static_cast<double>(effect_bounds.h);
             const double battlefield_area =
                 static_cast<double>(battlefield.width) * static_cast<double>(battlefield.height);
             const full_effects::Pass effective_pass =
                 pass == full_effects::Pass::world && battlefield_area > 0.0 &&
-                        effect_area > battlefield_area / 8.0
+                        (effect_area > battlefield_area / 8.0 || effect_zoom >= 2.0F)
                     ? full_effects::Pass::light
                     : pass;
 #else

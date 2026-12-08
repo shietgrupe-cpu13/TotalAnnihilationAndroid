@@ -508,6 +508,17 @@ the BAR lowest-preset pattern (distortion off when it costs),
 gated by measured bounds area. Overview build/stage caching is
 the next candidate after TA07 validation.
 
+**TA07 outcome (TALogs 2026-12-08 15:04 Manila, build 35):**
+partial improvement — construction (`nano>=100`) present
+132.3 → 98.6 ms, `ffx` 75.5 → 58.3 ms mean, FPS 7.0 → 9.4 vs TA06
+(different session lengths, directional). Worst seconds still
+spike 106–127 ms at zoom ≈4 with *small* bounds: the readback
+sync wait itself dominates there, not area. **TA08 (pushed):**
+Android light-pass fallback also at zoom ≥ 2.0 whenever
+distortion would read back; distortion survives only at low
+zoom with small bounds. Overview `fbuild+fstage` (~120 ms at
+zoom 0.43 in TA06) is the following target.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

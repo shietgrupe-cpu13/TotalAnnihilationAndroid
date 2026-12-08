@@ -231,11 +231,14 @@ states its source commit, CI run, and SHA-256.
   this push cycle) confirmed `ffx_ms` as the zoomed-in
   construction/D-gun cost (75.5 ms mean, 124 ms worst); TA07
   skips the readback distortion pass on Android when effect
-  bounds exceed 1/8 of the battlefield. Awaiting TA07 TALogs on
-  the identical protocol — compare `ffx_ms` construction seconds
-  vs TA06; also note whether distortion loss on large effects
-  is acceptable. Overview fbuild/fstage regime (~120 ms at
-  zoom 0.43) is the TA08 candidate next.
+  bounds exceed 1/8 of the battlefield. TA07 TALogs analyzed
+  (next bullet): construction present 132→99 ms, ffx 75.5→58.3 ms
+  mean, FPS 7.0→9.4 vs TA06 (directional, shorter session) —
+  first measured construction improvement; worst zoomed-in
+  seconds still spike 106–127 ms (readback sync wait at small
+  bounds). TA08 (in this push) extends the light fallback to
+  zoom ≥ 2.0 on Android. Overview fbuild/fstage regime
+  (~120 ms at zoom 0.43 in TA06) follows after TA08 TALogs.
 - Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
   CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
   failed on Maven Central HTTP 429 during dependency resolution —
@@ -668,6 +671,26 @@ first, then 60 where the device allows — with no fabricated numbers.
   next target (TA08 candidate: batch caching keyed by
   camera/zoom/fog, or far-zoom quad reduction) after TA07
   TALogs confirm the ffx drop on the identical protocol.
+- **TA07 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 15:04 Manila; build 35 / `1de2d00e`; session from
+  07:02:38 UTC, 69 active seconds, busiest frame 75 797 vertices):
+  - **Construction seconds improved:** `nano>=100` present
+    132.3 → 98.6 ms, `pdraw` 121.9 → 90.3 ms, `ffx` 75.5 → 58.3 ms
+    mean, FPS 7.0 → 9.4 (TA06 → TA07, different session lengths/
+    scenes, so treat as directional). Idle also better
+    (present 60.5 → 39.0 ms). This is the first measured
+    construction-present improvement in the series.
+  - **But worst zoomed-in seconds still spike:** ffx 106–127 ms
+    at zoom100 343–400 with small bounds (below the 1/8 area
+    threshold) — the readback *sync wait*, not area, dominates
+    there. corr(nano, ffx) still 0.775.
+- **TA08 correction (this push):** on Android the light-pass
+  fallback also applies whenever zoom ≥ 2.0 (distortion readback
+  only survives at low zoom with small bounds). Same fidelity
+  tradeoff as TA07, extended to close-up views where TA07
+  TALogs still spiked. Overview fbuild/fstage (~120 ms at
+  zoom 0.43 in TA06; milder in TA07's shorter session) remains
+  the following target. No improvement claimed until TA08 TALogs.
 
 ## TALogs issues addressed
 
