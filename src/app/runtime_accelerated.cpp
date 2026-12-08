@@ -219,6 +219,17 @@ CardScale Runtime::accelerated_card_scale(
 ) const {
     if (filter != policy::ScaleFilter::sharp_bilinear)
         return {filter, 1};
+#if defined(__ANDROID__)
+    // Sharp-bilinear prescaling renders the picture enlarged into a
+    // prescale target (render-target switches and factor-squared texels)
+    // and draws that back scaled, every frame. On Android's tile-based
+    // GLES this measured as the dominant present cost in TALogs
+    // (pdraw_ms, TA03), while the direct draws are single passes.
+    // Android therefore draws the card's pictures directly with LINEAR,
+    // trading the prescale's pixel crispness at fractional scales for
+    // the frame time; other platforms keep the prescale.
+    return {policy::ScaleFilter::linear, 1};
+#endif
     // The factor the scale asks for, falling to what the target holds.
     auto factor = static_cast<uint32_t>(std::min(std::ceil(scale), most_prescale_factor));
     while (factor > 1 && (target.width() < factor * width || target.height() < factor * height))

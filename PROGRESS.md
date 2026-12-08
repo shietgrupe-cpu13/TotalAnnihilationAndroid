@@ -464,6 +464,25 @@ first, then 60 where the device allows — with no fabricated numbers.
   Also recorded: ccache populated by run 47975632297 (1 246
   compilations cached, 0% hits cold as expected); TA04 is the
   first run that should hit it.
+- **TA05 correction (next push, built in parallel with TA04):**
+  Android draws the accelerated card's pictures directly with
+  LINEAR instead of sharp-bilinear prescaling
+  (`accelerated_card_scale` returns linear on `__ANDROID__`).
+  Inspection of the magnified path: at fractional scales the
+  prescale path fills an enlarged render target (target switches
+  per tile, factor² texels) and draws it back scaled, for both
+  the world (`draw_scaled_world`) and HUD strips (`sharp_draw`),
+  every frame — the only structural difference between the
+  ~20 ms overview presents and the ~100 ms construction presents
+  in TA03, and the Recoil lesson (separate, cheaper auxiliary
+  passes; potato budgets) applied. Scene/overlay uploads measured
+  ~3 ms and nano draw is flat, so no upload or particle changes
+  are justified yet. Tradeoff is explicit: slightly softer
+  fractional-scale scaling on Android for frame time; desktop
+  prescale unchanged. Publish order: TA04 (diagnostics) first
+  for device validation, then TA05 on identical protocol —
+  compare `wdraw_ms`/`pdraw_ms`/FPS at the same zoom/activity.
+  No improvement claimed without TA05 TALogs.
 
 ## TALogs issues addressed
 
