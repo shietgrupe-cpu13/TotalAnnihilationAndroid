@@ -588,6 +588,17 @@ states its source commit, CI run, and SHA-256.
   tilt the view in-match, share TALogs; optionally also turn
   Enhanced on for the isolated LOD test. Counter: TA15
   published, next TA16.
+- Checkpoint 2026-12-08 ~23:15 Manila: TA16 TALogs analyzed
+  (build 49, session 15:08:03 UTC, 36 active seconds). Twist
+  works: from t≈3.3 s, 34/36 seconds are live-renderer frames
+  (present ~7–9 ms) — but draw-phase scene prep is ~430 ms
+  (1282 ms first live frame), FPS ~2. GPU present is solved;
+  CPU scene build (terrain mesh + model flattening per frame)
+  is now the turned-view bottleneck. Next (TA17): sub-time
+  the live scene build and cache static parts (terrain mesh
+  per map/rect); also still outstanding: Enhanced Mode truly
+  on test (enh=0 in every session so far). Counter: TA16
+  published, next TA17.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
@@ -1479,6 +1490,23 @@ first, then 60 where the device allows — with no fabricated numbers.
   otherwise matches TA15 baselines (zoom≥200 present ~31 ms).
   Awaiting TA16 (twist → `orbit_live_view`) TALogs with the
   view actually turned.
+- **TA16 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 23:09 Manila; build 49 / `788668d3`; session from
+  15:08:03 UTC, 36 active seconds, `enh=0 light=1 rend=3`):
+  - **Twist works:** device created again via retry, self-check
+    passed (1152 verts, 146 ms), and from t≈3.3 s the user
+    twisted — 34 of 36 active seconds are live-renderer frames
+    (`fbuild=0`, `ecalls=0`, `present_ms` ~7–9 ms).
+  - **But CPU scene prep is catastrophic on phone:**
+    `draw_ms` ~420–520 ms every live frame (1282 ms first live
+    frame), FPS ~2. The live path builds its GPU scene
+    (terrain mesh + flattened models) on the CPU per frame in
+    the draw phase; present itself is cheap. Full-presenter
+    seconds before the twist: present ~30 ms, FPS ~20–25.
+  - Next: sub-time the live scene build (terrain generation vs
+    model flattening vs uploads) and cache what's static
+    (terrain mesh per map/rect); the turned view is unusable
+    at 2 FPS regardless of the fast present.
 - **TA16 changes (this push): two-finger twist orbits in normal
   play.** User cannot tilt on touch: normal-mode orbit is an
   Alt+drag chord (`pointer.camera-orbit` defaults
