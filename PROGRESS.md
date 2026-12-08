@@ -635,6 +635,24 @@ states its source commit, CI run, and SHA-256.
   Next: user twists (Unlocked camera on) on TA17 for the
   toggle check; TA18 = render-scale setting + terrain/live
   scene caching (RA2 pattern).
+- Checkpoint 2026-12-09 ~00:20 Manila: watchdog supervisor
+  hardened in place (no redesign): process identity verified by
+  PID + creation time + exe + cmdline (lock/state/registry
+  snapshots), registry file locking with two-phase merge (agent
+  edits cannot be lost), hung-daemon recovery in `ensure`
+  (identity-verified terminate + respawn), unified `health`
+  (all projects, lock state, tasks, pending events, heartbeat).
+  Isolated validation passed: identity snapshot + mismatch
+  detection, dead-proxy network failure with backoff and clean
+  recovery, 4-writer concurrency (counter 100/100, valid JSON),
+  events surviving daemon stop/start with ack, hung-daemon
+  replacement, and scheduled Ensure trigger recovering the
+  production daemon (new pid, healthy). Reboot itself untested
+  (Ensure ≤5 min after logon is the path); official session
+  prompt API verified reachable read-only but deliberately not
+  wired (would fabricate user messages / duplicate native
+  wake-ups). Details in global AGENTS.md. No TA code change;
+  counter stays TA17 published / TA18 next.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
