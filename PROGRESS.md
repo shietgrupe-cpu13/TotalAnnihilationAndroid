@@ -505,6 +505,19 @@ states its source commit, CI run, and SHA-256.
   clips, shadows) before editing; terrain batch caching for
   static cameras (fbterr ~16.5 ms) after or alongside if scoped
   safely. Counter: TA14 published, next TA15.
+- Checkpoint 2026-12-08 ~21:55 Manila: TA14+settings TALogs
+  analyzed (build 46, session 13:45:24 UTC, 61 active seconds).
+  Renderer had switched to Software in the menu — Full timers
+  all zero, present ~10 ms, draw ~30 ms CPU canvas; zoom≥200
+  FPS 23.1 (TA14 20.3), zoom 50–99 FPS 17.9, but **no zoom<50
+  seconds**, so Software deep-overview is unproven and the
+  Enhanced/Lighter effect is confounded. Next device runs:
+  (1) confirm what was changed in settings; (2) Software at
+  zoom100<25 static hold ~30 s; (3) optionally Legacy 3D +
+  Enhanced/Lighter isolated test. If Software holds at deep
+  zoom, defaulting the Android renderer to Software (or
+  Hardware 2D) becomes a TA15 candidate alongside stmod.
+  Counter still TA14 published / TA15 next.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1246,6 +1259,27 @@ first, then 60 where the device allows — with no fabricated numbers.
     20.4 FPS. `stmod` still owns it: 17.1 of 19.9 ms `stemit`.
   - No wrong-cell or overflow artifacts in the log (0 overflow
     lines); cell-cache eviction guard held.
+- **TA14 + Enhanced/Lighter settings test** (TALogs via rclone
+  `gdrive:TALogs`, 2026-12-08 21:48 Manila; build 46; session
+  from 13:45:24 UTC, 61 active seconds; preferences file grew
+  10653 → 10806 bytes): the log shows the renderer switched to
+  **Software** in the menu (`graphics: renderer Software` at
+  ~83 s in, before the match), so the Full presenter never ran
+  (`fbuild/fstage/fexec/ecalls` all 0; `present_ms` ~10 ms from
+  dirty-band upload + finishing, `draw_ms` ~30 ms CPU canvas).
+  Whether by the user's hand or the settings dialog flow, this
+  is a presenter A/B, not a clean Enhanced-only test:
+  - Zoom≥200 (n=33): present 10.0 vs TA14 33.7 ms, FPS 23.1 vs
+    20.3 despite `draw_ms` 30.0 vs 11.3 — net frame faster.
+  - Zoom 50–99 (n=13, the deepest this session went; **no
+    zoom<50 seconds**): present 12.6 ms, FPS 17.9 vs TA14's
+    ~47–71 ms present at the same zooms.
+  - Deep overview (zoom≈16) on Software is **untested** — the
+    next device run must hold zoom100<25 on Software before
+    any default-renderer change. Enhanced/Lighter's own effect
+    is confounded by the presenter switch (body LOD also
+    disables thread-gather); retest with renderer left on
+    Legacy 3D to isolate it.
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
