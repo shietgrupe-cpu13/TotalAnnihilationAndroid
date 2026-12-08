@@ -41,6 +41,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
+          # compiler_check=none (below) makes existing entries valid
+          # again despite fresh NDK installs; keep this prefix when
+          # the pinned NDK version in the install step ever changes.
           key: ccache-android-arm64-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'platforms/android/app/build.gradle') }}
           restore-keys: |
             ccache-android-arm64-
@@ -82,6 +85,16 @@ jobs:
         working-directory: platforms/android
         env:
           OA_ANDROID_CCACHE: ccache
+          # sdkmanager installs a fresh NDK (and apt a fresh ccache) on
+          # every run, so the compiler binary's mtime changes each run
+          # and ccache's default compiler_check=mtime missed every entry
+          # (0 hits through TA10 despite successful restores). The NDK
+          # version is pinned above and in the install step, so not
+          # hashing the compiler is safe here; the cache key carries
+          # the NDK version instead. include_file_mtime likewise covers
+          # fresh-checkout header timestamps in direct mode.
+          CCACHE_COMPILERCHECK: none
+          CCACHE_SLOPPINESS: include_file_mtime
         run: |
           ccache --set-config=max_size=2G
           gradle --no-daemon --stacktrace :app:assembleDebug

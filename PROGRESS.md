@@ -435,7 +435,15 @@ states its source commit, CI run, and SHA-256.
   `feature/android-game-import` branch already had. First run
   after this change populates the cache at full price; later
   runs should skip most native compilation. Gradle's own
-  dependency cache (setup-gradle) was already in use.
+  dependency cache (setup-gradle) was already in use. ccache
+  scored 0 hits through TA10 despite successful restores:
+  sdkmanager/apt install fresh NDK+ccache binaries each run, so
+  the compiler binary's mtime changed per run and ccache's
+  default compiler_check=mtime missed every entry. Fixed with
+  CCACHE_COMPILERCHECK=none (+ include_file_mtime sloppiness)
+  on the build step — the NDK version is pinned in the install
+  step, so skipping the compiler hash is safe; existing cached
+  entries become valid again under the same key prefix.
 - Earlier baseline corrected: first device measurement (build 27 /
   `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
   true engine FPS was never measured. Full 3D still falls back
