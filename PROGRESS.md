@@ -1446,7 +1446,18 @@ first, then 60 where the device allows — with no fabricated numbers.
     zoom≥200 present 30.8 vs 33.7 ms, FPS 23.1 vs 20.3
     (texture cache + variance); overview present 83.7 ms
     (n=15) vs 83.4 — texture cache is minor at overview as
-    scoped. No overflow drops.
+  scoped. No overflow drops.
+- **TA15 long session, twist attempt** (TALogs via rclone
+  `gdrive:TALogs`, 2026-12-08 22:50 Manila; build 48; session
+  from 14:35:59 UTC, 207 active seconds, `enh=0 light=1
+  rend=3`): device retry created again, renderer Full 3D, but
+  **zero turned-view seconds** (all 207 active seconds are
+  Full presenter, `fbuild>0`) — on TA15 the two-finger twist
+  is ignored outside photo mode and the tablet layout has no
+  photo-mode entry, exactly the gap TA16 closes. Session
+  otherwise matches TA15 baselines (zoom≥200 present ~31 ms).
+  Awaiting TA16 (twist → `orbit_live_view`) TALogs with the
+  view actually turned.
 - **TA16 changes (this push): two-finger twist orbits in normal
   play.** User cannot tilt on touch: normal-mode orbit is an
   Alt+drag chord (`pointer.camera-orbit` defaults
