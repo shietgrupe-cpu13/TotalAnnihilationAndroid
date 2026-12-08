@@ -750,6 +750,102 @@ improving: TA07–TA09 effects-pass work in the FPS section above);
 BAR-on-Android should be revisited only if upstream ships a
 Vulkan renderer or a maintained Zink-on-Mali stack matures.
 
+## Roadmap: full TA compatibility & optimization on Android (our port)
+
+*Added 2026-12-08 at the owner's request. Targets are measured-first:
+each step lands only if TALogs confirm its bottleneck, on the
+identical protocol/zoom A/B used since TA02.*
+
+### Compatibility checklist (TA on Android via Open Annihilation)
+
+Done and device-verified: launcher with auto-discovery + SAF
+fallback + All Files path; all archive types (`.hpi`/`.ufo`/`.ccx`/
+`rev31.gp3`, incl. `totala1.hpi`); forced landscape; SDLActivity
+`:game` process isolation; persistent signing + TA## nightlies;
+16 KB page-size alignment of all shipped `.so` files (verified
+2026-12-08 by ELF inspection of TA09 APK — Android 15+ safe);
+AAudio low-latency sound; touch UI (upstream OA touch-first).
+
+Gaps to close, in order:
+
+1. **Full 3D turned-view device on Android.** The match currently
+   falls back Full→Legacy because `SDL_CreateGPUDevice` finds no
+   backend, and the explicit `"vulkan"` hint is rejected
+   (`SDL_HINT_GPU_DRIVER vulkan unsupported`). The bundled
+   `libSDL3.so` *does* contain the Vulkan GPU backend (verified
+   by strings), so this is a driver/feature negotiation failure
+   (device feature/extension requirements vs the Mali Vulkan
+   driver), not a missing backend. Next probe: log
+   `SDL_GetGPUDrivers()` and the exact failing requirements, try
+   the default driver selection with SPIR-V only. If the device
+   can be created, A/B Full vs Legacy presenter on TALogs —
+   GPU-resident terrain may beat the executor path at overview.
+2. **Cross-platform determinism proof:** record a demo on the
+   phone (`.oademo` already records), replay it on desktop OA of
+   the same build (and vice versa) — proves (or refutes) Android↔
+   desktop lockstep for online play. Until measured, treat
+   cross-play as unverified.
+3. **Content coverage tests:** Core Contingency + Battle Tactics
+   archives, custom maps/mods (`.ufo`/`.ccx` placement), save/
+   load and mission files under scoped storage (Android 11+:
+   SAF-granted trees map to real paths only via the picker +
+   All Files; verify on Android 15/16 without All Files granted
+   that the fallback still reaches a playable folder).
+4. **Device coverage:** all measurements so far are one Mali
+   device. Adreno (Turnip/vendor) behaves differently for
+   prescale/flush costs — at least one Adreno TALogs pass before
+   generalizing the Android-only paths (prescale bypass, effects
+   skip are already Android-wide; confirm they don’t regress
+   Adreno).
+5. **Input breadth:** Bluetooth/USB mouse, keyboard and gamepad
+   via SDL events (upstream supports them; untested on device),
+   plus foldable/resize and multi-window layout survival.
+
+### Optimization roadmap (from TA01–TA08 measurements)
+
+Already landed, measured: dirty-band world upload (TA02,
+`upload_ms` ~3 ms); Android direct-LINEAR card scale (TA05,
+`pfinish` win); effects-pass readback skip for large bounds
+(TA07) and at zoom ≥2 (TA08); CPU effects pass skipped outright
+on Android (TA09, awaiting TALogs — expect `ffx_ms` ≈ 0).
+
+Next, in measured order:
+
+1. **Overview regime (~120 ms at zoom 0.43, TA06): batch caching.**
+   At a static overview camera, terrain/fog batch appends repeat
+   identical work every frame. Cache the terrain+fog portion of
+   the Full frame keyed by (zoom, camera pixel position, fog
+   revision); rebuild only dynamic stages. Correctness guard:
+   any key change rebuilds wholesale (same pixels, less CPU).
+2. **Far-zoom stage cost:** sprite/model stage appends dominate
+   the same overview seconds (`fstage` ~60 ms). Options in
+   order: earlier switch to far representations at low zoom
+   (existing units-as-dots path, threshold tuned by TALogs),
+   then per-stage quad budgets (particle/sprite caps in the
+   Recoil `MaxParticles` spirit) only if large-battle TALogs
+   show stage growth with unit count.
+3. **Thread placement:** conversion/stage work uses job pools;
+   on big.LITTLE phones, pinning pool threads to big cores (the
+   Recoil `ThreadPinPolicy` lesson) is a measured experiment —
+   only if `upload_ms`/`fstage_ms` stay high after (1)–(2).
+4. **Render density option:** if overview remains bound after
+   caching, an Android render-scale (0.75×) setting is the
+   explicit fidelity-for-fps lever (BAR resolution lever).
+   Last resort, user-settable, default native.
+5. **Thermals/idle:** paced rate already drops when idle; verify
+   sustained 10-minute sessions don’t throttle below the
+   vocabulary of these measurements (PSS ~1 GB is fine on
+   8 GB+ devices; low-RAM fallback is density+effects, already
+   the Android defaults after TA09).
+
+Explicitly not planned: porting BAR/Recoil (previous section),
+native Vulkan renderer work in OA beyond the device-creation
+fix in (1) above, or content/assets changes (original TA files
+stay user-supplied). Every step above is Android-gated where it
+diverges from desktop behavior, runtime-switchable where a
+setting exists upstream, and validated by TALogs A/B at
+identical zoom/activity before the number is claimed.
+
 ## Sources
 
 BAR (game code & docs):

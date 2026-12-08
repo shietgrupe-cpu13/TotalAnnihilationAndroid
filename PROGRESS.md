@@ -306,6 +306,15 @@ states its source commit, CI run, and SHA-256.
   skipped); compare construction FPS vs TA08 (6.7 at nano>=100)
   and judge the lost CPU lights/distortion visually. Overview
   fbuild/fstage regime (~120 ms at zoom 0.43, TA06) is next.
+- Roadmap recorded 2026-12-08 in `research.md` ("full TA
+  compatibility & optimization"): gaps are Full-3D SDL-GPU device
+  creation on Android (backend verified present in libSDL3.so;
+  negotiation probe next), cross-platform determinism proof
+  (.oademo replay phone↔desktop), content/Android-version/Adreno
+  test coverage; optimization order is overview batch caching
+  (fbuild/fstage), far-zoom stage budgets, thread placement,
+  density option last. 16 KB .so alignment verified OK. All
+  project work stays on E: (C: has only 20.1 GB free).
 - Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
   CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
   failed on Maven Central HTTP 429 during dependency resolution —
