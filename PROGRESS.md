@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA13` — the next nightly is
-  `TA14.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA14` — the next nightly is
+  `TA15.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -198,6 +198,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA12).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta13/TA13.apk
+- TA14 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta14`, source commit
+  `563b04b78814d7c82656cd6f8e7c7672931b822d`, CI run 48067899594,
+  asset `TA14.apk` (versionCode 46), SHA-256
+  `FC95A9DE4B0E9049C7253B90A1091198B034E3EEE2298402530C12363BEBCCC2`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA13).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta14/TA14.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -469,6 +479,20 @@ states its source commit, CI run, and SHA-256.
   watch for any sprite-stage overflow drops), then stmod
   deep pass and/or terrain batch caching. Counter: TA13
   published, next TA14.
+- Checkpoint 2026-12-08 ~21:22 Manila: TA14 published and verified.
+  CI run 48067899594 for `563b04b7` succeeded (5m40s job);
+  artifact SHA-256 `FC95A9DE…BEBCCC2` matches the release asset
+  digest; apksigner confirms the identical persistent
+  certificate (versionCode 46), so it installs over TA13 in
+  place. Published as pre-release
+  `android-nightly-2026.12.08-ta14` with asset `TA14.apk`;
+  counter now TA14, next TA15. Awaiting TA14 TALogs: overview
+  static hold + slow pan (compare stspr/stres vs TA13's 24.2/3.6
+  ms; watch for sprite-page overflow drops or wrong cells) and
+  zoomed-in construction (TA13 baseline present 34.6 ms / 19.7
+  FPS, should be unchanged). Next candidates: stmod deep pass
+  (polygon gather/clip pipeline, top zoomed-in bucket) and
+  terrain batch caching for static cameras (fbterr ~16.5 ms).
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
