@@ -339,6 +339,13 @@ states its source commit, CI run, and SHA-256.
   worst: zoom100≈29, fbuild+fstage ~230 ms, 3.5 FPS) and compare
   `fbuild_ms`/`fstage_ms`/FPS at the same zoom; terrain/fog batch
   caching is the following candidate if culls are insufficient.
+- Checkpoint 2026-12-08 ~17:55 Manila: TA10 TALogs analyzed.
+  Construction gains retained (ffx≈0, corr(nano,present)≈0,
+  13.7 FPS at nano>=100); overview culls unproven — session
+  never zoomed out below zoom100≈218. Next device run needed:
+  zoom fully out (zoom100 <100) and hold/pan ~1 min, then share
+  TALogs to compare fbuild/fstage vs TA09's ~230 ms worst.
+  All project work stays on E: (C: 20 GB free).
 - Roadmap recorded 2026-12-08 in `research.md` ("full TA
   compatibility & optimization"): gaps are Full-3D SDL-GPU device
   creation on Android (backend verified present in libSDL3.so;
@@ -870,6 +877,22 @@ first, then 60 where the device allows — with no fabricated numbers.
     keyed by camera/zoom/fog state (static overview rebuilds
     identical batches every frame), and/or far-zoom stage
     reductions — targeted after inspecting the append sites.
+- **TA10 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 17:54 Manila; build 39 / `c3770cb4`; session from
+  09:50:29 UTC, 205 active seconds, busiest frame 36 257 vertices):
+  - **Construction gains from TA09 retained:** `ffx_ms` ≈0.1 ms
+    throughout; `nano>=100` present 54.0 ms / 13.7 FPS (TA09:
+    46.5 ms / 17.1 FPS — different session, units_drawn grew to
+    12 and draw/upload rose slightly); corr(nano, present)
+    = 0.059. No construction regression from the culls.
+  - **Overview culls unproven:** the session never zoomed out
+    (zoom100 stayed 218–361; no zoom<100 segment), so the TA09
+    overview worst case (fbuild+fstage ~230 ms at zoom100≈29)
+    has no TA10 comparison. Worst TA10 fbuild/fstage seconds
+    are ~30/38 ms at zoom ≈2.5.
+  - A zoomed-out hold segment (~1 min at zoom100 <100) is
+    needed to validate TA10; terrain/fog batch caching remains
+    the following candidate if culls prove insufficient there.
 
 ## TALogs issues addressed
 
