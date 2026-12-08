@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA09` — the next nightly is
-  `TA10.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA10` — the next nightly is
+  `TA11.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -157,6 +157,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA08).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta09/TA09.apk
+- TA10 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta10`, source commit
+  `c3770cb4521ef446a09958a6cae4e165d1beae79`, CI run 48021934965,
+  asset `TA10.apk` (versionCode 39), SHA-256
+  `4841A03FB0305CBDE5B6AF2F7711D15A5BA5B970A13256694409646A5DEB136F`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA09).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta10/TA10.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -318,6 +328,17 @@ states its source commit, CI run, and SHA-256.
   3.5 FPS worst seconds). Next: TA10 batch caching for
   terrain/fog appends at static far cameras, then far-zoom
   stage reductions. All project work stays on E: (C: 20 GB free).
+- Checkpoint 2026-12-08 ~17:10 Manila: TA10 published and verified.
+  CI run 48021934965 for `c3770cb4` succeeded (22m36s); artifact
+  SHA-256 `4841A03F…EB136F` matches the release asset digest;
+  apksigner confirms the identical persistent certificate
+  (versionCode 39), so it installs over TA09 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta10` with asset
+  `TA10.apk`; the counter now stands at TA10, next is TA11.
+  Awaiting TA10 TALogs: hold zoomed-out overview ~1 min (TA09
+  worst: zoom100≈29, fbuild+fstage ~230 ms, 3.5 FPS) and compare
+  `fbuild_ms`/`fstage_ms`/FPS at the same zoom; terrain/fog batch
+  caching is the following candidate if culls are insufficient.
 - Roadmap recorded 2026-12-08 in `research.md` ("full TA
   compatibility & optimization"): gaps are Full-3D SDL-GPU device
   creation on Android (backend verified present in libSDL3.so;
