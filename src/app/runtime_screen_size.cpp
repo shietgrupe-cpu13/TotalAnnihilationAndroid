@@ -19,6 +19,25 @@ namespace settings = oa::ui::engine_settings;
 namespace display_modes = oa::platform::display_modes;
 
 SDL_Point Runtime::scaled_frame_size() const {
+#if defined(__ANDROID__)
+    // Android renders the match at 85% of the window and scales the
+    // frame up (the scaled-frame machinery the desktop uses): every
+    // pixel-proportional cost - compose painters, batch spans, texture
+    // uploads and GPU fragments - shrinks by 1 - 0.85^2 (~28%), which
+    // TALogs showed is the remaining frame budget after the effects
+    // pass. Slightly softer upscale, measured against TA09/TA10 TALogs.
+    if (sdl_.window == nullptr)
+        return {};
+    int window_width = 0;
+    int window_height = 0;
+    if (!SDL_GetWindowSize(sdl_.window, &window_width, &window_height) || window_width <= 0 ||
+        window_height <= 0)
+        return {};
+    return {
+        static_cast<int>(static_cast<float>(window_width) * 0.85F),
+        static_cast<int>(static_cast<float>(window_height) * 0.85F)
+    };
+#else
     if (OA_TOUCH_FIRST || sdl_.window == nullptr)
         return {};
     const ScreenHooks hooks = sdl_screen_hooks(sdl_.window);
@@ -27,6 +46,7 @@ SDL_Point Runtime::scaled_frame_size() const {
         {full_screen_switch_.screen_width, full_screen_switch_.screen_height}
     );
     return {frame.width, frame.height};
+#endif
 }
 
 SDL_Point Runtime::screen_size_now() const {

@@ -186,12 +186,10 @@ void Runtime::apply_output_mode() {
         // draws the match at that size, laid out as a window of it, and
         // scales the frame to the screen.
         const SDL_Point scaled = scaled_frame_size();
-        oa::ui::display_layout::Insets safe{};
+        oa::ui::display_layout::Insets safe = window_safe_insets();
         if (scaled.x > 0 && scaled.y > 0) {
             width = window_width = scaled.x;
             height = window_height = scaled.y;
-        } else {
-            safe = window_safe_insets();
         }
         scaled_frame_width_ = scaled.x;
         scaled_frame_height_ = scaled.y;

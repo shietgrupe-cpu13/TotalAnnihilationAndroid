@@ -3105,6 +3105,15 @@ bool Runtime::draw_match_surface() {
             }
             if (image == nullptr)
                 continue;
+#if defined(__ANDROID__)
+            // A feature sprite under two screen pixels at this scale is
+            // invisible, but thousands cover the map at overview zooms
+            // and each costs a bridge blit here and a stage emit/upload
+            // in the presenter. Skip it where it cannot be seen.
+            if (scale < 1.0F && static_cast<float>(image->width) * scale < 2.0F &&
+                static_cast<float>(image->height) * scale < 2.0F)
+                continue;
+#endif
             const int8_t height = feature.feature_index < world_record.feature_def_count
                                       ? world_record.feature_defs[feature.feature_index].height
                                       : int8_t{0};

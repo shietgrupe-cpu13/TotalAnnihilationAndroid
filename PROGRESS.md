@@ -339,6 +339,12 @@ states its source commit, CI run, and SHA-256.
   worst: zoom100≈29, fbuild+fstage ~230 ms, 3.5 FPS) and compare
   `fbuild_ms`/`fstage_ms`/FPS at the same zoom; terrain/fog batch
   caching is the following candidate if culls are insufficient.
+  TA10 TALogs analyzed (FPS section): construction retained,
+  overview culls unproven (no zoom-out segment), then a retest
+  showed fbuild collapsed (~11 ms) with fstage+draw remaining.
+  TA11 (in this push): planning-site <2 px feature cull plus
+  Android scaled frame at 85%. Awaiting TA11 TALogs on both
+  protocols; judge upscale softness and touch accuracy.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -901,6 +907,19 @@ first, then 60 where the device allows — with no fabricated numbers.
   - A zoomed-out hold segment (~1 min at zoom100 <100) is
     needed to validate TA10; terrain/fog batch caching remains
     the following candidate if culls prove insufficient there.
+- **TA11 changes (this push):** (1) planning-site cull — feature
+  sprites under 2×2 screen px at the current scale are not
+  planned on Android (saves compose blits *and* stage emits/
+  uploads, unlike TA10's presenter-side cull); (2) Android
+  scaled frame at 85% of the window (`scaled_frame_size` no
+  longer returns empty under `OA_TOUCH_FIRST` on Android; safe
+  insets now always applied) — every pixel-proportional cost
+  (compose draw, batch spans, uploads, fragments) shrinks ~28%,
+  at slight upscale softness. Desktop unchanged. Batch caching
+  of terrain/fog appends deferred: fbuild already fell to
+  ~11 ms after TA10 culls, and its key (fog/water/target state)
+  is correctness-risky for ~10 ms. No improvement claimed
+  until TA11 TALogs on identical protocols.
 - **TA10 overview retest** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 18:08 Manila; build 39 / `c3770cb4`; session from
   10:06:57 UTC, 26 active seconds all at zoom100<100, busiest
