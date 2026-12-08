@@ -259,6 +259,15 @@ states its source commit, CI run, and SHA-256.
   Awaiting TA08 TALogs on the identical protocol (zoomed-in
   D-gun/construction): compare worst `ffx_ms` at zoom100 ≥200
   against TA07's 106–127 ms spikes, and construction FPS.
+- Checkpoint 2026-12-08 ~15:50 Manila: TA09 governor build
+  (CI run 48012190522) superseded before publication by the
+  bulk fix in this push — Android skips the CPU effects pass
+  outright (`ffx_ms` should go to ~0; effect sprites/stages
+  still draw). The bulk build publishes as TA09 (next counter;
+  governor consumes no number). Awaiting its CI, then TA09
+  TALogs on the identical zoomed-in protocol: compare worst
+  `ffx_ms` (TA08: 98.8 ms) and construction FPS, and whether
+  losing CPU lights/distortion on Android is visually OK.
   TA08 TALogs analyzed (FPS section): worst ffx 126.6→98.8 ms
   but light-pass composition itself is ~94 ms at sustained
   zoom≈3.3 construction. TA09 (in this push) adds an Android
@@ -739,6 +748,23 @@ first, then 60 where the device allows — with no fabricated numbers.
   of sustained 90–125 ms frames; light moments are unaffected.
   Desktop unchanged. Overview fbuild/fstage follows after TA09
   TALogs. No improvement claimed until measured.
+- **TA09 governor superseded same day by the bulk fix (next
+  bullet):** TA07 (area cap) → TA08 (zoom gate) → TA09 (skip
+  governor) were incremental thresholds chasing one root cost:
+  the CPU effects pass itself (readback + per-pixel composition
+  over the bounds, 75–124 ms at zoomed-in views). The user
+  correctly flagged these as inefficient piecemeal fixes.
+- **Bulk fix (this push, published as TA09):** on Android the
+  Full presenter's effects pass is skipped outright
+  (`skip_effects_pass` always true under `__ANDROID__`; the
+  governor cooldown field/arming removed). Effect sprites and
+  stages still draw via the normal batches; only the CPU
+  lighting/heat-distortion overlay is dropped on Android, as
+  a lowest-preset mobile port drops it. Desktop unchanged.
+  Expected: `ffx_ms` ≈ 0 at all zooms on Android. Published
+  as the next counter number (TA09) — the governor build
+  (commit `abd5df8a`, CI run 48012190522) is not published and
+  consumes no number. No improvement claimed until TALogs.
 
 ## TALogs issues addressed
 

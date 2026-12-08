@@ -531,6 +531,14 @@ before re-probing, bounding sustained effects cost while
 leaving light moments untouched. Overview build/stage regime
 is next after TA09 validation.
 
+**Postscript (same day):** the governor was superseded before
+device validation by the bulk fix — Android skips the CPU
+effects pass outright (the TA07/TA08/TA09 thresholds were
+noted as inefficient piecemeal fixes chasing one root cost:
+readback + per-pixel composition over large bounds). Effect
+sprites/stages still draw; only CPU lighting/distortion is
+dropped on Android. Published as the next TA## on validation.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

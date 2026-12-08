@@ -180,7 +180,6 @@ struct Runtime::FullPresentation {
     /// drawn without the effects, and Full stays.
     bool effects_failure_logged{};
     uint64_t effects_skipped{}; ///< frames drawn without the effects their pass failed on
-    uint32_t effects_cooldown{}; ///< frames to skip the effects pass for (Android budget)
 
     // The match's terrain atlas and what it was built from. Once the pages
     // are filled the atlas keeps its grid, its slots and its pages' sizes
