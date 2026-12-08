@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA11` — the next nightly is
-  `TA12.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA12` — the next nightly is
+  `TA13.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -178,6 +178,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA10).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta11/TA11.apk
+- TA12 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta12`, source commit
+  `77e41322bce6b8a2fc6df295e871f2497efa44e2`, CI run 48049179437,
+  asset `TA12.apk` (versionCode 44), SHA-256
+  `7A50083FEE93A7E0B01FC5002EA88B74D78252A499A0489F34F91618258578CF`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA11).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta12/TA12.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -400,6 +410,17 @@ states its source commit, CI run, and SHA-256.
   Next: push, publish TA12.apk from the fast ccache build, user
   runs both protocols, then bulk-fix the owning bucket.
   Counter still TA11 published / TA12 next.
+- Checkpoint 2026-12-08 ~19:42 Manila: TA12 published and verified.
+  CI run 48049179437 for `77e41322` succeeded; artifact SHA-256
+  `7A50083F…58578CF` matches the release asset digest; apksigner
+  confirms the identical persistent certificate (versionCode 44),
+  so it installs over TA11 in place. Published as pre-release
+  `android-nightly-2026.12.08-ta12` with asset `TA12.apk`; counter
+  now TA12, next TA13. Awaiting TA12 TALogs: zoomed-out **static
+  hold ~30 s** (separates build cost from panning) then slow pan
+  ~30 s at zoom100<100, plus zoomed-in construction ~1–2 min.
+  Read fbterr/fbfog/fbmov/fbworld (inside fbuild) and
+  stprep/stemit/stupl (inside fstage) to aim the TA13 bulk fix.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
