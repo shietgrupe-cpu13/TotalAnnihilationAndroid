@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA15` — the next nightly is
-  `TA16.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA16` — the next nightly is
+  `TA17.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -218,6 +218,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA14).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta15/TA15.apk
+- TA16 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta16`, source commit
+  `788668d3a492b6097ba07184d176fa1da8df7be3`, CI run 48085998918,
+  asset `TA16.apk` (versionCode 49), SHA-256
+  `96888C009FED454AF7A4719CD061ECE1CA08190B110AD6D90A68BC3EDF661DE5`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA15).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta16/TA16.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -589,6 +599,17 @@ states its source commit, CI run, and SHA-256.
   Renderer Full 3D, twists in-match, shares TALogs (look for
   live-renderer seconds: fbuild=0 with real present times and
   any step-down lines). Counter: TA15 published, next TA16.
+- Checkpoint 2026-12-08 ~23:05 Manila: TA16 published and verified.
+  CI run 48085998918 for `788668d3` succeeded; artifact SHA-256
+  `96888C00…EDF661DE5` matches the release asset digest;
+  apksigner confirms the identical persistent certificate
+  (versionCode 49), so it installs over TA15 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta16` with asset
+  `TA16.apk`; counter now TA16, next TA17. Awaiting TA16 TALogs:
+  Renderer Full 3D, in-match two-finger twist held ~20–30 s —
+  look for live-renderer seconds (Full timers zero with real
+  present times) and any step-down lines. If the twist does
+  nothing, gesture routing is the next trace.
 - Checkpoint 2026-12-08 ~22:42 Manila: user reports they cannot
   tilt the camera angle on touch. Code check: normal-mode orbit
   is Alt+drag (`pointer.camera-orbit`, Alt+MouseLeft/Middle
