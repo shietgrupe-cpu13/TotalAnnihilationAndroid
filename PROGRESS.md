@@ -569,6 +569,16 @@ first, then 60 where the device allows — with no fabricated numbers.
     execute (batch coalescing/cache, target-switch reduction,
     or quad-count reduction at zoom) — a correction, not another
     broad diagnostic expansion. Identical protocol/zoom A/B.
+- **TA06 changes (this push):** log the Full presenter's
+  already-accumulated per-frame times as per-second means —
+  `fbuild_ms` (terrain/fog/painters batch build), `fstage_ms`
+  (sprite/model stages), `fexec_ms` (card executor call),
+  `ffx_ms` (effects pass) — plus executor `ecalls=`/`eswitch=`
+  (draw calls and target switches per second) from
+  `Executor::counts()`. No new hot-path timing; the accumulators
+  already existed in `FullPresentation`. This is the last
+  diagnostic split: TA07 corrects whichever of build/execute
+  owns the ~100 ms construction `pdraw`.
 
 ## TALogs issues addressed
 

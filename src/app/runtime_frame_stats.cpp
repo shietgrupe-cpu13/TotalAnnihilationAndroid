@@ -228,6 +228,12 @@ int label_width(void* context, std::string_view text) {
 /// @param present_worlddraw_total_ns accumulated world-draw time, nanoseconds
 /// @param present_finish_total_ns accumulated finish-within-present time, nanoseconds
 /// @param present_swap_total_ns accumulated SDL_RenderPresent time, nanoseconds
+/// @param full_build_total_ns accumulated Full batch-build time, nanoseconds
+/// @param full_stage_total_ns accumulated Full stage build time, nanoseconds
+/// @param full_exec_total_ns accumulated Full executor time, nanoseconds
+/// @param full_effects_total_ns accumulated Full effects time, nanoseconds
+/// @param executor_draw_calls the card executor's cumulative draw calls
+/// @param executor_target_switches the card executor's cumulative target switches
 /// @param magnified whether the last present magnified (zoom above 1)
 /// @param zoom_x100 the last present's zoom times 100
 /// @param now_ns the steady clock, nanoseconds
@@ -243,6 +249,12 @@ void log_frame_stats_second(
     uint64_t present_worlddraw_total_ns,
     uint64_t present_finish_total_ns,
     uint64_t present_swap_total_ns,
+    uint64_t full_build_total_ns,
+    uint64_t full_stage_total_ns,
+    uint64_t full_exec_total_ns,
+    uint64_t full_effects_total_ns,
+    uint64_t executor_draw_calls,
+    uint64_t executor_target_switches,
     bool magnified,
     uint32_t zoom_x100,
     uint64_t now_ns
@@ -281,6 +293,12 @@ void log_frame_stats_second(
     static uint64_t previous_present_worlddraw_ns = 0;
     static uint64_t previous_present_finish_ns = 0;
     static uint64_t previous_present_swap_ns = 0;
+    static uint64_t previous_full_build_ns = 0;
+    static uint64_t previous_full_stage_ns = 0;
+    static uint64_t previous_full_exec_ns = 0;
+    static uint64_t previous_full_effects_ns = 0;
+    static uint64_t previous_executor_calls = 0;
+    static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
     const auto phase_delta_ms = [&](uint64_t total_ns, uint64_t& previous_ns) {
         double ms = 0.0;
@@ -301,6 +319,21 @@ void log_frame_stats_second(
         phase_delta_ms(present_finish_total_ns, previous_present_finish_ns);
     const double present_swap_ms =
         phase_delta_ms(present_swap_total_ns, previous_present_swap_ns);
+    const double full_build_ms = phase_delta_ms(full_build_total_ns, previous_full_build_ns);
+    const double full_stage_ms = phase_delta_ms(full_stage_total_ns, previous_full_stage_ns);
+    const double full_exec_ms = phase_delta_ms(full_exec_total_ns, previous_full_exec_ns);
+    const double full_effects_ms =
+        phase_delta_ms(full_effects_total_ns, previous_full_effects_ns);
+    const uint64_t executor_calls =
+        previous_phases_known && executor_draw_calls >= previous_executor_calls
+        ? executor_draw_calls - previous_executor_calls
+        : 0;
+    const uint64_t executor_switches =
+        previous_phases_known && executor_target_switches >= previous_executor_switches
+        ? executor_target_switches - previous_executor_switches
+        : 0;
+    previous_executor_calls = executor_draw_calls;
+    previous_executor_switches = executor_target_switches;
     previous_phases_known = true;
     std::cout << graphics_log_prefix << "frame stats t_ms="
               << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond << " fps="
@@ -313,6 +346,9 @@ void log_frame_stats_second(
               << " pdraw_ms=" << present_draws_ms << " wdraw_ms=" << present_worlddraw_ms
               << " pfinish_ms=" << present_finish_ms
               << " swap_ms=" << present_swap_ms
+              << " fbuild_ms=" << full_build_ms << " fstage_ms=" << full_stage_ms
+              << " fexec_ms=" << full_exec_ms << " ffx_ms=" << full_effects_ms
+              << " ecalls=" << executor_calls << " eswitch=" << executor_switches
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles
@@ -364,6 +400,12 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.present_worlddraw),
             phase_total(phase_times_.present_finish),
             phase_total(phase_times_.present_swap),
+            phase_total(phase_times_.full_build),
+            phase_total(phase_times_.full_stage),
+            phase_total(phase_times_.full_exec),
+            phase_total(phase_times_.full_effects),
+            full_ ? full_->executor.counts().draw_calls : uint64_t{0},
+            full_ ? full_->executor.counts().target_switches : uint64_t{0},
             last_present_magnified_,
             last_present_zoom_x100_,
             now

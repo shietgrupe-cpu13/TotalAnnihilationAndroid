@@ -2784,6 +2784,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 full.final_target
             );
         const auto finish_start = std::chrono::steady_clock::now();
+        phase_times_.full_build += static_cast<int64_t>(full.build_ns);
+        phase_times_.full_stage += static_cast<int64_t>(full.stage_ns);
+        phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
+        phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);
         full.present_ns = nanoseconds_since(finish_start);
         return true;
