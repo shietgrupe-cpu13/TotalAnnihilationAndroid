@@ -493,6 +493,18 @@ states its source commit, CI run, and SHA-256.
   FPS, should be unchanged). Next candidates: stmod deep pass
   (polygon gather/clip pipeline, top zoomed-in bucket) and
   terrain batch caching for static cameras (fbterr ~16.5 ms).
+- Checkpoint 2026-12-08 ~21:35 Manila: TA14 TALogs analyzed
+  (build 46, session 13:24:54 UTC, 33 active seconds, 0 sprite
+  overflow drops). Overview stspr −24% (18.3 vs 24.2 ms mean),
+  stres −18%, present mean 83.4 vs 91.3 ms, FPS 9.65 vs 8.83;
+  zoom<25 subset flatter (small n, shore stwt spikes). Zoomed-in
+  unchanged: present 33.7 ms / 20.3 FPS, nano≥100 20.4 FPS;
+  stmod still owns zoomed-in emit (17.1/19.9 ms). Next (TA15):
+  stmod deep pass — read Emitter::emit/draw_model polygon
+  pipeline for per-draw repeated work (scissors, gathers,
+  clips, shadows) before editing; terrain batch caching for
+  static cameras (fbterr ~16.5 ms) after or alongside if scoped
+  safely. Counter: TA14 published, next TA15.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1217,6 +1229,23 @@ first, then 60 where the device allows — with no fabricated numbers.
   clip pipeline) and terrain batch caching remain queued —
   stmod is now the top zoomed-in bucket and needs its own
   measured pass.
+- **TA14 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 21:26 Manila; build 46 / `563b04b7`; session from
+  13:24:54 UTC, 33 active seconds, busiest frame 253 487 vertices
+  / 56 198 sprites at zoom 0.17, **zero sprite-page overflow
+  drops**):
+  - **Sprite fast paths work at overview:** zoom<100 `stspr_ms`
+    mean 18.31 (median 21.66) vs TA13 24.23 (28.20), −24%;
+    `stres` 2.99 vs 3.64 mean (single-pass loop); present mean
+    83.4 vs 91.3 ms, FPS mean 9.65 vs 8.83. Cleanest subset
+    zoom<25 is flatter (stspr 26.4 vs 29.0, present ~96 vs ~99)
+    — small n and shore seconds (`stwt` spikes to 28.8 ms at
+    zoom 0.39 near sea) dominate the variance there.
+  - **Zoomed-in unchanged as designed:** present 33.7 ms / FPS
+    20.3 at zoom≥200 (TA13: 34.6 / 19.7); nano≥100 zoom≥200
+    20.4 FPS. `stmod` still owns it: 17.1 of 19.9 ms `stemit`.
+  - No wrong-cell or overflow artifacts in the log (0 overflow
+    lines); cell-cache eviction guard held.
 
 ## TALogs issues addressed
 
