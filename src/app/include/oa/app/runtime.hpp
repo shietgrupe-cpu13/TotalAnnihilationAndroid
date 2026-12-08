@@ -24571,6 +24571,7 @@ class Runtime final : public menu::Host,
         int64_t upload = 0;
         int64_t present = 0;
         int64_t present_draws = 0;  // within present: the layer draws before finish
+        int64_t present_worlddraw = 0; // within present_draws: the world draw itself
         int64_t present_finish = 0; // within present: touch/placed/OA layers to the swap
         int64_t present_swap = 0;   // within present: SDL_RenderPresent itself
     };
@@ -24582,6 +24583,10 @@ class Runtime final : public menu::Host,
     /// which are reset between the present and the next statistics roll.
     uint32_t last_upload_bands_changed_{};
     uint32_t last_upload_bands_total_{};
+    /// The last match present's view: magnified (zoom above 1) or not, and
+    /// its zoom times 100, for Android frame-stats diagnostics.
+    bool last_present_magnified_{};
+    uint32_t last_present_zoom_x100_{};
 
     // Frame pacing, the fraction of a tick each frame shows, and the frame
     // statistics of "+stats" (runtime_frame_stats.cpp, frame_pacing.hpp).

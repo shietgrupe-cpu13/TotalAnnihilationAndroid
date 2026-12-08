@@ -396,6 +396,8 @@ void Runtime::present_accelerated_match_layers(bool dialogs) {
                            match_scene_cpu_.height <= state.scene.grid().height &&
                            state.base.size() == match_world_cpu_.rgb.size();
     state.magnified = magnified;
+    last_present_magnified_ = magnified;
+    last_present_zoom_x100_ = static_cast<uint32_t>(match_zoom() * 100.0F);
     if (!magnified)
         match_world_tex_.ensure(
             sdl_.renderer,
@@ -440,6 +442,11 @@ void Runtime::present_accelerated_match_layers(bool dialogs) {
             return !state.overlay_uploaded || state.opaque_bands[band] != 0 ||
                    state.uploaded_bands[band] != 0;
         };
+        uint32_t overlay_uploaded_bands = 0;
+        for (uint32_t band = 0; band < bands; ++band)
+            overlay_uploaded_bands += stale(band) ? 1U : 0U;
+        last_upload_bands_changed_ = overlay_uploaded_bands;
+        last_upload_bands_total_ = bands;
         for (uint32_t band = 0; band < bands;) {
             if (!stale(band)) {
                 ++band;
@@ -482,6 +489,7 @@ void Runtime::present_accelerated_match_layers(bool dialogs) {
         static_cast<float>(bf_w),
         static_cast<float>(bf_h)
     };
+    const auto world_draw_start = std::chrono::steady_clock::now();
     if (!magnified) {
         // 1:1 in layout pixels, at the density on the display; below zoom
         // 1, where the area pass runs, its result, made at the layout's
@@ -538,6 +546,7 @@ void Runtime::present_accelerated_match_layers(bool dialogs) {
             sdl_.renderer, state.overlay_texture, nullptr, &world, one_to_one_scale_mode()
         );
     }
+    phase_times_.present_worlddraw += nanoseconds_since(world_draw_start);
     finish_match_layers(frame_format, dialogs, upload_start, present_start);
 }
 

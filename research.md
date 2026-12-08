@@ -460,6 +460,18 @@ busiest frame 98 508 vertices):
   finish-dominated ⇒ touch/OA layer uploads during input;
   draws-dominated ⇒ HUD strip/world quad GPU cost (density/RGB565).
 
+**TA03 outcome (TALogs 2026-12-08 11:19 Manila, build 30):** the
+draws sub-phase owns construction cost — `pdraw_ms` 27.7 ms mean at
+`nano=0` (27.3 FPS) vs 100.5 ms at `nano>=150` (7.7 FPS),
+corr(nano, pdraw) = 0.702; `swap_ms` ~1.1 ms flat (swap does not
+block), `pfinish_ms` small (2.5 ms mean). `up_bands` still `0/0`,
+consistent with the magnified (zoom > 1) accelerated path during
+construction, which uploads no world tiles (its overlay bands now
+counted in TA04). TA04 therefore logs `mag=`/`zoom100=` per second
+and times the world draw itself (`wdraw_ms`: `draw_scaled_world`
+incl. prescale target switches, or `draw_one_to_one`) separately
+from clear/scale-mode/HUD-strip draws.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

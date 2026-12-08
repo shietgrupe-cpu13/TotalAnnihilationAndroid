@@ -1013,6 +1013,8 @@ void Runtime::present_photo_world() {
 void Runtime::present_match_layers() {
     last_upload_bands_changed_ = 0;
     last_upload_bands_total_ = 0;
+    last_present_magnified_ = false;
+    last_present_zoom_x100_ = static_cast<uint32_t>(match_zoom() * 100.0F);
     // A photo asked for as photo mode opened is taken once this present has
     // shown a photo-mode frame. The destructor runs on every return, and
     // not while a present error is leaving.
@@ -1170,10 +1172,12 @@ void Runtime::present_match_layers() {
         static_cast<float>(world_source.width),
         static_cast<float>(world_source.height)
     };
+    const auto world_draw_start = std::chrono::steady_clock::now();
     if (card_world == nullptr)
         match_world_tex_.draw(sdl_.renderer, nullptr, &world);
     else if (!SDL_RenderTexture(sdl_.renderer, card_world, nullptr, &world))
         throw_present_error("SDL_RenderTexture");
+    phase_times_.present_worlddraw += elapsed_since(world_draw_start);
     finish_match_layers(frame_format, dialogs, upload_start, present_start);
     // Once the frame is presented the textures go back to NEAREST, as the
     // accelerated tier draws them.

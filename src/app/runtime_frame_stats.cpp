@@ -225,8 +225,11 @@ int label_width(void* context, std::string_view text) {
 /// @param upload_total_ns the upload phase's accumulated time, nanoseconds
 /// @param present_phase_total_ns the present phase's accumulated time, nanoseconds
 /// @param present_draws_total_ns accumulated draws-within-present time, nanoseconds
+/// @param present_worlddraw_total_ns accumulated world-draw time, nanoseconds
 /// @param present_finish_total_ns accumulated finish-within-present time, nanoseconds
 /// @param present_swap_total_ns accumulated SDL_RenderPresent time, nanoseconds
+/// @param magnified whether the last present magnified (zoom above 1)
+/// @param zoom_x100 the last present's zoom times 100
 /// @param now_ns the steady clock, nanoseconds
 void log_frame_stats_second(
     const frame_pacing::FrameStatsWindow& window,
@@ -237,8 +240,11 @@ void log_frame_stats_second(
     uint64_t upload_total_ns,
     uint64_t present_phase_total_ns,
     uint64_t present_draws_total_ns,
+    uint64_t present_worlddraw_total_ns,
     uint64_t present_finish_total_ns,
     uint64_t present_swap_total_ns,
+    bool magnified,
+    uint32_t zoom_x100,
     uint64_t now_ns
 ) {
     using MeasureSpread = frame_pacing::MeasureSpread;
@@ -272,6 +278,7 @@ void log_frame_stats_second(
     static uint64_t previous_upload_ns = 0;
     static uint64_t previous_present_phase_ns = 0;
     static uint64_t previous_present_draws_ns = 0;
+    static uint64_t previous_present_worlddraw_ns = 0;
     static uint64_t previous_present_finish_ns = 0;
     static uint64_t previous_present_swap_ns = 0;
     static bool previous_phases_known = false;
@@ -288,6 +295,8 @@ void log_frame_stats_second(
         phase_delta_ms(present_phase_total_ns, previous_present_phase_ns);
     const double present_draws_ms =
         phase_delta_ms(present_draws_total_ns, previous_present_draws_ns);
+    const double present_worlddraw_ms =
+        phase_delta_ms(present_worlddraw_total_ns, previous_present_worlddraw_ns);
     const double present_finish_ms =
         phase_delta_ms(present_finish_total_ns, previous_present_finish_ns);
     const double present_swap_ms =
@@ -301,9 +310,11 @@ void log_frame_stats_second(
               << '/' << max_ms(tick) << " draw_ms=" << mean_ms(draw) << '/' << max_ms(draw)
               << " present_ms=" << mean_ms(present) << '/' << max_ms(present)
               << " upload_ms=" << upload_ms << " present_phase_ms=" << present_phase_ms
-              << " pdraw_ms=" << present_draws_ms << " pfinish_ms=" << present_finish_ms
+              << " pdraw_ms=" << present_draws_ms << " wdraw_ms=" << present_worlddraw_ms
+              << " pfinish_ms=" << present_finish_ms
               << " swap_ms=" << present_swap_ms
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
+              << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles
               << " paced=" << notes.paced_frames_per_second << " units=" << notes.units << '\n'
               << std::flush;
@@ -350,8 +361,11 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.upload),
             phase_total(phase_times_.present),
             phase_total(phase_times_.present_draws),
+            phase_total(phase_times_.present_worlddraw),
             phase_total(phase_times_.present_finish),
             phase_total(phase_times_.present_swap),
+            last_present_magnified_,
+            last_present_zoom_x100_,
             now
         );
     }

@@ -170,13 +170,20 @@ states its source commit, CI run, and SHA-256.
   wiring commit `d436e3a3` pushed alongside it runs separately
   (run 47975632297) to populate the cache; verify its
   `ccache --show-stats` hit rate when it lands.
-- Awaiting the user: install TA03 when published as an in-place
+- Checkpoint 2026-12-08 ~11:35 Manila: TA03 TALogs analyzed.
+  `pdraw_ms` owns construction cost (100 ms vs 28 ms idle);
+  `swap_ms` ~1 ms (swap does not block); `up_bands` still 0/0,
+  consistent with the magnified path while building. TA04 (in
+  this push) logs `mag=`/`zoom100=`, times the world draw as
+  `wdraw_ms`, and counts magnified overlay bands.
+- Awaiting the user: install TA04 when published as an in-place
   update, repeat the construction protocol (commander + several
   builders constructing/repairing ~2 min, then a large battle)
   and share TALogs. Fetch via rclone `gdrive:TALogs`; segment the
   appended native log by its per-process header; read
-  `pdraw_ms`, `pfinish_ms`, `swap_ms`, `up_bands=` — the
-  construction-second owner names the next optimization.
+  `wdraw_ms`, `mag=`, `zoom100=`, `up_bands=` — if `wdraw_ms`
+  owns construction seconds at `mag=1`, the magnified scaled-world
+  draw (prescale target switches) is the next optimization.
 - Build speed: the Android workflow now caches ccache
   (`~/.cache/ccache`, keyed on sources with prefix restore) and
   `build.gradle` uses it as the CMake compiler launcher when
@@ -433,6 +440,30 @@ first, then 60 where the device allows — with no fabricated numbers.
   change. Touched files syntax-checked with the NDK clang; CI is
   authoritative. Next TALogs read: which sub-phase owns the
   ~130 ms construction-second present.
+- **TA03 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 11:19 Manila; build 30 / `9d1dc2ba`; session from
+  03:16:12 UTC, match ~140 s of stats, busiest frame 247 448
+  vertices — 49 964 sprites — at zoom 0.25, units drawn max 5):
+  - **`pdraw_ms` owns construction cost:** 27.7 ms mean at
+    `nano=0` (27.3 FPS) vs 100.5 ms at `nano>=150` (7.7 FPS);
+    corr(nano, pdraw) = 0.702, corr(nano, draw) = 0.184.
+  - `pfinish_ms` small (2.52 ms mean; 10.2 ms in the nano>=150
+    subset) and **`swap_ms` ~1.1 ms flat — the swap does not
+    block.** Upload ~2.8 ms, tick 0.40 ms, draw ~10 ms.
+  - `up_bands=` still `0/0` all session: consistent with the
+    magnified accelerated path (zoom > 1 while building) uploading
+    no world tiles; the zoom 0.25 busiest frame is only a snapshot
+    (overview seconds show ~0.25-style cheap presents too).
+    `pdraw` covers clear + scale modes + HUD strips + the world
+    draw (`draw_scaled_world` incl. prescale target switches in
+    the magnified path) — TA04 splits the world draw out.
+- **TA04 changes (this push):** log `mag=`/`zoom100=` per second;
+  time the world draw itself as `wdraw_ms` (both accelerated and
+  standard present paths); magnified presents now report their
+  overlay-stale-band count in `up_bands=`. Diagnostics only.
+  Also recorded: ccache populated by run 47975632297 (1 246
+  compilations cached, 0% hits cold as expected); TA04 is the
+  first run that should hit it.
 
 ## TALogs issues addressed
 
