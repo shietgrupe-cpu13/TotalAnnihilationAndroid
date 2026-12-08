@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA04` — the next nightly is
-  `TA05.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA05` — the next nightly is
+  `TA06.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -105,6 +105,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA03).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta04/TA04.apk
+- TA05 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta05`, source commit
+  `7bb0d9aa20e25214f8937e598862ef84b48ec3c3`, CI run 47978851074,
+  asset `TA05.apk` (versionCode 33), SHA-256
+  `94C3B8F7382A06460E82F0C8FC0D2C914AFD259F597BD381EAF9EB2902F0907F`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA04).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta05/TA05.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -177,6 +187,18 @@ states its source commit, CI run, and SHA-256.
   (Android direct-LINEAR, no prescale) is already pushed and
   building (run 47978851074); publish it as TA05 after TA04
   device validation, then A/B on identical protocol/zoom.
+- Checkpoint 2026-12-08 ~12:01 Manila: TA05 published and verified.
+  CI run 47978851074 for `7bb0d9aa` succeeded; artifact SHA-256
+  `94C3B8F7…0907F` matches the release asset digest; apksigner
+  confirms the identical persistent certificate (versionCode 33),
+  so it installs over TA04 in place. Published as pre-release
+  `android-nightly-2026.12.08-ta05` with asset `TA05.apk`; the
+  counter now stands at TA05, next is TA06. ccache follow-up:
+  TA05 restored the TA04-saved cache but still scored 0 hits
+  (cumulative 0/3738) despite only one .cpp changing — hash-input
+  variance per run is suspected (no git-sha compile define found
+  in CMake); investigate separately, builds still ~16–18 min.
+  Awaiting TA05 TALogs on the identical protocol/zoom vs TA04.
 - Checkpoint 2026-12-08 ~10:55 Manila: TA02 TALogs analyzed.
   Upload collapsed to ~3.3 ms flat; `present_phase_ms` (~95% of
   present) is the confirmed bound and tracks construction
@@ -200,16 +222,15 @@ states its source commit, CI run, and SHA-256.
   consistent with the magnified path while building. TA04 (in
   this push) logs `mag=`/`zoom100=`, times the world draw as
   `wdraw_ms`, and counts magnified overlay bands.
-- Awaiting the user: install TA04 (published) as an in-place
-  update, repeat the construction protocol (commander + several
-  builders constructing/repairing ~2 min zoomed in, then zoom
-  out, then a large battle) and share TALogs. Fetch via rclone
-  `gdrive:TALogs`; segment the appended native log by its
-  per-process header; read `wdraw_ms`, `mag=`, `zoom100=`,
-  `up_bands=` against TA02/TA03 at the same zoom/activity. TA05
-  (prescale bypass) is built next; publish and A/B it on the
-  identical protocol — no improvement claimed without TA05
-  TALogs.
+- Awaiting the user: install TA05 (published) as an in-place
+  update over TA04, repeat the identical construction protocol
+  (commander + several builders constructing/repairing ~2 min
+  zoomed in, then zoom out, then a large battle) and share
+  TALogs; note whether fractional-scale scaling looks too soft.
+  Fetch via rclone `gdrive:TALogs`; segment the appended native
+  log by its per-process header; compare `wdraw_ms`, `pdraw_ms`,
+  `mag=`, `zoom100=`, FPS against TA04 at the same zoom/activity.
+  No improvement claimed until TA05 TALogs measure it.
 - Build speed: the Android workflow now caches ccache
   (`~/.cache/ccache`, keyed on sources with prefix restore) and
   `build.gradle` uses it as the CMake compiler launcher when
