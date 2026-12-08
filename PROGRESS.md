@@ -1280,6 +1280,22 @@ first, then 60 where the device allows — with no fabricated numbers.
     is confounded by the presenter switch (body LOD also
     disables thread-gather); retest with renderer left on
     Legacy 3D to isolate it.
+- **User clarification (2026-12-08 ~21:55 Manila):** the
+  Software renderer, Lighter far units, and an FPS limit of 65
+  were set deliberately in that session; full zoom-out is
+  unavailable on Software. Confirmed in code:
+  `detail_zoom_floor()` (`runtime_camera.cpp`) returns
+  `kMinFullBattlefieldZoom` (0.5/3 ≈ 0.167) only under
+  `full_presentation()`, else `kMinBattlefieldZoom` (0.5) —
+  Software and Hardware 2D both floor at zoom 0.5, so neither
+  can replace the Full presenter for deep overview. Software
+  remains a valid user preference for zoom≥0.5 play (faster
+  present), just not a default. Defaults already use dots for
+  far units (`zoomed_out_units{dots}`,
+  `zoomed_out_after{unit_size}`), so the untested lever is
+  Enhanced + Lighter (body LOD) on the Legacy 3D presenter.
+  Next device test: renderer back to Legacy 3D, Enhanced Mode
+  on, Lighter far units on, both protocols.
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
