@@ -382,6 +382,15 @@ states its source commit, CI run, and SHA-256.
   died on a Maven 429 in the unit-test step (before any compile);
   rerun queued — read its before/after stats + log summary for
   the hit verdict: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/actions/runs/48044528822
+- Checkpoint 2026-12-08 ~19:15 Manila: ccache VERIFIED hitting.
+  Run 48044528822 attempt 2 (after attempt 1 died on Maven 429):
+  restored TA11-saved cache, delta 1244 hits / 2 misses this run,
+  Gradle build 2m48s (cold 15m49s). Workflow diagnostics trimmed
+  (log-summary greps removed; before/after stats kept). Next:
+  TA12 candidate is terrain/fog batch caching + far-zoom stage
+  reductions (TA11 overview: fstage ~40 ms, fbuild ~22 ms at
+  zoom100<100); inspect present_full_match_layers append sites
+  before designing. Counter at TA11, next TA12.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -485,10 +494,14 @@ states its source commit, CI run, and SHA-256.
   (48040566166) but that run restored a cache saved *before* the
   setting existed — omitting the compiler hash changes every key,
   so its 0/11214 is expected and does not disprove the theory.
-  The next run restores entries saved with the setting in effect,
-  and adds before/after stats, a CCACHE_LOGFILE reason summary,
-  direct_mode=false (preprocessor mode only) and max_size=3G
-  (the 2G cache was at 100.1% with 1870 cleanups). The NDK version
+  **Verified fixed 2026-12-08** (run 48044528822 attempt 2,
+  restored the TA11-saved cache): before 0/11214 cumulative,
+  after 1244/12460 — delta this run **1244 hits / 2 misses**
+  (preprocessed-cache-hit ×1244 in the log summary), Gradle
+  `BUILD SUCCESSFUL in 2m48s` vs 15m49s cold. Config confirmed
+  in-log (`(environment) compiler_check = none`,
+  `direct_mode = false`, max 3G). Builds should now take
+  ~3–5 minutes when sources barely change. The NDK version
   is pinned, so skipping the compiler hash is safe; if the pin
   ever changes, change the cache key prefix with it.
 - Earlier baseline corrected: first device measurement (build 27 /

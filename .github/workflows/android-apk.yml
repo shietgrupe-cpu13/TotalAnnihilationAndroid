@@ -88,34 +88,31 @@ jobs:
           # sdkmanager installs a fresh NDK (and apt a fresh ccache) on
           # every run; compiler_check=none is safe because the NDK
           # version is pinned in the install step and in build.gradle.
-          # History: builds through TA10 scored 0 hits. The first run
-          # with compiler_check=none (48040566166, TA11) also scored
-          # 0/11214, which is expected under this theory alone: it
-          # restored entries saved before the setting existed, and
-          # omitting the compiler hash changes every key. Whether hits
-          # land now is verified by the before/after stats and log
-          # summary below. direct_mode=false (preprocessor mode only)
-          # avoids fresh-checkout direct-manifest failures (depfile /
-          # mtime churn); max_size=3G avoids the 2G cache running at
-          # 100% with constant cleanups. If the pinned NDK version
-          # ever changes, change the cache key prefix with it.
+          # Verified 2026-12-08 (run 48044528822 attempt 2): with this
+          # setting in effect on both save and restore, the run scored
+          # 1244 hits / 2 misses and Gradle finished in 2m48s (cold:
+          # 15m49s). Builds through TA10 scored 0 hits: the fresh NDK
+          # install changed the compiler binary's mtime every run, and
+          # the default compiler_check=mtime hashed it into every key.
+          # (The first compiler_check=none run also scored 0 because it
+          # restored entries saved before the setting existed.)
+          # direct_mode=false (preprocessor mode only) avoids
+          # fresh-checkout direct-manifest failures (depfile / mtime
+          # churn); max_size=3G avoids the 2G cache running at 100%
+          # with constant cleanups. If the pinned NDK version ever
+          # changes, change the cache key prefix with it.
           CCACHE_COMPILERCHECK: none
           CCACHE_SLOPPINESS: include_file_mtime
-          CCACHE_LOGFILE: ${{ runner.temp }}/ccache.log
         run: |
           ccache --set-config=max_size=3G
           ccache --set-config=direct_mode=false
-          echo '--- ccache config (restored cache) ---'
+          echo '--- ccache config ---'
           ccache --show-config | grep -E 'cache_dir|compiler_check|direct_mode|max_size|sloppiness' || true
-          echo '--- ccache stats BEFORE build (restored baseline) ---'
+          echo '--- ccache stats BEFORE build (restored baseline; counters are cumulative) ---'
           ccache --show-stats
           gradle --no-daemon --stacktrace :app:assembleDebug
-          echo '--- ccache stats AFTER build ---'
+          echo '--- ccache stats AFTER build (delta vs BEFORE = this run) ---'
           ccache --show-stats
-          echo '--- ccache log summary ---'
-          wc -l "$CCACHE_LOGFILE" || true
-          grep -oE 'Result: [a-z_]+' "$CCACHE_LOGFILE" | sort | uniq -c | sort -rn || true
-          grep -i 'miss' "$CCACHE_LOGFILE" | head -30 || true
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug
