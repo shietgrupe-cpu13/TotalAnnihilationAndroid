@@ -1,6 +1,6 @@
 # TotalAnnihilationAndroid — progress
 
-Last updated: 2026-12-08 (Asia/Manila)
+Last updated: 2026-12-09 (Asia/Manila)
 Repository: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid
 Upstream: https://github.com/open-annihilation/open-annihilation
 Branch: `android-development`
@@ -675,6 +675,21 @@ states its source commit, CI run, and SHA-256.
   Ensure trigger as a pythonw.exe process with main window
   handle 0 and healthy heartbeat; all registries/jobs
   preserved. Counter stays TA17 published / TA18 next.
+- Checkpoint 2026-12-09 ~01:10 Manila: TA18 published and verified.
+  CI run 48105940619 for `7dea5ff10461c8748cd0aad27b673256182dd1cf`
+  succeeded; artifact SHA-256
+  `CB617DDCA03AFDDD863266FEF07E07087FF628B6625B85FD7EA4C232939CFFB9`
+  matches the release asset digest; apksigner confirms the
+  identical persistent certificate
+  (`61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`,
+  versionCode 51), so it installs over TA17 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta18` with asset
+  `TA18.apk`. Counter now TA18, next TA19. Awaiting TA18 TALogs:
+  confirm new app icon, try Render scale 100%/85%/70%, do a
+  static zoomed-out hold + slow pan (compare `fbterr`/`rscale`/
+  FPS vs TA14/TA17 baselines) and normal construction; then pick
+  next bulk fix from measured owner (live scene-build sub-timers/
+  cache or static-terrain cache follow-up), not guesswork.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
