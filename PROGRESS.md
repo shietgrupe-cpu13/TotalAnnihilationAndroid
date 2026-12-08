@@ -1246,6 +1246,43 @@ first, then 60 where the device allows — with no fabricated numbers.
     20.4 FPS. `stmod` still owns it: 17.1 of 19.9 ms `stemit`.
   - No wrong-cell or overflow artifacts in the log (0 overflow
     lines); cell-cache eviction guard held.
+- **Upstream-path analysis (2026-12-08 ~21:40, requested
+  inspection): why an old game still drops frames here.** The
+  Android port never takes upstream's fast paths:
+  - **Full 3D (turned-view SDL_GPU) never starts:** `open_device`
+    (`renderer_live_gpu.cpp`) tries properties-based creation
+    then explicit Vulkan/SPIR-V; both fail on device
+    (`No supported SDL_GPU backend found!; explicit vulkan
+    device: SDL_HINT_GPU_DRIVER vulkan unsupported!`), so the
+    game falls back to Legacy 3D + Full presenter over the CPU
+    canvas (`present_full_match_layers`): every frame CPU-builds
+    terrain/fog/sprite/model batches, then the executor plays
+    them through SDL. Desktop-class CPUs absorb that rebuild;
+    the phone's does not (overview present ~83-91 ms).
+  - The bundled `libSDL3.so` *does* contain the Vulkan GPU
+    backend (loader strings `vkCreateInstance`,
+    `vkEnumeratePhysicalDevices`, `libvulkan`), so creation
+    fails at runtime negotiation on the Mali driver, not from
+    missing code. A device probe (enumerate
+    `SDL_GetGPUDrivers()`, per-driver `SDL_GPUSupportsProperties`
+    + minimal-creation attempts, logged) is the next diagnostic.
+  - **Enhanced Mode weak-hardware features are off by default:**
+    `lighter_far_units{false}` (`engine_settings.hpp`), and
+    `presentation_policy` gates body LOD on
+    `enhanced && lighter_far_units`, distance markers on
+    Enhanced. So full-detail models/sprites draw at every zoom.
+    Note the tradeoff: body LOD on disables thread-gather
+    (`prepare_start`/`take_prepared` return false), so net
+    effect must be measured, not assumed.
+  - Ranked next steps: (A) zero-code device test — enable
+    Enhanced Mode + Graphics → Lighter far units, TALogs
+    compare `stmod`/`stspr` (expected overview win, zoomed-in
+    neutral); (B) SDL_GPU probe build toward the Full 3D path
+    (structural fix if the Mali driver negotiates); (C) queued
+    local work — `stmod` per-draw overhead caches, terrain
+    batch caching for static cameras; (D) only after A
+    measures well, consider defaulting Enhanced+Lighter on for
+    Android (picture-changing: markers/LOD are visible).
 
 ## TALogs issues addressed
 
