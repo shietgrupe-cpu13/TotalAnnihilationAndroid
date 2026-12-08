@@ -470,9 +470,13 @@ struct Runtime::FullPresentation {
     uint64_t build_fog_ns{};
     uint64_t build_moved_ns{};
     uint64_t build_world_ns{};
+    uint64_t build_art_ns{};
     uint64_t stage_prep_ns{};
     uint64_t stage_emit_ns{};
     uint64_t stage_upload_ns{};
+    uint64_t stage_sprite_ns{};
+    uint64_t stage_model_ns{};
+    uint64_t stage_water_ns{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

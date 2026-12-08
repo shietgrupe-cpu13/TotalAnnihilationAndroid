@@ -421,6 +421,18 @@ states its source commit, CI run, and SHA-256.
   ~30 s at zoom100<100, plus zoomed-in construction ~1–2 min.
   Read fbterr/fbfog/fbmov/fbworld (inside fbuild) and
   stprep/stemit/stupl (inside fstage) to aim the TA13 bulk fix.
+- Checkpoint 2026-12-08 ~20:35 Manila: TA12 TALogs analyzed
+  (build 44, session 12:15:52 UTC, 85 active seconds). stemit
+  owns fstage (43.2 of 43.5 ms overview); fbterr owns timed
+  fbuild at overview (11.5 of 23.1); untimed residual scales
+  with the water-art grid (~12 ms at static zoom 2.57, offsets
+  empty every second). TA13 implemented: art_motion no-sea
+  pre-check + fbart timer + stemit split (stspr/stmod/stwt);
+  syntax check clean. Next: push, publish TA12 successor as
+  TA13.apk, user tests (inland zoom-in static to see fbart
+  drop; overview hold truly still, finger off screen), then
+  bulk-fix the emit bucket TA13 names. Counter: TA12 published,
+  next TA13.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1070,6 +1082,43 @@ first, then 60 where the device allows — with no fabricated numbers.
   bucket, and the following build bulk-fixes that bucket
   (fog-append caching, terrain batch caching, stage-emit or
   upload work) instead of guessing.
+- **TA12 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 20:18 Manila; build 44 / `77e41322`; session from
+  12:15:52 UTC, 85 active seconds, busiest frame 256 468 vertices
+  / 55 910 sprites at zoom 0.17):
+  - **`stemit` owns `fstage`:** overview `fstage_ms` mean 43.5 =
+    emit 43.2 + prep 0.22 + uploads 0.09. Page uploads are already
+    incremental and negligible at every zoom; the emit loop
+    (per-sprite page lookup, fog cover, quad; model emits; water
+    objects per draw) is the stage cost.
+  - **`fbterr` owns the timed build at overview:** `fbuild_ms`
+    mean 23.1 = terrain 11.5 + fog 4.0 + residual 7.4 (moved-art
+    and painter quads ~0). The moved-target path replans at
+    texel zoom ≥1, so far levels/mosaics do not apply and level-0
+    tiles append over the whole visible map (~25k tiles at
+    zoom 0.16).
+  - **Residual scales with the water-art grid:** at zoom≥200 the
+    untimed residual is 13.5 of fbuild's 14.4 ms — ~12.0 ms
+    constant at static zoom 257, less at zoom 397 (smaller rect),
+    ~5.5 median at overview. `art_motion` runs every frame in the
+    build region untimed, and its result was empty in every TA12
+    second (`fbmov_ms` = 0.00 throughout): computed for views
+    with no sea in rect, and at zooms where Android already culls
+    its only terrain consumer.
+  - Timers caused no regression (same scene scale as TA11;
+    session variance only). `ffx_ms` still ≈0.06.
+- **TA13 changes (this push):** (1) `art_motion` pre-check in
+  `renderer_water_classic.cpp` — if no attribute cell in the rect
+  (widened by grid spacing, cell, and the depth row's sea offset)
+  is below sea level, return the empty motion without building
+  the sine/depth grid. Semantics-preserving: those points' depth
+  weights are all 0 and the old code returned the same empty
+  motion after computing them. (2) `fbart_ms` timer around the
+  `art_motion` call so TALogs prove the residual owner and the
+  saving. (3) `stemit` split into `stspr_ms` (sprite emits),
+  `stmod_ms` (model emits + shadows), `stwt_ms` (water objects +
+  surface) to aim the following emit-loop fix. Terrain batch
+  caching remains a candidate after the emit split lands.
 
 ## TALogs issues addressed
 

@@ -289,6 +289,39 @@ art_motion(const Inputs& in, double left, double top, double right, double botto
     bottom = std::min(bottom, map_height);
     if (!(left < right) || !(top < bottom))
         return motion;
+    // No sea in the rect, at any cell a grid point's depth could sample
+    // (the rect widened by a spacing and the depth row's sea offset):
+    // every point's depth weight would be 0 and the motion empty, so
+    // skip the grid. Inland views otherwise pay the full grid's sines
+    // and depth samples for an empty result every frame.
+    {
+        const int32_t attr_width = int32_t(in.map->attribute_width);
+        const int32_t attr_height = int32_t(in.map->attribute_height);
+        if (attr_width <= 0 || attr_height <= 0 ||
+            in.map->attributes.size() < std::size_t(attr_width) * std::size_t(attr_height))
+            return motion;
+        const double margin =
+            double(spacing) + cell + std::abs(double(in.map->sea_level)) * 0.5;
+        const int32_t first_column =
+            std::clamp(int32_t(std::floor((left - margin) / cell)), 0, attr_width - 1);
+        const int32_t last_column =
+            std::clamp(int32_t(std::floor((right + margin) / cell)), 0, attr_width - 1);
+        const int32_t first_row =
+            std::clamp(int32_t(std::floor((top - margin) / cell)), 0, attr_height - 1);
+        const int32_t last_row =
+            std::clamp(int32_t(std::floor((bottom + margin) / cell)), 0, attr_height - 1);
+        bool sea_in_rect = false;
+        for (int32_t row = first_row; row <= last_row && !sea_in_rect; ++row)
+            for (int32_t column = first_column; column <= last_column; ++column)
+                if (in.map->attributes[std::size_t(row) * std::size_t(attr_width) +
+                                       std::size_t(column)]
+                        .height < in.map->sea_level) {
+                    sea_in_rect = true;
+                    break;
+                }
+        if (!sea_in_rect)
+            return motion;
+    }
     motion.spacing = spacing;
     motion.first_x = int32_t(std::floor(left / spacing)) * int32_t(spacing);
     motion.first_y = int32_t(std::floor(top / spacing)) * int32_t(spacing);

@@ -239,6 +239,10 @@ int label_width(void* context, std::string_view text) {
 /// @param full_stage_prep_total_ns accumulated stage-prepare time within the Full stage
 /// @param full_stage_emit_total_ns accumulated stage-emit time within the Full stage
 /// @param full_stage_upload_total_ns accumulated stage-upload time within the Full stage
+/// @param full_build_art_total_ns accumulated water art_motion time within the Full build
+/// @param full_stage_sprite_total_ns accumulated sprite-emit time within the Full emit
+/// @param full_stage_model_total_ns accumulated model-emit time within the Full emit
+/// @param full_stage_water_total_ns accumulated water-objects time within the Full emit
 /// @param executor_draw_calls the card executor's cumulative draw calls
 /// @param executor_target_switches the card executor's cumulative target switches
 /// @param magnified whether the last present magnified (zoom above 1)
@@ -267,6 +271,10 @@ void log_frame_stats_second(
     uint64_t full_stage_prep_total_ns,
     uint64_t full_stage_emit_total_ns,
     uint64_t full_stage_upload_total_ns,
+    uint64_t full_build_art_total_ns,
+    uint64_t full_stage_sprite_total_ns,
+    uint64_t full_stage_model_total_ns,
+    uint64_t full_stage_water_total_ns,
     uint64_t executor_draw_calls,
     uint64_t executor_target_switches,
     bool magnified,
@@ -318,6 +326,10 @@ void log_frame_stats_second(
     static uint64_t previous_full_stage_prep_ns = 0;
     static uint64_t previous_full_stage_emit_ns = 0;
     static uint64_t previous_full_stage_upload_ns = 0;
+    static uint64_t previous_full_build_art_ns = 0;
+    static uint64_t previous_full_stage_sprite_ns = 0;
+    static uint64_t previous_full_stage_model_ns = 0;
+    static uint64_t previous_full_stage_water_ns = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
@@ -359,6 +371,14 @@ void log_frame_stats_second(
         phase_delta_ms(full_stage_emit_total_ns, previous_full_stage_emit_ns);
     const double full_stage_upload_ms =
         phase_delta_ms(full_stage_upload_total_ns, previous_full_stage_upload_ns);
+    const double full_build_art_ms =
+        phase_delta_ms(full_build_art_total_ns, previous_full_build_art_ns);
+    const double full_stage_sprite_ms =
+        phase_delta_ms(full_stage_sprite_total_ns, previous_full_stage_sprite_ns);
+    const double full_stage_model_ms =
+        phase_delta_ms(full_stage_model_total_ns, previous_full_stage_model_ns);
+    const double full_stage_water_ms =
+        phase_delta_ms(full_stage_water_total_ns, previous_full_stage_water_ns);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -387,6 +407,8 @@ void log_frame_stats_second(
               << " fbmov_ms=" << full_build_moved_ms << " fbworld_ms=" << full_build_world_ms
               << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
               << " stupl_ms=" << full_stage_upload_ms
+              << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
+              << " stmod_ms=" << full_stage_model_ms << " stwt_ms=" << full_stage_water_ms
               << " ecalls=" << executor_calls << " eswitch=" << executor_switches
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
@@ -450,6 +472,10 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_prep),
             phase_total(phase_times_.full_stage_emit),
             phase_total(phase_times_.full_stage_upload),
+            phase_total(phase_times_.full_build_art),
+            phase_total(phase_times_.full_stage_sprite),
+            phase_total(phase_times_.full_stage_model),
+            phase_total(phase_times_.full_stage_water),
             full_ ? full_->executor.counts().draw_calls : uint64_t{0},
             full_ ? full_->executor.counts().target_switches : uint64_t{0},
             last_present_magnified_,
