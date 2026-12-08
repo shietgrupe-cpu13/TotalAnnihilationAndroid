@@ -391,6 +391,15 @@ states its source commit, CI run, and SHA-256.
   reductions (TA11 overview: fstage ~40 ms, fbuild ~22 ms at
   zoom100<100); inspect present_full_match_layers append sites
   before designing. Counter at TA11, next TA12.
+- Checkpoint 2026-12-08 ~19:25 Manila: TA12 implemented:
+  frame-stats sub-timers fbterr/fbfog/
+  fbmov/fbworld inside fbuild and stprep/stemit/stupl inside
+  fstage (runtime_full.cpp, full_presentation.hpp, runtime.hpp,
+  runtime_frame_stats.cpp; syntax check clean with
+  E:\Temp\ta-syntax.py). Diagnostics only, no behavior change.
+  Next: push, publish TA12.apk from the fast ccache build, user
+  runs both protocols, then bulk-fix the owning bucket.
+  Counter still TA11 published / TA12 next.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
@@ -1027,6 +1036,19 @@ first, then 60 where the device allows — with no fabricated numbers.
   - Physical window still logs 2712×1220 (scaled frame is the
     render target underneath); touch accuracy / 85% upscale
     softness are user judgments, not in the logs.
+- **TA12 changes (this push): diagnostics sub-split, no behavior
+  change.** TA11 overview left `fbuild` (~22 ms, camera-confounded)
+  and `fstage` (~40 ms) un-split, so the next bulk fix cannot be
+  aimed yet. The Android frame-stats line gains seven sub-timers:
+  `fbterr_ms` (terrain appends), `fbfog_ms` (unseen/masked/fog-over
+  appends), `fbmov_ms` (moved-art appends), `fbworld_ms` (painter
+  quads) inside `fbuild_ms`, and `stprep_ms` (stage prepare),
+  `stemit_ms` (sprite/model emit), `stupl_ms` (page uploads)
+  inside `fstage_ms`. Timers only; desktop behavior unchanged.
+  TA12 TALogs on the same two protocols will name the owning
+  bucket, and the following build bulk-fixes that bucket
+  (fog-append caching, terrain batch caching, stage-emit or
+  upload work) instead of guessing.
 
 ## TALogs issues addressed
 

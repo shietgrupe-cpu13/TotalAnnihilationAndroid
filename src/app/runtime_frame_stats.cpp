@@ -232,6 +232,13 @@ int label_width(void* context, std::string_view text) {
 /// @param full_stage_total_ns accumulated Full stage build time, nanoseconds
 /// @param full_exec_total_ns accumulated Full executor time, nanoseconds
 /// @param full_effects_total_ns accumulated Full effects time, nanoseconds
+/// @param full_build_terrain_total_ns accumulated terrain-append time within the Full build
+/// @param full_build_fog_total_ns accumulated fog-append time within the Full build
+/// @param full_build_moved_total_ns accumulated moved-art append time within the Full build
+/// @param full_build_world_total_ns accumulated painter-quad append time within the Full build
+/// @param full_stage_prep_total_ns accumulated stage-prepare time within the Full stage
+/// @param full_stage_emit_total_ns accumulated stage-emit time within the Full stage
+/// @param full_stage_upload_total_ns accumulated stage-upload time within the Full stage
 /// @param executor_draw_calls the card executor's cumulative draw calls
 /// @param executor_target_switches the card executor's cumulative target switches
 /// @param magnified whether the last present magnified (zoom above 1)
@@ -253,6 +260,13 @@ void log_frame_stats_second(
     uint64_t full_stage_total_ns,
     uint64_t full_exec_total_ns,
     uint64_t full_effects_total_ns,
+    uint64_t full_build_terrain_total_ns,
+    uint64_t full_build_fog_total_ns,
+    uint64_t full_build_moved_total_ns,
+    uint64_t full_build_world_total_ns,
+    uint64_t full_stage_prep_total_ns,
+    uint64_t full_stage_emit_total_ns,
+    uint64_t full_stage_upload_total_ns,
     uint64_t executor_draw_calls,
     uint64_t executor_target_switches,
     bool magnified,
@@ -297,6 +311,13 @@ void log_frame_stats_second(
     static uint64_t previous_full_stage_ns = 0;
     static uint64_t previous_full_exec_ns = 0;
     static uint64_t previous_full_effects_ns = 0;
+    static uint64_t previous_full_build_terrain_ns = 0;
+    static uint64_t previous_full_build_fog_ns = 0;
+    static uint64_t previous_full_build_moved_ns = 0;
+    static uint64_t previous_full_build_world_ns = 0;
+    static uint64_t previous_full_stage_prep_ns = 0;
+    static uint64_t previous_full_stage_emit_ns = 0;
+    static uint64_t previous_full_stage_upload_ns = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
@@ -324,6 +345,20 @@ void log_frame_stats_second(
     const double full_exec_ms = phase_delta_ms(full_exec_total_ns, previous_full_exec_ns);
     const double full_effects_ms =
         phase_delta_ms(full_effects_total_ns, previous_full_effects_ns);
+    const double full_build_terrain_ms =
+        phase_delta_ms(full_build_terrain_total_ns, previous_full_build_terrain_ns);
+    const double full_build_fog_ms =
+        phase_delta_ms(full_build_fog_total_ns, previous_full_build_fog_ns);
+    const double full_build_moved_ms =
+        phase_delta_ms(full_build_moved_total_ns, previous_full_build_moved_ns);
+    const double full_build_world_ms =
+        phase_delta_ms(full_build_world_total_ns, previous_full_build_world_ns);
+    const double full_stage_prep_ms =
+        phase_delta_ms(full_stage_prep_total_ns, previous_full_stage_prep_ns);
+    const double full_stage_emit_ms =
+        phase_delta_ms(full_stage_emit_total_ns, previous_full_stage_emit_ns);
+    const double full_stage_upload_ms =
+        phase_delta_ms(full_stage_upload_total_ns, previous_full_stage_upload_ns);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -348,6 +383,10 @@ void log_frame_stats_second(
               << " swap_ms=" << present_swap_ms
               << " fbuild_ms=" << full_build_ms << " fstage_ms=" << full_stage_ms
               << " fexec_ms=" << full_exec_ms << " ffx_ms=" << full_effects_ms
+              << " fbterr_ms=" << full_build_terrain_ms << " fbfog_ms=" << full_build_fog_ms
+              << " fbmov_ms=" << full_build_moved_ms << " fbworld_ms=" << full_build_world_ms
+              << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
+              << " stupl_ms=" << full_stage_upload_ms
               << " ecalls=" << executor_calls << " eswitch=" << executor_switches
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
@@ -404,6 +443,13 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage),
             phase_total(phase_times_.full_exec),
             phase_total(phase_times_.full_effects),
+            phase_total(phase_times_.full_build_terrain),
+            phase_total(phase_times_.full_build_fog),
+            phase_total(phase_times_.full_build_moved),
+            phase_total(phase_times_.full_build_world),
+            phase_total(phase_times_.full_stage_prep),
+            phase_total(phase_times_.full_stage_emit),
+            phase_total(phase_times_.full_stage_upload),
             full_ ? full_->executor.counts().draw_calls : uint64_t{0},
             full_ ? full_->executor.counts().target_switches : uint64_t{0},
             last_present_magnified_,

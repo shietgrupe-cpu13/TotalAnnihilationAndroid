@@ -463,6 +463,16 @@ struct Runtime::FullPresentation {
     bool drawn_through_target{};
     uint64_t build_ns{};   ///< the time the terrain, the fog and the painters' quads took to build
     uint64_t stage_ns{};   ///< the time the sprite and model stages took to build and upload
+    /// Sub-timers inside build_ns / stage_ns for the Android frame-stats
+    /// diagnostics: which append group owns the build time, and which
+    /// stage step owns the stage time.
+    uint64_t build_terrain_ns{};
+    uint64_t build_fog_ns{};
+    uint64_t build_moved_ns{};
+    uint64_t build_world_ns{};
+    uint64_t stage_prep_ns{};
+    uint64_t stage_emit_ns{};
+    uint64_t stage_upload_ns{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

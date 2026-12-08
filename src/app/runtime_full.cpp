@@ -1754,6 +1754,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         const auto build_start = std::chrono::steady_clock::now();
         auto& frame = full.frame;
         frame.reset();
+        full.build_terrain_ns = 0;
+        full.build_fog_ns = 0;
+        full.build_moved_ns = 0;
+        full.build_world_ns = 0;
         const card::Rect battlefield{
             match_layout_.left,
             match_layout_.top,
@@ -1814,10 +1818,21 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             placement.whole_pixels = where.whole_pixels;
             return placement;
         };
+        // Diagnostics sub-timer: adds the enclosing scope's elapsed time
+        // to an accumulator on destruction, so multi-return lambdas are
+        // timed whole. Only feeds the frame-stats breakdown.
+        struct SubTimer {
+            uint64_t* accumulated;
+            std::chrono::steady_clock::time_point start;
+            ~SubTimer() {
+                *accumulated += nanoseconds_since(start);
+            }
+        };
         const auto append_unseen = [&](const ft::TerrainView& where,
                                        std::span<const full_fog::GreyedLevel> levels,
                                        card::TargetHandle target,
                                        const card::Rect* scissor) {
+            const SubTimer sub_timer{&full.build_fog_ns, std::chrono::steady_clock::now()};
             if (!fogged || fog.dithered)
                 return;
             if (classic) {
@@ -1869,6 +1884,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                                           std::span<const ft::TerrainPass> passes,
                                           card::TargetHandle target,
                                           const card::Rect* scissor) {
+            const SubTimer sub_timer{&full.build_moved_ns, std::chrono::steady_clock::now()};
 #if defined(__ANDROID__)
             // Water ripples move the map's water art by sub-pixel amounts
             // at far zooms, but each pass re-appends the moved terrain
@@ -1972,6 +1988,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.sprites = {};
         full.frame_vertices = {};
         full.stage_ns = 0;
+        full.stage_prep_ns = 0;
+        full.stage_emit_ns = 0;
+        full.stage_upload_ns = 0;
         // Emits the stages into the frame through a view: straight to the
         // window at the battlefield's corner, or into the world target at
         // its draw scale. Each draw of the list to the stage of its kind, the
@@ -2078,6 +2097,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             // Every model draw's polygons gathered on the drawing threads,
             // which the emission below then takes in the list's order.
             full.models.prepare_draws(model_inputs, scene, full.executor, draw_pool_.get());
+            full.stage_prep_ns += nanoseconds_since(stage_start);
+            const auto emit_start = std::chrono::steady_clock::now();
             {
                 full::SpriteFrame sprites(sprite_inputs, full.sprite_pages, hooks, frame);
                 std::size_t before = frame.vertices.size();
@@ -2132,6 +2153,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         emit_draw(draw);
                 full.sprites = sprites.finish();
             }
+            full.stage_emit_ns += nanoseconds_since(emit_start);
+            const auto upload_t0 = std::chrono::steady_clock::now();
             if (full.sprites.pages_overflowed && !full.overflow_logged) {
                 full.overflow_logged = true;
                 std::cout << graphics_log_prefix
@@ -2152,6 +2175,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 throw FullCardError(
                     "the model stage's pages could not be uploaded: " + full.models.error()
                 );
+            full.stage_upload_ns += nanoseconds_since(upload_t0);
             bench_timers::body_counts = full.models.body_lod_counts();
             full.stage_ns += nanoseconds_since(stage_start);
         };
@@ -2197,6 +2221,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         const auto append_fog_over = [&](const ft::TerrainView& where,
                                          card::TargetHandle target,
                                          const card::Rect* scissor) {
+            const SubTimer sub_timer{&full.build_fog_ns, std::chrono::steady_clock::now()};
             if (!fogged)
                 return;
             const full_fog::FogPlacement placement = fog_placement(where);
@@ -2308,6 +2333,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         const auto append_masked_unseen = [&](const ft::TerrainView& where,
                                               std::span<const full_fog::GreyedLevel> levels,
                                               card::TargetHandle target) {
+            const SubTimer sub_timer{&full.build_fog_ns, std::chrono::steady_clock::now()};
             if (!fogged || fog.dithered || classic || full.fog_mask_off ||
                 target == card::TargetHandle{} || target != full.moved_target ||
                 full.shifted_target == card::TargetHandle{} ||
@@ -2418,9 +2444,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 static_cast<float>(-offset.y * static_cast<double>(target_view.scale));
             target_view.width = supersampled.size_width;
             target_view.height = supersampled.size_height;
+            const auto terrain_t0 = std::chrono::steady_clock::now();
             quads += ft::append_terrain_tiles(
                 frame, full.atlas, full.pages, target_view, pass, full.world_target, nullptr
             );
+            full.build_terrain_ns += nanoseconds_since(terrain_t0);
             append_moved_art(target_view, {&pass, 1}, full.world_target, nullptr);
             const std::array<full_fog::GreyedLevel, 1> levels{{{pass.level, pass.sampling, 1.0F}}};
             append_unseen(target_view, levels, full.world_target, nullptr);
@@ -2462,9 +2490,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 target_view.width = full.target_width;
                 target_view.height = full.target_height;
                 const ft::TerrainPass& pass = full.plan.passes[0];
+                const auto terrain_t0 = std::chrono::steady_clock::now();
                 quads += ft::append_terrain_tiles(
                     frame, full.atlas, full.pages, target_view, pass, full.target, nullptr
                 );
+                full.build_terrain_ns += nanoseconds_since(terrain_t0);
                 append_moved_art(target_view, {&pass, 1}, full.target, nullptr);
                 const std::array<full_fog::GreyedLevel, 1> levels{
                     {{pass.level, pass.sampling, 1.0F}}
@@ -2489,9 +2519,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             } else {
                 ft::TerrainPass pass = full.plan.passes[0];
                 pass.sampling = card::Sampling::linear;
+                const auto terrain_t0 = std::chrono::steady_clock::now();
                 quads += ft::append_terrain_tiles(
                     frame, full.atlas, full.pages, view, pass, card::TargetHandle{}, &battlefield
                 );
+                full.build_terrain_ns += nanoseconds_since(terrain_t0);
                 append_moved_art(view, {&pass, 1}, card::TargetHandle{}, &battlefield);
                 const std::array<full_fog::GreyedLevel, 1> levels{
                     {{pass.level, pass.sampling, 1.0F}}
@@ -2542,6 +2574,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 // a few quads whatever the zoom; level 0, and a level without
                 // its mosaic, tile by tile.
                 const std::size_t mosaic = pass.level - ft::first_mosaic_level;
+                const auto terrain_t0 = std::chrono::steady_clock::now();
                 if (pass.level >= ft::first_mosaic_level && mosaic < ft::mosaic_level_count &&
                     !full.mosaic_pages[mosaic].empty())
                     quads += ft::append_terrain_mosaic(
@@ -2557,6 +2590,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     quads += ft::append_terrain_tiles(
                         frame, full.atlas, full.pages, over_view, pass, over_target, over_scissor
                     );
+                full.build_terrain_ns += nanoseconds_since(terrain_t0);
                 levels[index] = {pass.level, pass.sampling, 1.0F};
             }
             append_moved_art(
@@ -2585,7 +2619,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         // painters' quads.
         if (!fog_in_target)
             append_fog_over(over_view, over_target, over_scissor);
+        const auto world_t0 = std::chrono::steady_clock::now();
         world_quads = append_world_quads(frame, full.world_quads, painted, over_target);
+        full.build_world_ns += nanoseconds_since(world_t0);
         full.build_ns = nanoseconds_since(build_start) - full.stage_ns;
         const auto execute_start = std::chrono::steady_clock::now();
         // The failure --check-renderer-ladder forces stands in for the
@@ -2832,6 +2868,13 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         const auto finish_start = std::chrono::steady_clock::now();
         phase_times_.full_build += static_cast<int64_t>(full.build_ns);
         phase_times_.full_stage += static_cast<int64_t>(full.stage_ns);
+        phase_times_.full_build_terrain += static_cast<int64_t>(full.build_terrain_ns);
+        phase_times_.full_build_fog += static_cast<int64_t>(full.build_fog_ns);
+        phase_times_.full_build_moved += static_cast<int64_t>(full.build_moved_ns);
+        phase_times_.full_build_world += static_cast<int64_t>(full.build_world_ns);
+        phase_times_.full_stage_prep += static_cast<int64_t>(full.stage_prep_ns);
+        phase_times_.full_stage_emit += static_cast<int64_t>(full.stage_emit_ns);
+        phase_times_.full_stage_upload += static_cast<int64_t>(full.stage_upload_ns);
         phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
         phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);

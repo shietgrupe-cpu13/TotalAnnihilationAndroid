@@ -24576,6 +24576,13 @@ class Runtime final : public menu::Host,
         int64_t present_swap = 0;   // within present: SDL_RenderPresent itself
         int64_t full_build = 0;     // Full present: terrain/fog/painters batch build
         int64_t full_stage = 0;     // Full present: sprite/model stages build+upload
+        int64_t full_build_terrain = 0; // within full_build
+        int64_t full_build_fog = 0;     // within full_build
+        int64_t full_build_moved = 0;   // within full_build
+        int64_t full_build_world = 0;   // within full_build
+        int64_t full_stage_prep = 0;    // within full_stage
+        int64_t full_stage_emit = 0;    // within full_stage
+        int64_t full_stage_upload = 0;  // within full_stage
         int64_t full_exec = 0;      // Full present: the card executor's call
         int64_t full_effects = 0;   // Full present: the effects pass
     };
