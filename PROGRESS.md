@@ -578,6 +578,19 @@ states its source commit, CI run, and SHA-256.
   tilt the view in-match, share TALogs; optionally also turn
   Enhanced on for the isolated LOD test. Counter: TA15
   published, next TA16.
+- Checkpoint 2026-12-08 ~22:42 Manila: user reports they cannot
+  tilt the camera angle on touch. Code check: normal-mode orbit
+  is Alt+drag (`pointer.camera-orbit`, Alt+MouseLeft/Middle
+  defaults) with no touch chord producing Alt, so the turned
+  view is unreachable that way on touch. It IS reachable via
+  Photo Mode: phone menu → Photo mode item
+  (`PhoneMenuItem::photo_mode` → `enter_photo_mode()`), then a
+  **two-finger twist** turns the view (`twist_degrees` gestures
+  enabled in photo mode, `runtime_touch.cpp`); any yaw≠0 makes
+  `live_renderer_active()` true and presents through the live
+  GPU renderer. Next device test: Graphics → Unlocked camera
+  on, Renderer Full 3D, in-match phone menu → Photo mode,
+  two-finger twist, hold ~20–30 s, share TALogs.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
   analyzed. fbuild collapsed at overview (~118→~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
