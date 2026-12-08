@@ -1348,7 +1348,10 @@ first, then 60 where the device allows — with no fabricated numbers.
   #13046; PR #13016 in SDL 3.4, bundled here). A device made
   this way is used as-is; stages needing a disabled feature
   fail their own checks and the tier steps down to Legacy as
-  today. (2) Frame stats gain `enh=`/`light=`/`rend=` (Enhanced
+  today. The same retry also lives in the shared
+  `create_gpu_device` (`render-probe/graphics_cards.cpp`), so
+  the startup probe path gets it even when a cached step-down
+  record keeps the turned-view check from running. (2) Frame stats gain `enh=`/`light=`/`rend=` (Enhanced
   Mode, Lighter far units, asked renderer enum) so TALogs
   self-describe settings. (3) Texture placement cache in
   `ModelDrawScratch` (last sprite+flat+bright reused while no

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iostream>
 #include <tuple>
 
 namespace oa::platform::render_probe {
@@ -130,7 +131,29 @@ SDL_GPUDevice* create_gpu_device(uint32_t shader_formats) {
     const SDL_PropertiesID properties = device_properties(shader_formats);
     if (properties == 0)
         return nullptr;
-    SDL_GPUDevice* const device = SDL_CreateGPUDeviceWithProperties(properties);
+    SDL_GPUDevice* device = SDL_CreateGPUDeviceWithProperties(properties);
+    if (device == nullptr) {
+        // Some drivers (notably Android Vulkan) refuse creation when an
+        // optional device feature is missing, reporting the driver
+        // unsupported (SDL issue #13046). Retry with the optional
+        // features disabled; callers that need one fail their own
+        // checks and step down, as they do today.
+        SDL_ClearError();
+        std::ignore = SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+        std::ignore = SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
+        std::ignore = SDL_SetBooleanProperty(properties,
+            SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+        std::ignore = SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+        device = SDL_CreateGPUDeviceWithProperties(properties);
+        std::cout << "open-annihilation: graphics: gpu device retry with optional features "
+                     "disabled: "
+                  << (device != nullptr ? "created" : SDL_GetError()) << '\n'
+                  << std::flush;
+        SDL_ClearError();
+    }
     SDL_DestroyProperties(properties);
     return device;
 }
