@@ -539,6 +539,17 @@ readback + per-pixel composition over large bounds). Effect
 sprites/stages still draw; only CPU lighting/distortion is
 dropped on Android. Published as the next TA## on validation.
 
+**TA09 outcome (TALogs 2026-12-08 16:35 Manila, build 38): bulk
+skip validated.** `ffx_ms` ≈ 0.0–0.1 ms in every second (worst
+in session 0.08 ms); construction (`nano>=100`) present
+129.9 → 46.5 ms and FPS 6.7 → 17.1 vs TA08, corr(nano, present)
+0.91 → −0.01. The remaining bound is the zoomed-out overview:
+at zoom ≈0.29–0.47, batch build + stages reach ~230 ms
+combined (3.5 FPS worst seconds) even at `nano=0` — identical
+batch appends rebuilt every frame at a static far camera.
+TA10 candidate: cache terrain/fog appends keyed by
+(camera, zoom, fog revision); far-zoom stage reductions next.
+
 When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
 `up_bands=changed/total` per construction vs idle second:
 

@@ -306,6 +306,14 @@ states its source commit, CI run, and SHA-256.
   skipped); compare construction FPS vs TA08 (6.7 at nano>=100)
   and judge the lost CPU lights/distortion visually. Overview
   fbuild/fstage regime (~120 ms at zoom 0.43, TA06) is next.
+- Checkpoint 2026-12-08 ~16:40 Manila: TA09 TALogs analyzed —
+  **bulk skip validated**: `ffx_ms` ≈0 all session (worst
+  0.08 ms), construction 6.7→17.1 FPS / present 129.9→46.5 ms
+  vs TA08, corr(nano,present) ≈0. Remaining bound is the
+  zoomed-out overview (fbuild+fstage ~230 ms at zoom 0.29,
+  3.5 FPS worst seconds). Next: TA10 batch caching for
+  terrain/fog appends at static far cameras, then far-zoom
+  stage reductions. All project work stays on E: (C: 20 GB free).
 - Roadmap recorded 2026-12-08 in `research.md` ("full TA
   compatibility & optimization"): gaps are Full-3D SDL-GPU device
   creation on Android (backend verified present in libSDL3.so;
@@ -807,6 +815,26 @@ first, then 60 where the device allows — with no fabricated numbers.
   as the next counter number (TA09) — the governor build
   (commit `abd5df8a`, CI run 48012190522) is not published and
   consumes no number. No improvement claimed until TALogs.
+- **TA09 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 16:35 Manila; build 38 / `51e5fc45`; session from
+  08:31:33 UTC, 171 active seconds, busiest frame 191 606
+  vertices / 41 372 sprites):
+  - **Bulk skip confirmed:** `ffx_ms` ≈ 0.0–0.1 ms in all seconds
+    (worst second in session: 0.08 ms). Construction
+    (`nano>=100`): present 129.9 → **46.5 ms**, pdraw
+    121.1 → 38.6 ms, **FPS 6.7 → 17.1** vs TA08 (and 7.0 in TA06).
+    corr(nano, present) = −0.008 (was 0.73–0.91): construction
+    no longer costs present time at zoomed-in views. This is
+    the largest measured improvement in the series, with the
+    honest caveat of differing session composition (TA09 ran
+    zoom≈3.0 construction throughout vs TA08's sustained zoom).
+  - **Remaining bound is the zoomed-out overview:** at
+    zoom100≈29–47 (t≈80–90 s) fbuild+fstage reach ~230 ms
+    combined (present up to 257 ms, 3.5 FPS) even at `nano=0`.
+    Next correction (TA10): cache terrain/fog batch appends
+    keyed by camera/zoom/fog state (static overview rebuilds
+    identical batches every frame), and/or far-zoom stage
+    reductions — targeted after inspecting the append sites.
 
 ## TALogs issues addressed
 
