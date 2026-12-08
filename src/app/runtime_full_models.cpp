@@ -1751,6 +1751,16 @@ struct ModelDrawScratch {
     std::vector<uint8_t> outline_depth;
     std::vector<uint8_t> outline_marks;
     std::vector<gw::VertexNormal> normals;
+    /// The last texture placed, reused while the same sprite draws again
+    /// (a unit's polygons share its texture) and no page was evicted
+    /// since, so the placement happens once per run of repeats.
+    const Sprite* texture_cache_sprite{};
+    bool texture_cache_flat{};
+    bool texture_cache_bright{};
+    bool texture_cache_ok{};
+    bool texture_cache_valid{};
+    uint64_t texture_cache_evictions{};
+    PlacedFrame texture_cache_placed{};
 };
 
 /// What the emission reads of a draw's gathering (Emitter::gather_model):
@@ -2588,14 +2598,36 @@ bool Emitter::place_frame(
 bool Emitter::place_texture(const Sprite& sprite, bool flat, bool bright, PlacedFrame& out) {
     if (sprite.data == nullptr || sprite.width == 0 || sprite.height == 0)
         return false;
+    const uint64_t evictions =
+        bright ? bright_pages_.statistics().evictions : pages_.statistics().evictions;
+    if (s_.texture_cache_valid && s_.texture_cache_sprite == &sprite &&
+        s_.texture_cache_flat == flat && s_.texture_cache_bright == bright &&
+        s_.texture_cache_evictions == evictions) {
+        if (s_.texture_cache_ok)
+            out = s_.texture_cache_placed;
+        return s_.texture_cache_ok;
+    }
     const uint64_t frame_id = frame_number(&sprite) * variants + (flat ? flat_variant : 0);
-    return bright ? place_frame(
-                        bright_pages_, impl_.bright_slots, frame_id, &sprite, flat, nullptr, out
-                    )
-                  : place_frame(pages_, impl_.slots, frame_id, &sprite, flat, nullptr, out);
+    const bool placed_ok =
+        bright ? place_frame(bright_pages_, impl_.bright_slots, frame_id, &sprite, flat, nullptr,
+                             out)
+               : place_frame(pages_, impl_.slots, frame_id, &sprite, flat, nullptr, out);
+    s_.texture_cache_sprite = &sprite;
+    s_.texture_cache_flat = flat;
+    s_.texture_cache_bright = bright;
+    s_.texture_cache_ok = placed_ok;
+    s_.texture_cache_evictions =
+        bright ? bright_pages_.statistics().evictions : pages_.statistics().evictions;
+    s_.texture_cache_placed = out;
+    s_.texture_cache_valid = true;
+    return placed_ok;
 }
 
 void Emitter::prefer_body_page(card::PageHandle page) noexcept {
+    // Already the preferred page (a unit's polygons share it): the scan
+    // below would only re-find the same slot.
+    if (page == card::PageHandle{} || (body_page_ && body_page_->handle == page))
+        return;
     for (const bool bright : {false, true}) {
         const auto& slots = bright ? impl_.bright_slots : impl_.slots;
         for (uint32_t at = 0; at < slots.size(); ++at)

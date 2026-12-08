@@ -243,6 +243,9 @@ int label_width(void* context, std::string_view text) {
 /// @param full_stage_sprite_total_ns accumulated sprite-emit time within the Full emit
 /// @param full_stage_model_total_ns accumulated model-emit time within the Full emit
 /// @param full_stage_water_total_ns accumulated water-objects time within the Full emit
+/// @param enhanced_mode whether Enhanced Mode is on for this match
+/// @param lighter_far_units whether Lighter far units is on
+/// @param asked_renderer the asked renderer as its enum value (0 Software, 1 Hardware 2D, 2 Legacy 3D, 3 Full 3D)
 /// @param executor_draw_calls the card executor's cumulative draw calls
 /// @param executor_target_switches the card executor's cumulative target switches
 /// @param magnified whether the last present magnified (zoom above 1)
@@ -275,6 +278,9 @@ void log_frame_stats_second(
     uint64_t full_stage_sprite_total_ns,
     uint64_t full_stage_model_total_ns,
     uint64_t full_stage_water_total_ns,
+    bool enhanced_mode,
+    bool lighter_far_units,
+    int asked_renderer,
     uint64_t executor_draw_calls,
     uint64_t executor_target_switches,
     bool magnified,
@@ -409,6 +415,8 @@ void log_frame_stats_second(
               << " stupl_ms=" << full_stage_upload_ms
               << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
               << " stmod_ms=" << full_stage_model_ms << " stwt_ms=" << full_stage_water_ms
+              << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
+              << " rend=" << asked_renderer
               << " ecalls=" << executor_calls << " eswitch=" << executor_switches
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
@@ -476,6 +484,9 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_sprite),
             phase_total(phase_times_.full_stage_model),
             phase_total(phase_times_.full_stage_water),
+            engine_settings().enhanced_mode,
+            engine_settings().lighter_far_units,
+            static_cast<int>(asked_renderer()),
             full_ ? full_->executor.counts().draw_calls : uint64_t{0},
             full_ ? full_->executor.counts().target_switches : uint64_t{0},
             last_present_magnified_,

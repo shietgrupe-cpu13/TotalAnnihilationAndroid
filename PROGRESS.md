@@ -505,6 +505,16 @@ states its source commit, CI run, and SHA-256.
   clips, shadows) before editing; terrain batch caching for
   static cameras (fbterr ~16.5 ms) after or alongside if scoped
   safely. Counter: TA14 published, next TA15.
+- Checkpoint 2026-12-08 ~22:20 Manila: TA15 implemented:
+  SDL_GPU probe + optional-feature-disabled creation retries
+  in open_device (SDL 3.4 properties, issue #13046 pattern),
+  enh/light/rend fields in frame stats, texture-placement
+  cache + prefer_body_page early-out in the model emitter;
+  syntax clean on all touched files. Next: push, publish
+  TA15.apk, user launches once and shares TALogs (probe lines
+  log at startup; a made device lets the Full 3D check run in
+  a match — expect either a step-down log or a working turned
+  view). Counter: TA14 published, next TA15.
 - Checkpoint 2026-12-08 ~21:55 Manila: TA14+settings TALogs
   analyzed (build 46, session 13:45:24 UTC, 61 active seconds).
   Renderer had switched to Software in the menu — Full timers
@@ -1327,6 +1337,26 @@ first, then 60 where the device allows — with no fabricated numbers.
     reach 30 FPS at overview. Whether Enhanced was actually
     on in this session is unconfirmed (no settings lines in
     the log; prefs 10806 → 10807 bytes).
+- **TA15 changes (this push): SDL_GPU probe + settings in stats +
+  texture cache.** (1) `open_device` (`renderer_live_gpu.cpp`):
+  after the two existing creation failures, log the SDL GPU
+  driver list, then retry device creation with the SDL 3.4
+  optional-feature properties disabled (clip distance, depth
+  clamping, indirect-first-instance, anisotropy — all-off, then
+  clip+depth only). This is the documented workaround for
+  Android Vulkan drivers lacking those features (SDL issue
+  #13046; PR #13016 in SDL 3.4, bundled here). A device made
+  this way is used as-is; stages needing a disabled feature
+  fail their own checks and the tier steps down to Legacy as
+  today. (2) Frame stats gain `enh=`/`light=`/`rend=` (Enhanced
+  Mode, Lighter far units, asked renderer enum) so TALogs
+  self-describe settings. (3) Texture placement cache in
+  `ModelDrawScratch` (last sprite+flat+bright reused while no
+  page evicted) + `prefer_body_page` already-preferred early
+  out — a unit's polygons share one texture, so placement runs
+  once per run of repeats instead of per polygon. Scissor/mesh
+  caches were scoped and dropped (~0.1 ms class, not worth the
+  churn); terrain batch caching waits on the probe verdict.
 - **Upstream-path analysis (2026-12-08 ~21:40, requested
   inspection): why an old game still drops frames here.** The
   Android port never takes upstream's fast paths:
