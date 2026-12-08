@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA02` — the next nightly is
-  `TA03.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA03` — the next nightly is
+  `TA04.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -85,6 +85,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical to TA01 with apksigner; installs over TA01).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta02/TA02.apk
+- TA03 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta03`, source commit
+  `9d1dc2ba315fe5f14142a056bc53c066948f51db`, CI run 47974048483,
+  asset `TA03.apk` (versionCode 30), SHA-256
+  `1AE8E6AA19BB9956C57C386E07D993ABE6879C8B8861ECA8FAE7E77365CC2044`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA02).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta03/TA03.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -150,6 +160,16 @@ states its source commit, CI run, and SHA-256.
   mapped to our candidates) added at repo root. TA03 (in this
   push) splits present into `pdraw_ms`/`pfinish_ms`/`swap_ms`
   and fixes the `up_bands=` recording; diagnostics only.
+- Checkpoint 2026-12-08 ~11:07 Manila: TA03 published and verified.
+  CI run 47974048483 for `9d1dc2ba` succeeded; artifact SHA-256
+  `1AE8E6AA…CC2044` matches the release asset digest; apksigner
+  confirms the identical persistent certificate (versionCode 30),
+  so it installs over TA02 in place. Published as pre-release
+  `android-nightly-2026.12.08-ta03` with asset `TA03.apk`; the
+  `TA##` counter now stands at TA03, next is TA04. The ccache
+  wiring commit `d436e3a3` pushed alongside it runs separately
+  (run 47975632297) to populate the cache; verify its
+  `ccache --show-stats` hit rate when it lands.
 - Awaiting the user: install TA03 when published as an in-place
   update, repeat the construction protocol (commander + several
   builders constructing/repairing ~2 min, then a large battle)
