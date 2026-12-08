@@ -52,6 +52,7 @@
 #include "oa/present/surface.hpp"
 #include "oa/present/world_renderer/world_fog.hpp"
 
+#include <bit>
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -1134,6 +1135,12 @@ void Runtime::free_full_presentation() noexcept {
     free_full_match_textures();
     full_->executor.close();
     full_->function_tested = false;
+    full_->terrain_cache_valid = false;
+    full_->terrain_last_key_valid = false;
+    full_->terrain_cache_batches.clear();
+    full_->terrain_cache_vertices.clear();
+    full_->terrain_cache_indices.clear();
+    full_->terrain_cache_quads = 0;
 }
 
 void Runtime::drop_full(const std::string& reason, policy::FullDrop drop) {
@@ -2603,31 +2610,113 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 frame.batches.push_back(clear);
             }
             std::array<full_fog::GreyedLevel, ft::most_terrain_passes> levels{};
-            for (uint32_t index = 0; index < full.plan.pass_count; ++index) {
-                const ft::TerrainPass& pass = full.plan.passes[index];
-                // A zoomed-out level whose mosaic was made is drawn from it,
-                // a few quads whatever the zoom; level 0, and a level without
-                // its mosaic, tile by tile.
-                const std::size_t mosaic = pass.level - ft::first_mosaic_level;
-                const auto terrain_t0 = std::chrono::steady_clock::now();
-                if (pass.level >= ft::first_mosaic_level && mosaic < ft::mosaic_level_count &&
-                    !full.mosaic_pages[mosaic].empty())
-                    quads += ft::append_terrain_mosaic(
-                        frame,
-                        full.mosaics[mosaic],
-                        full.mosaic_pages[mosaic],
-                        over_view,
-                        pass,
-                        over_target,
-                        over_scissor
-                    );
-                else
-                    quads += ft::append_terrain_tiles(
-                        frame, full.atlas, full.pages, over_view, pass, over_target, over_scissor
-                    );
-                full.build_terrain_ns += nanoseconds_since(terrain_t0);
-                levels[index] = {pass.level, pass.sampling, 1.0F};
+            // Terrain segment cache, RA2 draw-list pattern: the tile and
+            // mosaic appends depend only on the view, plan, target and
+            // atlas. A repeated identical key (static camera) replays the
+            // cached batches/vertices/indices instead of re-appending
+            // every tile; the cache only populates on a repeat, so pans
+            // pay nothing beyond the key compare. Mosaic pages only ever
+            // fill within a match, so a tiles segment replayed after one
+            // was made still draws the same ground.
+            FullPresentation::TerrainCacheKey terrain_key;
+            terrain_key.map = selected_tnt_ ? static_cast<const void*>(&*selected_tnt_) : nullptr;
+            terrain_key.atlas = &full.atlas;
+            terrain_key.camera_x = over_view.camera_x;
+            terrain_key.camera_y = over_view.camera_y;
+            terrain_key.zoom_bits = std::bit_cast<uint32_t>(zoom);
+            terrain_key.origin_x_bits = std::bit_cast<uint32_t>(over_view.origin_x);
+            terrain_key.origin_y_bits = std::bit_cast<uint32_t>(over_view.origin_y);
+            terrain_key.width = over_view.width;
+            terrain_key.height = over_view.height;
+            terrain_key.target = over_target.value;
+            terrain_key.has_scissor = over_scissor != nullptr;
+            if (over_scissor) {
+                terrain_key.scissor_x = over_scissor->x;
+                terrain_key.scissor_y = over_scissor->y;
+                terrain_key.scissor_w = over_scissor->width;
+                terrain_key.scissor_h = over_scissor->height;
             }
+            terrain_key.whole_pixels = over_view.whole_pixels;
+            terrain_key.pass_count = full.plan.pass_count;
+            for (uint32_t index = 0;
+                 index < full.plan.pass_count && index < terrain_key.passes.size(); ++index) {
+                const auto& pass = full.plan.passes[index];
+                terrain_key.passes[index] =
+                    static_cast<uint64_t>(pass.level) |
+                    (static_cast<uint64_t>(static_cast<int>(pass.sampling)) << 8) |
+                    (static_cast<uint64_t>(static_cast<int>(pass.blend)) << 16) |
+                    (static_cast<uint64_t>(std::bit_cast<uint32_t>(pass.alpha)) << 24);
+            }
+            const bool terrain_repeat =
+                full.terrain_last_key_valid && full.terrain_last_key == terrain_key;
+            const auto terrain_seg_t0 = std::chrono::steady_clock::now();
+            const std::size_t seg_batches = frame.batches.size();
+            const std::size_t seg_vertices = frame.vertices.size();
+            const std::size_t seg_indices = frame.indices.size();
+            const uint32_t quads_before = quads;
+            bool terrain_hit = false;
+            if (terrain_repeat && full.terrain_cache_valid &&
+                full.terrain_cache_key == terrain_key) {
+                frame.batches.insert(frame.batches.end(),
+                                     full.terrain_cache_batches.begin(),
+                                     full.terrain_cache_batches.end());
+                frame.vertices.insert(frame.vertices.end(),
+                                      full.terrain_cache_vertices.begin(),
+                                      full.terrain_cache_vertices.end());
+                frame.indices.insert(frame.indices.end(),
+                                     full.terrain_cache_indices.begin(),
+                                     full.terrain_cache_indices.end());
+                quads += full.terrain_cache_quads;
+                terrain_hit = true;
+                for (uint32_t index = 0; index < full.plan.pass_count; ++index)
+                    levels[index] = {full.plan.passes[index].level,
+                                     full.plan.passes[index].sampling, 1.0F};
+            } else {
+                for (uint32_t index = 0; index < full.plan.pass_count; ++index) {
+                    const ft::TerrainPass& pass = full.plan.passes[index];
+                    // A zoomed-out level whose mosaic was made is drawn from it,
+                    // a few quads whatever the zoom; level 0, and a level without
+                    // its mosaic, tile by tile.
+                    const std::size_t mosaic = pass.level - ft::first_mosaic_level;
+                    const auto terrain_t0 = std::chrono::steady_clock::now();
+                    if (pass.level >= ft::first_mosaic_level &&
+                        mosaic < ft::mosaic_level_count && !full.mosaic_pages[mosaic].empty())
+                        quads += ft::append_terrain_mosaic(
+                            frame,
+                            full.mosaics[mosaic],
+                            full.mosaic_pages[mosaic],
+                            over_view,
+                            pass,
+                            over_target,
+                            over_scissor
+                        );
+                    else
+                        quads += ft::append_terrain_tiles(
+                            frame, full.atlas, full.pages, over_view, pass, over_target,
+                            over_scissor
+                        );
+                    full.build_terrain_ns += nanoseconds_since(terrain_t0);
+                    levels[index] = {pass.level, pass.sampling, 1.0F};
+                }
+                if (terrain_repeat) {
+                    full.terrain_cache_key = terrain_key;
+                    full.terrain_cache_batches.assign(frame.batches.begin() +
+                                                          static_cast<std::ptrdiff_t>(seg_batches),
+                                                      frame.batches.end());
+                    full.terrain_cache_vertices.assign(
+                        frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
+                        frame.vertices.end());
+                    full.terrain_cache_indices.assign(
+                        frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
+                        frame.indices.end());
+                    full.terrain_cache_quads = quads - quads_before;
+                    full.terrain_cache_valid = true;
+                }
+            }
+            if (terrain_hit)
+                full.build_terrain_ns += nanoseconds_since(terrain_seg_t0);
+            full.terrain_last_key = terrain_key;
+            full.terrain_last_key_valid = true;
             append_moved_art(
                 over_view,
                 {full.plan.passes.data(), full.plan.pass_count},

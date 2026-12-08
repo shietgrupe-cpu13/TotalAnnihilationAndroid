@@ -477,6 +477,39 @@ struct Runtime::FullPresentation {
     uint64_t stage_sprite_ns{};
     uint64_t stage_model_ns{};
     uint64_t stage_water_ns{};
+    /// The terrain segment cache's key: everything the terrain appends
+    /// read for one frame in the moved-target branch (map, atlas, view,
+    /// plan passes, target, scissor). A repeated key (static camera)
+    /// replays the cached segment instead of re-appending every tile.
+    struct TerrainCacheKey {
+        const void* map{};
+        const void* atlas{};
+        int32_t camera_x{};
+        int32_t camera_y{};
+        uint32_t zoom_bits{};
+        uint32_t origin_x_bits{};
+        uint32_t origin_y_bits{};
+        uint32_t width{};
+        uint32_t height{};
+        uint32_t target{};
+        bool has_scissor{};
+        int32_t scissor_x{};
+        int32_t scissor_y{};
+        int32_t scissor_w{};
+        int32_t scissor_h{};
+        bool whole_pixels{};
+        uint32_t pass_count{};
+        std::array<uint64_t, 2> passes{};
+        friend bool operator==(const TerrainCacheKey&, const TerrainCacheKey&) = default;
+    };
+    TerrainCacheKey terrain_last_key{};
+    bool terrain_last_key_valid{};
+    TerrainCacheKey terrain_cache_key{};
+    bool terrain_cache_valid{};
+    std::vector<card::Batch> terrain_cache_batches{};
+    std::vector<card::Vertex> terrain_cache_vertices{};
+    std::vector<card::Index> terrain_cache_indices{};
+    uint32_t terrain_cache_quads{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

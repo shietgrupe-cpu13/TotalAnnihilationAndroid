@@ -189,6 +189,8 @@ inline constexpr std::string_view explosion_flash = "open-annihilation.explosion
 inline constexpr std::string_view fog_of_war = "open-annihilation.fog-of-war";
 /// 1 or 0 (EngineSettings::lighter_far_units). Absent stays off.
 inline constexpr std::string_view lighter_far_units = "open-annihilation.lighter-far-units";
+/// The render scale kept as its percent (100, 85 or 70). Absent stays at the default.
+inline constexpr std::string_view render_scale = "open-annihilation.render-scale";
 /// 1 or 0 (EngineSettings::new_unit_shadows).
 inline constexpr std::string_view new_unit_shadows = "open-annihilation.new-unit-shadows";
 /// "rendered" or "dots" (EngineSettings::zoomed_out_units).
@@ -1162,6 +1164,35 @@ inline constexpr std::array<ZoomedOutUnits, 3> zoomed_out_units_choices{
 /// Icons is shown, but cannot be chosen yet.
 inline constexpr std::size_t offered_zoomed_out_units = 2;
 
+/// Render scale: the fraction of the window the match renders at on
+/// touch-first builds, scaled up for presentation. 100% is the window's
+/// own size (no scaled frame from this setting).
+enum class RenderScale : uint8_t {
+    percent100, ///< the window's own size; no scaled frame from this setting
+    percent85,  ///< 85% of the window, scaled up (touch-first default)
+    percent70,  ///< 70% of the window, scaled up (softest, fastest)
+};
+
+/// The ways of Render scale, in the order the dialog's strip shows them.
+inline constexpr std::array<RenderScale, 3> render_scale_choices{
+    RenderScale::percent100,
+    RenderScale::percent85,
+    RenderScale::percent70,
+};
+
+/// Returns the percent a Render scale renders at.
+[[nodiscard]] constexpr int render_scale_percent(RenderScale scale) noexcept {
+    switch (scale) {
+    case RenderScale::percent70:
+        return 70;
+    case RenderScale::percent85:
+        return 85;
+    case RenderScale::percent100:
+        return 100;
+    }
+    return 100;
+}
+
 /// Window edge: whether a window keeps the pointer while a match's
 /// battlefield shows, so the view edge-scrolls. Full screen holds the
 /// pointer either way.
@@ -1840,6 +1871,10 @@ struct EngineSettings {
     /// bodies on the graphics card. Off keeps the full picture. Enhanced
     /// Mode Off draws nothing from it.
     bool lighter_far_units{false};
+    /// The fraction of the window the match renders at on touch-first
+    /// builds, scaled up to the window for presentation. 100% renders
+    /// at the window's own size (no scaled frame from this setting).
+    RenderScale render_scale{RenderScale::percent100};
     /// Units' and wrecks' shadows as Open Annihilation draws them where the
     /// graphics card draws the battlefield (Full): laid on the ground under
     /// everything, overlaps darkening once, an aircraft's with a soft edge.
@@ -2069,6 +2104,9 @@ struct Inputs {
     /// display's own pixel density, so that Native pixel density is always
     /// on.
     bool native_density_windows{};
+    /// The build is touch-first (OA_TOUCH_FIRST): the player's own
+    /// file defaults Render scale to 85% there.
+    bool touch_first{};
 };
 
 /// Returns the highest unit limit the setting offers and keeps.

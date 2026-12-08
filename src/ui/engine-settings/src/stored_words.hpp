@@ -47,6 +47,13 @@ inline constexpr std::array<ChoiceWord<ZoomedOutUnits>, 2> zoomed_out_units_word
     {ZoomedOutUnits::dots, "dots"},
 }};
 static_assert(zoomed_out_units_words.size() == offered_zoomed_out_units);
+/// Render scale's words, in render_scale_choices' order: the percents.
+inline constexpr std::array<ChoiceWord<RenderScale>, 3> render_scale_words{{
+    {RenderScale::percent100, "100"},
+    {RenderScale::percent85, "85"},
+    {RenderScale::percent70, "70"},
+}};
+static_assert(render_scale_words.size() == render_scale_choices.size());
 /// After zoom's words, in zoomed_out_afters' order.
 inline constexpr std::array<ChoiceWord<ZoomedOutAfter>, 10> zoomed_out_after_words{{
     {ZoomedOutAfter::unit_size, "unit-size"},

@@ -216,6 +216,10 @@ inline constexpr int32_t menu_scaling_level_width = 71;
 /// 1-pixel border: room for Reduced, its widest caption, with three clear
 /// columns each side.
 inline constexpr int32_t explosion_flash_level_width = 50;
+/// Render scale's level strip's segment width, inside the strip's
+/// 1-pixel border: room for 100%, its widest caption, with three
+/// clear columns each side.
+inline constexpr int32_t render_scale_level_width = 44;
 /// Fog of War's level strip's segment width, inside the strip's 1-pixel
 /// border: room for Classique and Klassisch, its widest captions, with
 /// three clear columns each side.

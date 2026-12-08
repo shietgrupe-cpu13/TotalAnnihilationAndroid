@@ -20,22 +20,28 @@ namespace display_modes = oa::platform::display_modes;
 
 SDL_Point Runtime::scaled_frame_size() const {
 #if defined(__ANDROID__)
-    // Android renders the match at 85% of the window and scales the
-    // frame up (the scaled-frame machinery the desktop uses): every
-    // pixel-proportional cost - compose painters, batch spans, texture
-    // uploads and GPU fragments - shrinks by 1 - 0.85^2 (~28%), which
-    // TALogs showed is the remaining frame budget after the effects
-    // pass. Slightly softer upscale, measured against TA09/TA10 TALogs.
+    // Android renders the match at the Render scale setting's fraction
+    // of the window and scales the frame up (the scaled-frame machinery
+    // the desktop uses): every pixel-proportional cost - compose
+    // painters, batch spans, texture uploads and GPU fragments -
+    // shrinks with the square of the fraction (85% measured ~28% in
+    // TA11 TALogs). 100% renders at the window's own size.
     if (sdl_.window == nullptr)
         return {};
+    const int percent =
+        engine_settings_ ? settings::render_scale_percent(engine_settings_->current.render_scale)
+                         : 100;
+    if (percent >= 100)
+        return {};
+    const float scale = static_cast<float>(percent) / 100.0F;
     int window_width = 0;
     int window_height = 0;
     if (!SDL_GetWindowSize(sdl_.window, &window_width, &window_height) || window_width <= 0 ||
         window_height <= 0)
         return {};
     return {
-        static_cast<int>(static_cast<float>(window_width) * 0.85F),
-        static_cast<int>(static_cast<float>(window_height) * 0.85F)
+        static_cast<int>(static_cast<float>(window_width) * scale),
+        static_cast<int>(static_cast<float>(window_height) * scale)
     };
 #else
     if (OA_TOUCH_FIRST || sdl_.window == nullptr)

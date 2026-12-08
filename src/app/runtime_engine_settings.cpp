@@ -886,6 +886,9 @@ settings::Inputs Runtime::EngineSettingsState::inputs(const Runtime& runtime) {
     }
     inputs.units_per_player = runtime.limits_.units_per_player;
     inputs.native_density_windows = runtime.options_.native_density_windows;
+#if defined(OA_TOUCH_FIRST) && OA_TOUCH_FIRST
+    inputs.touch_first = true;
+#endif
     if (runtime.engine_settings_) {
         inputs.mod_folders = runtime.engine_settings_->mod_folders;
         inputs.profile_id = runtime.engine_settings_->profile_id;

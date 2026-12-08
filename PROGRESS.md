@@ -653,6 +653,17 @@ states its source commit, CI run, and SHA-256.
   wired (would fabricate user messages / duplicate native
   wake-ups). Details in global AGENTS.md. No TA code change;
   counter stays TA17 published / TA18 next.
+- Checkpoint 2026-12-09 ~00:35 Manila: TA18 implemented:
+  render-scale setting (100/85/70, Android default 85 via
+  touch-first inputs, rscale= in stats), terrain segment cache
+  in the moved-target branch (static-repeat populate, replay on
+  hit), dedicated launcher icon (mipmaps + adaptive + manifest).
+  Syntax clean on touched TUs (runtime_engine_settings.cpp has
+  pre-existing syntax-helper define gaps unrelated to this
+  change; CI validates). Next: push, publish TA18.apk, user
+  checks icon + tries 100% scale and static overview hold
+  (fbterr should collapse on repeats). Counter: TA17
+  published, next TA18.
 - Checkpoint 2026-12-09 ~00:20 Manila: supervisor made fully
   silent on Windows (no TA code change): daemon and scheduled
   tasks run under pythonw.exe, detached spawns prefer pythonw,
@@ -1652,6 +1663,26 @@ first, then 60 where the device allows — with no fabricated numbers.
     batch caching for static cameras; (D) only after A
     measures well, consider defaulting Enhanced+Lighter on for
     Android (picture-changing: markers/LOD are visible).
+
+- **TA18 changes (this push): render-scale setting, terrain segment
+  cache, dedicated app icon.** (1) New Graphics setting **Render
+  scale** (100% / 85% / 70%) replacing the hardcoded Android 85%:
+  `RenderScale` enum + stored word + dialog strip (LevelStrip after
+  Lighter far units, enum position) + `rscale=` in frame stats;
+  touch-first players' own file defaults to 85% (named files and
+  desktop stay 100%, so existing behavior is preserved until the
+  user changes it — engine optimization instead of a forced
+  resolution cut, per user request). (2) Terrain segment cache in
+  the moved-target branch of `present_full_match_layers` (RA2
+  draw-list pattern): a repeated identical key (map/atlas/camera/
+  zoom/origin/plan/target/scissor) replays the cached batches +
+  vertices + indices instead of re-appending every tile; the cache
+  only populates on a repeat, so pans pay nothing beyond the key
+  compare. Cache cleared in `free_full_presentation`. (3) Dedicated
+  launcher icon: PIL-generated star/chevron mipmaps (mdpi–xxxhdpi,
+  round + square), adaptive icon (color background + vector star
+  foreground), manifest `android:icon`/`roundIcon` (none before).
+  Live scene-build caching remains queued behind its sub-timers.
 
 ## TALogs issues addressed
 

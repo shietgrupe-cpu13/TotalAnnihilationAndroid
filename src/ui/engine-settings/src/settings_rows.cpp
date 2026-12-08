@@ -111,10 +111,11 @@ constexpr std::array<Setting, 7> kEngineLimitsRows{
 /// Graphics' rows, in six sections under their headings: the renderer
 /// and what it draws with, the window and its frames, the turned view,
 /// how units are drawn, the light and fog effects, and the water's.
-constexpr std::array<Setting, 30> kGraphicsRows{
+constexpr std::array<Setting, 31> kGraphicsRows{
     Setting::graphics_mode_heading, Setting::renderer,           Setting::graphics_card,
     Setting::anti_aliasing,         Setting::display_heading,    Setting::screen_size,
-    Setting::native_density,        Setting::max_frame_rate,     Setting::vertical_sync,
+    Setting::native_density,        Setting::render_scale,       Setting::max_frame_rate,
+    Setting::vertical_sync,
     Setting::smooth_motion,         Setting::camera_heading,     Setting::allow_full_3d,
     Setting::unlocked_camera,       Setting::units_heading,      Setting::zoomed_out_units,
     Setting::zoomed_out_after,      Setting::lighter_far_units,  Setting::new_unit_shadows,
@@ -444,6 +445,12 @@ constexpr std::array<std::string_view, 3> kZoomedOutUnitsCaptions{"Rendered", "D
 static_assert(
     kZoomedOutUnitsCaptions.size() == zoomed_out_units_choices.size(),
     "every way of Zoomed out units has its caption"
+);
+/// Render scale's captions, in render_scale_choices' order.
+constexpr std::array<std::string_view, 3> kRenderScaleCaptions{"100%", "85%", "70%"};
+static_assert(
+    kRenderScaleCaptions.size() == render_scale_choices.size(),
+    "every way of Render scale has its caption"
 );
 /// Window edge's captions, in window_edge_choices' order.
 constexpr std::array<std::string_view, 3> kWindowEdgeCaptions{"Capture", "Sticky", "Free"};
@@ -1950,6 +1957,29 @@ std::string zoomed_out_units_hint(const SettingsModel& model, std::size_t line) 
     return {};
 }
 
+/// Returns a line of Render scale's hint, by the choice.
+std::string render_scale_hint(const SettingsModel& model, std::size_t line) {
+    // What the choice renders at, and what the scale costs or saves.
+    switch (model.settings->render_scale) {
+    case RenderScale::percent100:
+        return line_of(
+            {"Renders at the window's own size. Sharpest; the most pixel work."},
+            line
+        );
+    case RenderScale::percent70:
+        return line_of(
+            {"Renders at 70% and scales up. Softest; about half the pixel work."},
+            line
+        );
+    case RenderScale::percent85:
+        return line_of(
+            {"Renders at 85% and scales up. Softer; about a quarter less pixel work."},
+            line
+        );
+    }
+    return {};
+}
+
 /// Returns a line of After zoom's hint, by the choice.
 std::string zoomed_out_after_hint(const SettingsModel& model, std::size_t line) {
     // Where the dots begin, and what is drawn nearer.
@@ -3363,6 +3393,12 @@ constexpr std::array<SettingRow, kSettingCount> kDeclared{{
     {.setting = S::lighter_far_units,
      .spec = changing(engine_switch<&E::lighter_far_units>("lighter-far-units", "Lighter far units", {}),
                       &lighter_far_units_hint, &lines<1>)},
+    {.setting = S::render_scale,
+     .spec = changing(kit::levels("render-scale", "Render scale",
+                                  LevelStrip<RenderScale, 3, render_scale_choices, &E::render_scale, kRenderScaleCaptions, &table_word<render_scale_words, RenderScale>>::stepper(),
+                                  render_scale_level_width),
+                      &render_scale_hint, &lines<1>),
+     .copy = &copy_field<&E::render_scale>},
     {.setting = S::new_unit_shadows,
      .spec = changing(engine_switch<&E::new_unit_shadows>("new-unit-shadows", "New unit shadows", {}),
                       &new_unit_shadows_hint, &lines<1>)},
@@ -3702,6 +3738,7 @@ constexpr std::array<std::string_view, kSettingCount> kSettingNames{
     "first-run",
     "fog-of-war",
     "lighter-far-units",
+    "render-scale",
     "new-unit-shadows",
     "set-by-the-mod",
     "weapon-types",

@@ -342,6 +342,9 @@ enum class Setting : uint8_t {
     /// Lighter far units: a switch, Off by default. In an Enhanced Mode game
     /// it draws far units with simpler animated bodies on the graphics card.
     lighter_far_units,
+    /// Render scale: a strip of 100%, 85% and 70%. On touch-first builds
+    /// the match renders at that fraction of the window and scales up.
+    render_scale,
     /// New unit shadows: a switch, On for Open Annihilation's shadows where
     /// the graphics card draws them, Off for the game's own
     new_unit_shadows,

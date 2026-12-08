@@ -512,6 +512,11 @@ EngineSettings default_settings(const Inputs& inputs) {
         );
         settings.touch_control_size = steam_deck_control_size;
     }
+    // Touch-first builds render the match below the window's size and
+    // scale up (the player's own file only; a named file keeps 100%).
+    settings.render_scale = inputs.touch_first && inputs.players_own_profile
+                                ? RenderScale::percent85
+                                : RenderScale::percent100;
     return settings;
 }
 
@@ -888,6 +893,7 @@ EngineSettings read_settings(
     read_word(values, key::explosion_flash, explosion_flash_words, settings.explosion_flash);
     read_word(values, key::fog_of_war, fog_of_war_words, settings.fog_of_war);
     read_word(values, key::zoomed_out_units, zoomed_out_units_words, settings.zoomed_out_units);
+    read_word(values, key::render_scale, render_scale_words, settings.render_scale);
     read_word(values, key::zoomed_out_after, zoomed_out_after_words, settings.zoomed_out_after);
     read_word(values, key::window_frame, window_frame_words, settings.window_frame);
     read_word(values, key::window_size, window_size_words, settings.window_size);
@@ -1502,6 +1508,15 @@ void write_settings(
         opened.zoomed_out_units,
         chosen.zoomed_out_units,
         defaults.zoomed_out_units,
+        restored
+    );
+    store_word(
+        values,
+        key::render_scale,
+        render_scale_words,
+        opened.render_scale,
+        chosen.render_scale,
+        defaults.render_scale,
         restored
     );
     store_word(
