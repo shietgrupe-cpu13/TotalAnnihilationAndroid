@@ -558,6 +558,198 @@ When later TALogs arrive, read `upload_ms`, `present_phase_ms`,
   then aim at the large-battle draw/tick protocol (§4.2) before
   any more present work.
 
+## Can Beyond All Reasons be ported to Android? (feasibility research, 2026-12-08)
+
+Short answer: **not as a practical near-term port.** There is no
+existing Android build of BAR or Recoil, and the two historic
+blockers — desktop OpenGL 4.3+ compatibility-profile graphics and
+ARM floating-point determinism — have only recently been proven
+solvable on Apple Silicon (via Mesa Zink → Vulkan → Metal, and
+upstream ARM64 streflop). Translating that recipe to Android/Mali
+is a multi-month engine-port project with real feature-level risk
+on Mali Vulkan, before even counting BAR's CPU-bound simulation
+on a phone, its mouse/keyboard UI, and its Java lobby. The
+practical ways to play BAR “on Android” today are streaming from a
+PC (Moonlight/Steam Link) or hobbyist Termux/container stacks on
+Adreno. Our Open Annihilation port remains the right vehicle for
+TA on phones; this section records the evidence so the question
+doesn’t need re-litigating.
+
+### What BAR/Recoil actually require
+
+- **Platforms today:** Windows and Linux x86_64 only (official
+  download page). Minimum spec on the BAR site: quad-core 2.7 GHz
+  CPU, GTX 960-class GPU, **12 GB RAM** (16 GB recommended), 4 GB
+  install (20 GB advised with maps/replays). Flathub: x86_64 only.
+- **Graphics:** OpenGL 4.3+ (compatibility profile — deprecated
+  legacy features included) is a hard requirement. BAR's own Mac
+  notice: *“No support for OpenGL 4.3 by Apple”* plus *“Dependency
+  on a library not supporting ARM architectures.”* Recoil exposes
+  raw GL (up to 4.6 compat) directly to game Lua, and BAR widgets
+  depend on it: GL4 is “completely hard required … minimum 4.3”
+  (upstream maintainer, on widget dependencies — health bars
+  break without GL4 because they use shader storage buffers).
+  Android offers OpenGL ES 3.x only — no desktop GL, no
+  compatibility profile, GLSL ES shaders instead of GLSL 420/430.
+- **Simulation:** lockstep-deterministic multiplayer — every
+  client recomputes the whole sim and must be bit-identical.
+  Synced FP runs on **streflop** (soft-float determinism library);
+  synced Lua math is also streflop-routed. One ULP anywhere is a
+  desync. BAR is CPU-bound by its own team's framing (sim + Lua
+  gadgets; GPU usually has headroom) — phones are weakest exactly
+  there (single-thread + thermals).
+- **Build deps (desktop Linux list, for scale):** SDL2, GLEW,
+  OpenAL, FreeType, fontconfig, DevIL, libcurl, minizip, jsoncpp,
+  libogg/vorbis, libunwind, p7zip, gflags — all cross-compilable
+  in principle, none trivial under the NDK/Bionic.
+
+### Blocker 1 — graphics API: translation is the only proven route
+
+- **Native Vulkan renderer: does not exist yet.** Upstream issues
+  #936 (Metal hub), #2852 (Vulkan backend) and #3137 (staged
+  Vulkan proposal, 2026-07) agree: rendering is spread across the
+  engine and Lua APIs; a backend abstraction interface must land
+  first, then backends. A previous Vulkan shim was removed after
+  crashing many clients; the rendering lead has left. Foundation
+  smoke-test PRs exist; no shipped Vulkan renderer.
+- **Translation route is proven on Apple Silicon:** Mesa **Zink**
+  (GL→Vulkan) → KosmicKrisp/MoltenVK → Metal gives a GL 4.6
+  compatibility context; an unofficial macOS port now plays BAR
+  natively and in sync (ExaDev fork lineage; Zink→KosmicKrisp
+  graphics PR #2991). Its porting principles are explicit:
+  *“Translate the graphics API, never shrink it”* — because Lua
+  widgets call GL directly, the full compat surface must be
+  provided. Even there, geometry-shader widgets (unit icons,
+  health bars, range rings, some particles) simply disable
+  themselves on Metal (no GS stage).
+- **Android analog would be Zink → Vulkan directly** (no Metal
+  layer): Zink on Android exists in container/Termux stacks
+  (Turnip on Adreno is mature; PanVK on Mali is experimental but
+  progressing — Vulkan 1.3/1.4 on kbase, Zink listed as the OpenGL
+  path). UTDeck's Zink-on-Android test measured ~half the vendor
+  GLES frame rate on a trivial scene. On Mali specifically,
+  reports from the Droidspaces-Mali stack are sobering: Zink
+  reaches only ~GL 3.1 there — geometry shaders hidden (Mali
+  compiler crashes on Zink-generated GS), and the vendor Vulkan
+  driver lacks `logicOp`, `fillModeNonSolid`, `shaderClipDistance`
+  and `wideLines`, which caps Zink's feature level. Recoil has
+  fallbacks for some blend modes (darken/minimum composed modes in
+  its executor capabilities), but BAR's GL4 widget surface
+  (SSBOs are fine on GLES 3.1+/Vulkan; GS and compat-profile
+  legacy state are the gaps) would degrade unevenly.
+- **Precedent for a native rewrite:** `recoil-metal` (native Metal
+  renderer) reached a terrain-only milestone — 2.1M triangles,
+  one texture, no water/GUI/sim — as a multi-stage project. A
+  full renderer rewrite for Android Vulkan is larger than that.
+
+### Blocker 2 — determinism on ARM: solved upstream, exacting on Android
+
+- Historically the killer: streflop had no ARM support (2015
+  Spring ARM/Android proposal rated “medium to very high”; BAR's
+  Mac notice cites the ARM-unsupported library — streflop).
+- **2026 update:** upstream merged ARM64 deterministic FP
+  (PR #2819): streflop NEON mode with fixed FPCR (DN=1, FZ=0,
+  round-to-nearest), `sse2neon` for SSE intrinsics (precise-FP
+  knobs **off**), `-ffp-contract=off` globally (one emitted FMA =
+  a 1-ULP desync), no fast-math anywhere, and a cross-arch
+  `sync-test` gate (52 080 ops bit-exact vs the x86_64 SSE
+  reference; full-demo replay certification). The macOS port
+  plays public multiplayer in sync on this foundation.
+- **Android delta:** the macOS recipe also needed fleet-parity
+  work for clang-vs-gcc FP literal demotion (`-fsingle-precision-
+  constant` is gcc-only; they swapped in gcc-built glibc dbl-64
+  objects and hash-gated asin/acos families). Android's NDK clang
+  + Bionic libm is a *different* libm from glibc — the same parity
+  problem returns in a new form (likely: build the dbl-64 objects
+  the same way and gate with the libm hash harness, plus run the
+  streflop sync-test on device). Feasible, but it is a
+  certification project, not a compile flag: several person-months
+  of the macOS port went exactly here.
+- ARM64 Linux builds now exist upstream (docker `arm64-linux`
+  image; 2026.07 “ARM64 support”), which de-risks “does Recoil
+  compile/run on ARM64 glibc” — Android adds Bionic libc, SDL2
+  Android activity plumbing, scoped storage, and no X11/Wayland
+  (SDL_VIDEODRIVER=android → ANativeWindow EGL/Vulkan surface).
+
+### Blocker 3 — game shell: lobby, input, audio, files
+
+- **Lobby:** BAR's launcher/lobby (Chobby) is a Java app. Android
+  replacement = new minimal native lobby (account, battle list,
+  startscript generation, pr-downloader content fetch) — a
+  product-sized chunk on its own. (Upstream is migrating engine
+  UI toward RmlUi 6.x, which may help long-term; BAR's shipped UI
+  is still LuaUI widgets.)
+- **Input:** LuaUI assumes mouse + keyboard everywhere (grid
+  menu, hotkeys, camera keys). Touch needs an input layer and
+  widget-level adaptation; mouse emulation alone makes an RTS
+  nearly unplayable, as any phone-RTS player knows. Our own OA
+  touch HUD took dedicated work and is not reusable here (different
+  UI stack entirely).
+- **Audio:** OpenAL Soft builds for Android; EFX extensions BAR
+  wants are the usual caveat (the macOS port had to swap
+  openal-soft for the same reason).
+- **Storage:** ~4 GB base + maps (20 GB advised) in app-private
+  storage is fine on modern phones; the downloader/lobby flow
+  must be rebuilt for Android sandbox paths.
+
+### Blocker 4 — performance envelope on a phone
+
+- BAR's minimum desktop spec (GTX 960, 12 GB RAM, quad 2.7 GHz)
+  already sits at/above a POCO X7 Pro-class phone (Mali-G720,
+  8–12 GB unified memory shared with the OS/GPU, Dimensity 8400
+  big cores well below desktop single-thread). The macOS Zink
+  port needed a whole performance campaign (6.8 → 32+ FPS on
+  heavy cells, on desktop-class Apple GPUs) just to make the
+  translation stack respectable; a phone adds Zink CPU overhead,
+  tile-based Mali fragment costs, unified-memory bandwidth, and
+  thermal throttling on top of BAR's CPU-bound sim. Early-game
+  at potato settings might run; BAR's defining hundreds-of-units
+  battles would not, on either CPU or translation overhead.
+- BAR's own “potato” detection would classify every phone as
+  potato (no GL4 → potato GPU path forces water 0/shadows off/
+  MSAA 0) — but the GL4 widget layer is still required to run at
+  all, so potato presets don’t remove the API blocker.
+
+### What already exists nearby (not an Android port)
+
+- **macOS Apple Silicon port** (unofficial, Zink→KosmicKrisp):
+  proves the translation + ARM-determinism recipe end-to-end,
+  multiplayer included. It is the template an Android effort
+  would copy — with Vulkan directly instead of Metal, and Mali
+  feature gaps instead of Apple's.
+- **Termux/container stacks** (Termux:X11 + Mesa Turnip on
+  Adreno; PanVK-on-kbase for Mali; Droidspaces/PanPlay): run
+  desktop GL software on phones today at hobbyist quality;
+  Mali support is explicitly experimental (GL ~3.1 via Zink in
+  the Droidspaces-Mali report).
+- **Streaming:** Moonlight/Steam Link/Parsec from a PC — works
+  today; input (mouse/keyboard for an RTS) is the constraint,
+  best with tablet + mouse/keyboard or cloud PC.
+- **Headless/dedicated on Android:** the sim-only build is the
+  easiest slice (ARM64 determinism already upstream) — but a
+  phone as a BAR server has no player value without a client.
+
+### Verdict and realistic sequence, if ever attempted
+
+Feasible in principle, **not feasible as a side project**: the
+work is (1) NDK build of Recoil + deps (SDL2 Android, OpenAL Soft,
+FreeType…), (2) on-device determinism certification (sync-test +
+libm parity vs the x86 fleet — the macOS recipe, adapted to
+Bionic), (3) Zink-on-Vulkan bring-up on Mali (or PanVK) with a
+terrain-only smoke test, accepting GS-widget loss, (4) minimal
+native lobby + touch input layer, (5) a performance campaign
+against potato presets. Steps 2–3 are the multi-month risks;
+step 5 may still cap late-game at unplayable on phones. The
+upstream native-Vulkan direction (#2852/#3137), if it ever lands,
+is the only path that makes Android BAR look ordinary — and its
+own maintainers describe it as “grinding” work not scheduled soon.
+
+For this project the conclusion is unchanged: **Open Annihilation
+on Android is the TA-on-phone vehicle** (SDL3+GLES2, measured and
+improving: TA07–TA09 effects-pass work in the FPS section above);
+BAR-on-Android should be revisited only if upstream ships a
+Vulkan renderer or a maintained Zink-on-Mali stack matures.
+
 ## Sources
 
 BAR (game code & docs):
@@ -603,3 +795,28 @@ Zero-K:
 
 Measurement cautionary tale (windowed ≠ renderer):
 - https://github.com/akwiatkowski/recoil-metal/blob/main/docs/benchmark-m4.md
+
+BAR on Android feasibility (2026-12-08 research):
+- BAR download/system requirements & Mac notice (OpenGL 4.3, ARM
+  library): https://www.beyondallreason.info/download
+- macOS port (Zink→KosmicKrisp, ARM64 determinism PR #2819,
+  sync certification): https://github.com/benbreen/RecoilEngine-AppleSilicon
+  (docs/PORTING_PRINCIPLES.md, docs/SYNC_VALIDATION.md) and
+  https://github.com/ShadyNawara/RecoilEngine-MacOS
+- Vulkan backend proposals (#2852, #3137) and Metal hub (#936):
+  https://github.com/beyond-all-reason/RecoilEngine/issues/2852
+  https://github.com/beyond-all-reason/RecoilEngine/issues/3137
+  https://github.com/beyond-all-reason/RecoilEngine/issues/936
+- ARM64 support in Recoil 2026.07:
+  https://www.gamingonlinux.com/2026/07/impressive-grand-scale-rts-game-beyond-all-reason-gets-a-major-engine-upgrade-with-arm64-support/
+- Spring ARM/Android proposal (2015, streflop ARM gap):
+  https://springrts.com/wiki/Project_proposals
+- Mesa Zink feature requirements per GL version:
+  https://docs.mesa3d.org/drivers/zink.html
+- Zink/PanVK on Android Mali (feature gaps, experimental status):
+  https://github.com/ravindu644/Droidspaces-Mali
+  https://github.com/zenithblue-oss/panvk-kbase-android
+  https://github.com/alpha-liu-01/UTDeck/blob/main/docs/ut-deck/stage1.3-zink.md
+- Recoil build dependencies & ARM64 docker image:
+  https://recoilengine.org/development/building-without-docker
+  https://github.com/beyond-all-reason/RecoilEngine/blob/master/docker-build-v2/images/arm64-linux/build.sh

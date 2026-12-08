@@ -278,6 +278,16 @@ states its source commit, CI run, and SHA-256.
   TALogs on the identical zoomed-in protocol: compare worst
   `ffx_ms` (TA08: 98.8 ms) and construction FPS, and whether
   losing CPU lights/distortion on Android is visually OK.
+- Research 2026-12-08: "Can BAR be ported to Android?" added to
+  `research.md`. Verdict: not practical near-term — hard GL 4.3+
+  compat requirement (Android has GLES 3.x only; proven route is
+  Mesa Zink translation, which on Mali/PanVK is experimental and
+  feature-capped ~GL 3.1), lockstep determinism now solved
+  upstream for ARM64 (streflop NEON, PR #2819) but still needs
+  Bionic/libm parity certification on Android, plus lobby/input/
+  perf mountains (BAR min spec: GTX 960, 12 GB RAM, CPU-bound).
+  Revisit only if upstream ships a native Vulkan renderer or
+  Zink-on-Mali matures. OA remains the TA-on-phone vehicle.
   TA08 TALogs analyzed (FPS section): worst ffx 126.6→98.8 ms
   but light-pass composition itself is ~94 ms at sustained
   zoom≈3.3 construction. TA09 (in this push) adds an Android
