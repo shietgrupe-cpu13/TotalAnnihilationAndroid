@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA05` — the next nightly is
-  `TA06.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA06` — the next nightly is
+  `TA07.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -115,6 +115,18 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA04).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta05/TA05.apk
+- TA06 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta06`, source commit
+  `fab5bec3ecd619797c74ebb484d87eea05aa3cf4`, CI run 47988911985
+  attempt 2 (attempt 1 failed on Maven Central HTTP 429 during
+  dependency resolution, unrelated; re-run passed),
+  asset `TA06.apk` (versionCode 34), SHA-256
+  `821A542CD1B9275300A3A351E60322A4556045F618AA16C6B8A8C935110A02E9`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA05).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta06/TA06.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -199,6 +211,21 @@ states its source commit, CI run, and SHA-256.
   variance per run is suspected (no git-sha compile define found
   in CMake); investigate separately, builds still ~16–18 min.
   Awaiting TA05 TALogs on the identical protocol/zoom vs TA04.
+- Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
+  CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
+  failed on Maven Central HTTP 429 during dependency resolution —
+  infrastructure, unrelated; re-run passed in 19m15s). Artifact
+  SHA-256 `821A542C…02E9` matches the release asset digest;
+  apksigner confirms the identical persistent certificate
+  (versionCode 34), so it installs over TA05 in place. Published
+  as pre-release `android-nightly-2026.12.08-ta06` with asset
+  `TA06.apk`; the counter now stands at TA06, next is TA07.
+  TA04+TA05 TALogs were analyzed before this (see FPS section):
+  presenter is `present_full_match_layers`; TA05 prescale bypass
+  gave no construction improvement. Awaiting TA06 TALogs
+  (`fbuild/fstage/fexec/ffx`, `ecalls/eswitch`) — TA07 then
+  corrects build-vs-execute, whichever owns ~100 ms. ccache
+  still 0 hits cumulative (0/4984) in TA06 despite restores.
 - Checkpoint 2026-12-08 ~10:55 Manila: TA02 TALogs analyzed.
   Upload collapsed to ~3.3 ms flat; `present_phase_ms` (~95% of
   present) is the confirmed bound and tracks construction
