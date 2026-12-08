@@ -64,8 +64,8 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA16` — the next nightly is
-  `TA17.apk`. Update this line after every published nightly.
+- Counter: last published `TA##` is `TA17` — the next nightly is
+  `TA18.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
   `fea0f96270931e0f3f44024ed9e420ac62b162da`, CI run 47867574885,
@@ -228,6 +228,16 @@ states its source commit, CI run, and SHA-256.
   (verified identical with apksigner; installs over TA15).
   Direct APK:
   https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta16/TA16.apk
+- TA17 published 2026-12-08 (Manila): pre-release
+  `android-nightly-2026.12.08-ta17`, source commit
+  `6a46e28a9ff3953acf1b959840a236b7d09c921b`, CI run 48092190934,
+  asset `TA17.apk` (versionCode 50), SHA-256
+  `20161020D09E66F594A17D26ABA9A488D4C3272889E431DF00271E071C1F416A`,
+  signing-certificate SHA-256
+  `61:DF:DC:34:10:1E:D1:B9:AC:D9:A3:8F:80:63:AF:39:42:BF:79:32:B6:0A:E8:9A:C6:F1:EE:46:4C:76:18:D6`
+  (verified identical with apksigner; installs over TA16).
+  Direct APK:
+  https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/releases/download/android-nightly-2026.12.08-ta17/TA17.apk
 - The release title/notes keep the source commit, CI run link,
   signing-certificate fingerprint and SHA-256 alongside the file name,
   so the user can tell exactly which test build they installed.
@@ -610,6 +620,21 @@ states its source commit, CI run, and SHA-256.
   Android 85%), terrain list/segment caching + live scene-build
   sub-timers/caching (RA2 pattern), stmod emitter session.
   Counter: TA16 published, next TA17.
+- Checkpoint 2026-12-09 ~00:10 Manila: TA17 published and
+  verified (CI 48092190934 success after a watcher restart-
+  cancellation recovery: watcher relaunched read-only, run
+  itself was fine; SHA-256 `20161020…71C1F416A`, versionCode 50;
+  counter now TA17, next TA18). Also implemented and installed
+  the global watchdog supervisor (see global AGENTS.md
+  validation): stdlib-only Python daemon + Task Scheduler
+  Ensure task (every 5 min; ONLOGON creation denied non-
+  elevated), registry reconciliation with deduplicated pending
+  events, heartbeat/health/ensure/stop verified in isolated
+  tests (two defects found and fixed: pid_alive NameError,
+  stop race). TA17 registry entry pruned after publishing.
+  Next: user twists (Unlocked camera on) on TA17 for the
+  toggle check; TA18 = render-scale setting + terrain/live
+  scene caching (RA2 pattern).
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
