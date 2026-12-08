@@ -705,8 +705,8 @@ void Runtime::upload_rgb24_tiles(
         source.rgb.data(), rgb_pitch, source.width, source.height, gamma, draw_pool_.get()
     );
     if (&texture == &match_world_tex_) {
-        frame_draws_.upload_bands_changed = uploaded_bands;
-        frame_draws_.upload_bands_total =
+        last_upload_bands_changed_ = uploaded_bands;
+        last_upload_bands_total_ =
             platform::job_pool::bands_of_rows(source.height, xrgb_band_rows);
     }
 }
@@ -1011,6 +1011,8 @@ void Runtime::present_photo_world() {
 }
 
 void Runtime::present_match_layers() {
+    last_upload_bands_changed_ = 0;
+    last_upload_bands_total_ = 0;
     // A photo asked for as photo mode opened is taken once this present has
     // shown a photo-mode frame. The destructor runs on every return, and
     // not while a present error is leaving.
@@ -1190,6 +1192,8 @@ void Runtime::finish_match_layers(
     // A frame drawn again to be read back is read as the battlefield stands.
     if (accelerated_.reading_back)
         return;
+    phase_times_.present_draws += elapsed_since(present_start);
+    const auto finish_start = std::chrono::steady_clock::now();
     // The layers laid out 1:1 reach the display's pixels on a window at
     // native density: NEAREST, but in the accelerated tier at a density
     // that is not a whole number.
@@ -1226,10 +1230,13 @@ void Runtime::finish_match_layers(
         throw PresentError("injected present error");
     if (render_fault_due(RenderFaultPoint::float_state))
         std::fesetround(FE_TOWARDZERO);
+    const auto swap_start = std::chrono::steady_clock::now();
+    phase_times_.present_finish += elapsed_since(finish_start);
     if (!SDL_RenderPresent(sdl_.renderer))
         note_present_refused("SDL_RenderPresent");
     oa::base::float_precision::restore_program_float_control();
     phase_times_.present += elapsed_since(present_start);
+    phase_times_.present_swap += elapsed_since(swap_start);
     const auto present_ns = static_cast<uint64_t>(elapsed_since(upload_start));
     frame_pacing::note_frame_measure(frame_stats_, frame_pacing::FrameMeasure::present, present_ns);
     note_present_time(present_ns);

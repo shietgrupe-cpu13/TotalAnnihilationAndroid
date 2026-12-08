@@ -370,6 +370,8 @@ void Runtime::ensure_accelerated_match_textures() {
 }
 
 void Runtime::present_accelerated_match_layers(bool dialogs) {
+    last_upload_bands_changed_ = 0;
+    last_upload_bands_total_ = 0;
     auto& state = accelerated_;
     // The front end's prescale target is not kept during a match.
     state.screen_prescale.destroy();

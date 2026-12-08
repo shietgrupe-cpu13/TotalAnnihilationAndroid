@@ -224,6 +224,9 @@ int label_width(void* context, std::string_view text) {
 /// @param upload_bands_total world-upload bands in the last present's picture
 /// @param upload_total_ns the upload phase's accumulated time, nanoseconds
 /// @param present_phase_total_ns the present phase's accumulated time, nanoseconds
+/// @param present_draws_total_ns accumulated draws-within-present time, nanoseconds
+/// @param present_finish_total_ns accumulated finish-within-present time, nanoseconds
+/// @param present_swap_total_ns accumulated SDL_RenderPresent time, nanoseconds
 /// @param now_ns the steady clock, nanoseconds
 void log_frame_stats_second(
     const frame_pacing::FrameStatsWindow& window,
@@ -233,6 +236,9 @@ void log_frame_stats_second(
     uint32_t upload_bands_total,
     uint64_t upload_total_ns,
     uint64_t present_phase_total_ns,
+    uint64_t present_draws_total_ns,
+    uint64_t present_finish_total_ns,
+    uint64_t present_swap_total_ns,
     uint64_t now_ns
 ) {
     using MeasureSpread = frame_pacing::MeasureSpread;
@@ -260,25 +266,32 @@ void log_frame_stats_second(
         : static_cast<double>(frame.count) *
               static_cast<double>(frame_pacing::kNanosecondsPerSecond) /
               static_cast<double>(window.shown_span_ns);
-    // The upload and present phases are accumulated over the run, so this
-    // second's share is the delta since the last line, per shown frame.
-    // The first line has no delta to take.
+    // The phases are accumulated over the run, so this second's share is
+    // the delta since the last line, per shown frame. The first line has
+    // no delta to take.
     static uint64_t previous_upload_ns = 0;
     static uint64_t previous_present_phase_ns = 0;
+    static uint64_t previous_present_draws_ns = 0;
+    static uint64_t previous_present_finish_ns = 0;
+    static uint64_t previous_present_swap_ns = 0;
     static bool previous_phases_known = false;
-    double upload_ms = 0.0;
-    double present_phase_ms = 0.0;
-    if (previous_phases_known && frame.count != 0) {
-        if (upload_total_ns >= previous_upload_ns)
-            upload_ms = static_cast<double>(upload_total_ns - previous_upload_ns) / frame.count /
+    const auto phase_delta_ms = [&](uint64_t total_ns, uint64_t& previous_ns) {
+        double ms = 0.0;
+        if (previous_phases_known && frame.count != 0 && total_ns >= previous_ns)
+            ms = static_cast<double>(total_ns - previous_ns) / frame.count /
                 static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
-        if (present_phase_total_ns >= previous_present_phase_ns)
-            present_phase_ms =
-                static_cast<double>(present_phase_total_ns - previous_present_phase_ns) /
-                frame.count / static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
-    }
-    previous_upload_ns = upload_total_ns;
-    previous_present_phase_ns = present_phase_total_ns;
+        previous_ns = total_ns;
+        return ms;
+    };
+    const double upload_ms = phase_delta_ms(upload_total_ns, previous_upload_ns);
+    const double present_phase_ms =
+        phase_delta_ms(present_phase_total_ns, previous_present_phase_ns);
+    const double present_draws_ms =
+        phase_delta_ms(present_draws_total_ns, previous_present_draws_ns);
+    const double present_finish_ms =
+        phase_delta_ms(present_finish_total_ns, previous_present_finish_ns);
+    const double present_swap_ms =
+        phase_delta_ms(present_swap_total_ns, previous_present_swap_ns);
     previous_phases_known = true;
     std::cout << graphics_log_prefix << "frame stats t_ms="
               << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond << " fps="
@@ -288,6 +301,8 @@ void log_frame_stats_second(
               << '/' << max_ms(tick) << " draw_ms=" << mean_ms(draw) << '/' << max_ms(draw)
               << " present_ms=" << mean_ms(present) << '/' << max_ms(present)
               << " upload_ms=" << upload_ms << " present_phase_ms=" << present_phase_ms
+              << " pdraw_ms=" << present_draws_ms << " pfinish_ms=" << present_finish_ms
+              << " swap_ms=" << present_swap_ms
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles
               << " paced=" << notes.paced_frames_per_second << " units=" << notes.units << '\n'
@@ -322,17 +337,24 @@ void Runtime::begin_loop_frame() {
     const bool second_rolled = roll_frame_stats(frame_stats_, now);
     std::ignore = second_rolled;
 #if defined(__ANDROID__)
-    if (second_rolled && match_)
+    if (second_rolled && match_) {
+        const auto phase_total = [](int64_t total_ns) {
+            return total_ns > 0 ? static_cast<uint64_t>(total_ns) : uint64_t{0};
+        };
         log_frame_stats_second(
             frame_stats_,
             frame_stats_notes(),
             frame_draws_.nano_particles,
-            frame_draws_.upload_bands_changed,
-            frame_draws_.upload_bands_total,
-            phase_times_.upload > 0 ? static_cast<uint64_t>(phase_times_.upload) : 0,
-            phase_times_.present > 0 ? static_cast<uint64_t>(phase_times_.present) : 0,
+            last_upload_bands_changed_,
+            last_upload_bands_total_,
+            phase_total(phase_times_.upload),
+            phase_total(phase_times_.present),
+            phase_total(phase_times_.present_draws),
+            phase_total(phase_times_.present_finish),
+            phase_total(phase_times_.present_swap),
             now
         );
+    }
 #endif
     // A gap of a second or more (the loop waited for the window's focus) is
     // no frame's time.

@@ -24570,9 +24570,18 @@ class Runtime final : public menu::Host,
         int64_t hud = 0;
         int64_t upload = 0;
         int64_t present = 0;
+        int64_t present_draws = 0;  // within present: the layer draws before finish
+        int64_t present_finish = 0; // within present: touch/placed/OA layers to the swap
+        int64_t present_swap = 0;   // within present: SDL_RenderPresent itself
     };
 
     PhaseTimes phase_times_{};
+
+    /// The world texture upload of the last match present: bands uploaded
+    /// of the picture's bands. Kept outside the per-frame draw counts,
+    /// which are reset between the present and the next statistics roll.
+    uint32_t last_upload_bands_changed_{};
+    uint32_t last_upload_bands_total_{};
 
     // Frame pacing, the fraction of a tick each frame shows, and the frame
     // statistics of "+stats" (runtime_frame_stats.cpp, frame_pacing.hpp).

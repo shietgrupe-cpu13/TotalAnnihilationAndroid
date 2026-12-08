@@ -143,20 +143,27 @@ states its source commit, CI run, and SHA-256.
   (versionCode 29), so it installs over TA01 in place. Published as
   pre-release `android-nightly-2026.12.08-ta02` with asset
   `TA02.apk`; the `TA##` counter now stands at TA02, next is TA03.
-- Awaiting the user: install TA02 as an in-place update exactly like
-  TA01, repeat the construction protocol (commander + several
-  builders constructing/repairing ~2 min, then a large battle) and
-  share TALogs. Fetch via rclone `gdrive:TALogs`; read the new
-  `upload_ms`, `present_phase_ms`, `up_bands=` fields. If
-  construction seconds stay slow while `up_bands` is low, the swap /
-  present phase is the next target.
+- Checkpoint 2026-12-08 ~10:55 Manila: TA02 TALogs analyzed.
+  Upload collapsed to ~3.3 ms flat; `present_phase_ms` (~95% of
+  present) is the confirmed bound and tracks construction
+  (corr 0.797). `research.md` (BAR/Recoil optimization survey,
+  mapped to our candidates) added at repo root. TA03 (in this
+  push) splits present into `pdraw_ms`/`pfinish_ms`/`swap_ms`
+  and fixes the `up_bands=` recording; diagnostics only.
+- Awaiting the user: install TA03 when published as an in-place
+  update, repeat the construction protocol (commander + several
+  builders constructing/repairing ~2 min, then a large battle)
+  and share TALogs. Fetch via rclone `gdrive:TALogs`; segment the
+  appended native log by its per-process header; read
+  `pdraw_ms`, `pfinish_ms`, `swap_ms`, `up_bands=` — the
+  construction-second owner names the next optimization.
 - Earlier baseline corrected: first device measurement (build 27 /
   `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
   true engine FPS was never measured. Full 3D still falls back
   in-match — TA01's error line shows the explicit-Vulkan retry is
   refused by the driver hint, so a different device-creation
   approach is needed there. No FPS improvement has been measured or
-  claimed yet; TA02's TALogs are the first real before/after.
+  claimed yet; TA02 upload is fixed but present_phase now bounds.
 - Next measurements wanted: construction/repair-heavy play and a
   large battle (100+ units); Full 3D vs Legacy 3D once the
   turned-view device works on Android.
@@ -363,6 +370,41 @@ first, then 60 where the device allows — with no fabricated numbers.
   and the Java with javac; CI is authoritative. Success criterion
   on the next TALogs: `upload_ms` collapses and construction-second
   FPS rises; if not, `present_phase_ms` names the next suspect.
+- **TA02 device measurement** (TALogs via rclone `gdrive:TALogs`,
+  2026-12-08 10:46 Manila; build 29 / `d902a0e4`; game session
+  10:42:31–10:46:30, Canal Crossing match ~217 s at zoom 0.49,
+  busiest frame 98 508 vertices, units drawn max 8):
+  - **Upload collapsed; it was never the dominant cost.**
+    `upload_ms` mean 3.30 ms, flat vs construction
+    (corr(nano, upload) = −0.05). Dirty-band upload works.
+  - **`present_phase_ms` is ~95% of present and is the bound:**
+    72.7 ms mean over active seconds; 34.1 ms at `nano=0`
+    (20.0 FPS) vs 132.4 ms at `nano>=150` (6.8 FPS);
+    corr(nano, present_phase) = 0.797, corr(nano, draw) = −0.13,
+    tick 0.40 ms, draw ~11 ms flat. Overall FPS ~14.4 avg — no
+    improvement vs TA01, as expected once upload is excluded.
+  - `up_bands=` logged `0/0` all session (recording bug: the
+    per-frame band counts were reset between present and the
+    statistics roll). The PSS-only recorder and corrected report
+    heading worked as intended (`perf.log` appended new-format
+    windows; PSS ~838–1017 MB in match). Native log file is
+    appended across sessions (TA01 + TA02 in one file, new header
+    per process) — segment by header/format when analyzing.
+  - Research into BAR/Recoil optimization is recorded in
+    `research.md` (repo root): presets/budgets, `MaxNanoParticles`,
+    potato detection, ROAM, icon LOD, CUS GL4 batching, half-res
+    distortion with skip-when-empty, profilers read back
+    non-blockingly — mapped to our candidates in priority order.
+- **TA03 changes (this push):** split `present_phase_ms` into
+  `pdraw_ms` (layer draws before finish), `pfinish_ms`
+  (touch/placed/OA/cursor/capture to the swap) and `swap_ms`
+  (`SDL_RenderPresent` itself) via new accumulated phase times in
+  `finish_match_layers`; fixed `up_bands=` recording with
+  persistent members reset at match-present entry (magnified
+  presents honestly log `0/0`). Diagnostics only — no behavior
+  change. Touched files syntax-checked with the NDK clang; CI is
+  authoritative. Next TALogs read: which sub-phase owns the
+  ~130 ms construction-second present.
 
 ## TALogs issues addressed
 
