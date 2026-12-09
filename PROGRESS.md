@@ -706,6 +706,18 @@ states its source commit, CI run, and SHA-256.
   zoom 0.5 and four for shadow sprites. Next: CI build TA19,
   verify, publish, then TA19 TALogs to confirm pdraw and
   fbterr/stspr/stwt drops. Counter: TA18 published, next TA19.
+- Checkpoint 2026-12-09 ~02:05 Manila: TA19 published and verified.
+  CI run 48213380008 for `6fc6b9f5` succeeded; artifact
+  SHA-256 `C65E0599AA72DA48E5A91C411E39BBB4687FAF7A56C36FC0E145099AEFCFAECA`
+  matches the release asset digest; apksigner confirms the
+  identical persistent certificate (versionCode 52), so it
+  installs over TA18 in place. Published as pre-release
+  `android-nightly-2026.12.08-ta19` and, per the new rolling
+  nightly policy, the permanent `nightly` prerelease now holds the
+  same APK. Counter now TA19, next TA20. Awaiting TA19 TALogs:
+  far-zoom FPS and present/pdraw (moved target at display density,
+  no shifted pass), static hold (`fbterr` near zero on repeats),
+  no-sea map (`stwt` 0), and normal zoomed-in play.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
