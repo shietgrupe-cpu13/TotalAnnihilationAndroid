@@ -783,6 +783,17 @@ states its source commit, CI run, and SHA-256.
   preserved. No batching reorder was attempted (painter order
   cannot be proven safe by depth buckets alone). No device
   attached: FPS/presentation gates UNVERIFIED.
+- Checkpoint 2026-12-09 ~15:45 Manila: TA22 published and verified.
+  CI run 48250646305 for `ca134955` succeeded; artifact SHA-256
+  `39680120586FC66F7818B910C769826A1D1B51238078324FB90A5282FF33C640`
+  matches the release asset digest; apksigner confirms the
+  identical persistent certificate (versionCode 55), so it
+  installs over TA21 in place. Published as pre-release
+  `android-nightly-2026.12.09-ta22`; the permanent `nightly`
+  prerelease now holds the same APK and targets `ca134955`.
+  Counter now TA22, next TA23. Awaiting TA22 TALogs: `ssmiss`
+  (page lookups) and `ssfogp` (fog pieces) split stspr, which
+  decides the TA23 batch (batching/LOD vs fog geometry).
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
