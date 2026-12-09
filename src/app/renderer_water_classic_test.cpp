@@ -903,8 +903,11 @@ int main(int argc, char** argv) {
             card::CardFrame foam;
             renderer_water_classic::surface(foam, shore);
             const auto shown = [&](float extent) { return std::floor(extent / zoom / 16); };
+            // The squares drawn, six indices each: the measure of foam
+            // coverage. It does not depend on whether corners shared
+            // between cells reuse one vertex or each keep a copy.
             OA_CHECK(
-                foam.vertices.size() / 4 >=
+                foam.indices.size() / 6 >=
                 std::size_t(std::floor(shown(1920) / 16) * 2 * shown(1080))
             );
             OA_CHECK(card::check_frame(foam).empty());

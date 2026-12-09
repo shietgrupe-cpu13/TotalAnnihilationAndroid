@@ -1269,12 +1269,22 @@ Cover greyed_cover(
     const auto add_box = [&](int32_t map_x, int32_t map_z, int32_t width, int32_t height) {
         const auto [box_left, box_right] = placed_edges(placement, true, map_x, width);
         const auto [box_top, box_bottom] = placed_edges(placement, false, map_z, height);
+        // A box the sprite does not reach is cut away whole: skip it before
+        // its corners are even written.
+        if (box_right <= left || box_left >= right || box_bottom <= top || box_top >= bottom)
+            return;
         CoverPiece piece;
         piece.points[0] = {box_left, box_top, 1.0F};
         piece.points[1] = {box_right, box_top, 1.0F};
         piece.points[2] = {box_right, box_bottom, 1.0F};
         piece.points[3] = {box_left, box_bottom, 1.0F};
         piece.count = 4;
+        // Wholly inside the sprite: the clip would keep every corner, so it
+        // is skipped.
+        if (box_left >= left && box_right <= right && box_top >= top && box_bottom <= bottom) {
+            pieces.push_back(piece);
+            return;
+        }
         cut_piece(piece, left, top, right, bottom);
         if (piece.count >= 3)
             pieces.push_back(piece);

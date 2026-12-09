@@ -435,7 +435,27 @@ void surface(card::CardFrame& frame, const Inputs& in) {
         std::array<float, 3> colour{};
     };
 
-    std::vector<FoamCorner> corners(std::size_t(across + 1) * std::size_t(across + 1));
+    // The pass runs every frame with buffers sized to the visible map; they
+    // are kept between calls and only resized, since every one is rewritten
+    // before it is read (the known flags are the exception, cleared below).
+    struct Scratch {
+        std::vector<FoamCorner> corners;
+        std::vector<float> depths;
+        std::vector<FoamCorner> above;
+        std::vector<uint8_t> above_known;
+        std::vector<FoamCorner> below;
+        std::vector<uint8_t> below_known;
+        std::vector<FoamCorner> left_edge;
+        std::vector<card::Index> above_vertex;
+        std::vector<uint8_t> above_vertex_known;
+        std::vector<card::Index> below_vertex;
+        std::vector<uint8_t> below_vertex_known;
+        std::vector<card::Index> left_vertex;
+        std::vector<card::Index> corner_vertices;
+    };
+    static thread_local Scratch scratch;
+    auto& corners = scratch.corners;
+    corners.resize(std::size_t(across + 1) * std::size_t(across + 1));
     const std::array<float, 3> plain_foam{
         renderer_water_appearance::foam_red,
         renderer_water_appearance::foam_green,
@@ -448,7 +468,8 @@ void surface(card::CardFrame& frame, const Inputs& in) {
     const int map_width = int(in.map->attribute_width);
     const int map_height = int(in.map->attribute_height);
     const int depths_across = right - left + 2;
-    std::vector<float> depths(
+    auto& depths = scratch.depths;
+    depths.resize(
         in.coast > 0
             ? std::size_t(std::max(0, depths_across)) * std::size_t(std::max(0, bottom - top + 2))
             : 0
@@ -478,13 +499,32 @@ void surface(card::CardFrame& frame, const Inputs& in) {
     // sampled colour either way, so the whole corner value is reused.
     const std::size_t corner_columns =
         std::size_t(std::max(0, right - left)) * std::size_t(across) + 1;
-    std::vector<FoamCorner> above(corner_columns);
-    std::vector<uint8_t> above_known(corner_columns, 0);
-    std::vector<FoamCorner> below(corner_columns);
-    std::vector<uint8_t> below_known(corner_columns, 0);
-    std::vector<FoamCorner> left_edge(std::size_t(across) + 1);
+    auto& above = scratch.above;
+    above.resize(corner_columns);
+    auto& above_known = scratch.above_known;
+    above_known.assign(corner_columns, 0);
+    auto& below = scratch.below;
+    below.resize(corner_columns);
+    auto& below_known = scratch.below_known;
+    below_known.assign(corner_columns, 0);
+    auto& left_edge = scratch.left_edge;
+    left_edge.resize(std::size_t(across) + 1);
     bool left_known = false;
     int32_t left_of = -1;
+    auto& above_vertex = scratch.above_vertex;
+    above_vertex.resize(corner_columns);
+    auto& above_vertex_known = scratch.above_vertex_known;
+    above_vertex_known.assign(corner_columns, 0);
+    auto& below_vertex = scratch.below_vertex;
+    below_vertex.resize(corner_columns);
+    auto& below_vertex_known = scratch.below_vertex_known;
+    below_vertex_known.assign(corner_columns, 0);
+    auto& left_vertex = scratch.left_vertex;
+    left_vertex.resize(std::size_t(across) + 1);
+    bool left_vertex_known = false;
+    int32_t left_vertex_of = -1;
+    auto& corner_vertices = scratch.corner_vertices;
+    corner_vertices.resize(std::size_t(across + 1) * std::size_t(across + 1));
     std::size_t foam_cells = 0;
     for (int row = top; row < bottom && in.coast > 0; ++row) {
         for (int col = left; col < right && foam_cells < maximum_foam_cells; ++col) {
@@ -518,34 +558,41 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                     } else {
                         const float px = x + float(along * spacing);
                         const float pz = z + float(down * spacing);
-                        const float corner_depth = smooth_depth(in, px, pz);
+                        // Asked first: a corner the view does not show draws
+                        // nothing, so the depth spline, the wave, the fetch and
+                        // the foam would only be thrown away. Its colour is
+                        // never read either, since no kept square takes it.
                         corner.shown = in.visible && in.visible(px, pz - sea * 0.5F);
-                        const float fetch =
-                            in.water_surface ? in.water_surface->smooth_fetch(px, pz) : 0.25F;
-                        corner.alpha =
-                            corner.shown
-                                ? renderer_water_surface::foam_alpha(
-                                      renderer_water_surface::foam_cover(
-                                          corner_depth,
-                                          corner_depth > 0 ? wave_depth(in, px, pz)
-                                                           : corner_depth,
-                                          float(in.seconds)
-                                      ),
-                                      in.coast,
-                                      fetch,
-                                      in.wind.strength
-                                  ) * detail(in)
-                                : 0;
-                        const float tx = float(along) / float(across);
-                        const float tz = float(down) / float(across);
-                        for (std::size_t channel = 0; channel < corner.colour.size(); ++channel) {
-                            const float upper =
-                                cell_colour[0][channel] +
-                                (cell_colour[1][channel] - cell_colour[0][channel]) * tx;
-                            const float lower =
-                                cell_colour[2][channel] +
-                                (cell_colour[3][channel] - cell_colour[2][channel]) * tx;
-                            corner.colour[channel] = upper + (lower - upper) * tz;
+                        if (!corner.shown) {
+                            corner.alpha = 0;
+                            corner.colour = {};
+                        } else {
+                            const float corner_depth = smooth_depth(in, px, pz);
+                            const float fetch =
+                                in.water_surface ? in.water_surface->smooth_fetch(px, pz) : 0.25F;
+                            corner.alpha = renderer_water_surface::foam_alpha(
+                                               renderer_water_surface::foam_cover(
+                                                   corner_depth,
+                                                   corner_depth > 0 ? wave_depth(in, px, pz)
+                                                                    : corner_depth,
+                                                   float(in.seconds)
+                                               ),
+                                               in.coast,
+                                               fetch,
+                                               in.wind.strength
+                                           ) * detail(in);
+                            const float tx = float(along) / float(across);
+                            const float tz = float(down) / float(across);
+                            for (std::size_t channel = 0; channel < corner.colour.size();
+                                 ++channel) {
+                                const float upper =
+                                    cell_colour[0][channel] +
+                                    (cell_colour[1][channel] - cell_colour[0][channel]) * tx;
+                                const float lower =
+                                    cell_colour[2][channel] +
+                                    (cell_colour[3][channel] - cell_colour[2][channel]) * tx;
+                                corner.colour[channel] = upper + (lower - upper) * tz;
+                            }
                         }
                         if (down == 0) {
                             above[gx] = corner;
@@ -565,21 +612,48 @@ void surface(card::CardFrame& frame, const Inputs& in) {
             if (most < 0.002F)
                 continue;
             ++foam_cells;
-            const auto first = static_cast<card::Index>(frame.vertices.size());
+            // The same sharing for the vertices: a corner's vertex is
+            // appended once and both cells' squares index it, where each cell
+            // used to append its own copy of the shared corners.
             for (int down = 0; down <= across; ++down)
                 for (int along = 0; along <= across; ++along) {
-                    const auto point = drawn_point(
-                        in,
-                        screen(
-                            in, x + float(along * spacing), z + float(down * spacing) - sea * 0.5F
-                        )
-                    );
-                    const auto& corner = corners[std::size_t(down) * (across + 1) + along];
-                    const card::Colour colour{
-                        corner.colour[0], corner.colour[1], corner.colour[2], corner.alpha
-                    };
-                    frame.vertices.push_back({point[0], point[1], colour, 0, 0});
+                    const std::size_t at = std::size_t(down) * (across + 1) + along;
+                    const std::size_t gx = std::size_t(col - left) * std::size_t(across) + along;
+                    card::Index index;
+                    if (along == 0 && left_vertex_known && left_vertex_of == col) {
+                        index = left_vertex[std::size_t(down)];
+                    } else if (down == 0 && above_vertex_known[gx]) {
+                        index = above_vertex[gx];
+                    } else {
+                        const auto point = drawn_point(
+                            in,
+                            screen(
+                                in,
+                                x + float(along * spacing),
+                                z + float(down * spacing) - sea * 0.5F
+                            )
+                        );
+                        const auto& corner = corners[at];
+                        const card::Colour colour{
+                            corner.colour[0], corner.colour[1], corner.colour[2], corner.alpha
+                        };
+                        index = static_cast<card::Index>(frame.vertices.size());
+                        frame.vertices.push_back({point[0], point[1], colour, 0, 0});
+                    }
+                    corner_vertices[at] = index;
+                    if (down == 0) {
+                        above_vertex[gx] = index;
+                        above_vertex_known[gx] = 1;
+                    }
+                    if (along == across)
+                        left_vertex[std::size_t(down)] = index;
+                    if (down == across) {
+                        below_vertex[gx] = index;
+                        below_vertex_known[gx] = 1;
+                    }
                 }
+            left_vertex_known = true;
+            left_vertex_of = col;
             for (int down = 0; down < across; ++down)
                 for (int along = 0; along < across; ++along) {
                     const auto corner = [&](int a, int b) {
@@ -599,12 +673,15 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                         continue;
                     constexpr std::array<std::size_t, 6> triangles{0, 1, 2, 0, 2, 3};
                     for (const std::size_t k : triangles)
-                        frame.indices.push_back(first + static_cast<card::Index>(square[k]));
+                        frame.indices.push_back(corner_vertices[square[k]]);
                 }
         }
         above.swap(below);
         std::fill(below_known.begin(), below_known.end(), 0);
+        above_vertex.swap(below_vertex);
+        std::fill(below_vertex_known.begin(), below_vertex_known.end(), 0);
         left_known = false;
+        left_vertex_known = false;
     }
     // Local impacts leave expanding, shallow rings; every segment is clipped
     // conservatively to visible water, never to a unit's current visibility alone.
