@@ -52,7 +52,7 @@ public final class FrameStatsCsvTest {
     }
 
     @Test
-    public void noFrameLinesStillWritesAHeader() {
+    public void noFrameLinesWritesNothing() {
         assertEquals("", FrameStatsCsv.frameStats(new ArrayList<>()));
     }
 

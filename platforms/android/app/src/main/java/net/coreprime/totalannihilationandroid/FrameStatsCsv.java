@@ -89,6 +89,10 @@ public final class FrameStatsCsv {
             }
         }
         List<String> header = new ArrayList<>(columns.keySet());
+        if (header.isEmpty()) {
+            // No frame line: an empty file rather than a lone newline.
+            return "";
+        }
         StringBuilder out = new StringBuilder();
         out.append(String.join(",", header)).append('\n');
         for (Map<String, String> row : rows) {
