@@ -881,6 +881,34 @@ states its source commit, CI run, and SHA-256.
   in `029ff707` (an empty log writes an empty CSV, not a newline).
   Counter now TA25, next TA26. FPS gates UNVERIFIED; TA26 waits for a
   TA25 diagnostics ZIP with the CSV.
+- Checkpoint 2026-12-09 ~20:10 Manila: TA25 TALogs analyzed from the
+  new `frame-stats.csv` (build 59, Poco X7 Pro, Mali-G720): with the
+  phone's game mode and multithreaded rendering on, near zoom reached
+  28.5 FPS median (stmod 13.7 ms, bodies 13.2) at the same ecalls
+  (163), triangles/frame (~14,000) and model batches/frame (57) as the
+  earlier 17.6 FPS run - a real throughput gain, not a scene change.
+  Zoom 100 also rose (7.9 -> 28.2 FPS). Remaining: far ~9 FPS with
+  ~850 batches/frame, and mid over water 44.6 ms of water stage
+  (41.6 surface). Within the TA25 session, `stmod` tracks model
+  batches/frame (r=0.80), not triangles/frame (r=-0.63); `stspr`
+  tracks sprite batches/frame (r=0.95); the executor merges nothing
+  (`emerge` ~0); per frame at near there are ~100 blend changes.
+- Checkpoint 2026-12-09 ~20:30 Manila: TA26 implemented, host-tested
+  and published (`50350f73`, CI run 48360229034, versionCode 60,
+  SHA-256 `D4974522FC002278393A35348AF9B248DE9C331FBE13FD23C41AED4FB11770D9`,
+  same persistent certificate). Five exact fixes: (1) water surface
+  asks visibility first and skips depth/wave/fetch/foam for corners the
+  view does not show; (2) it appends one vertex per shared corner and
+  indexes every cell's squares to it (the rolling corner cache now
+  carries vertex indices too); (3) its buffers live in a thread-local
+  scratch and are resized, not allocated and zero-filled per frame;
+  (4) fog cover rejects a shape box outside the sprite before writing
+  corners; (5) fog cover skips clipping for a box wholly inside the
+  sprite. `oa-app-water-classic-test` and `oa-app-full-fog-test` pass
+  (the water test now asserts drawn squares, indices/6, since vertex
+  sharing lowers the old vertex-count proxy). Counter now TA26, next
+  TA27. FPS gates UNVERIFIED; await TA26 TALogs (mid over water, far,
+  near base) to measure the water vertex work.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
