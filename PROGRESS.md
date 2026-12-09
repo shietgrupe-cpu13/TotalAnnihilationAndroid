@@ -856,6 +856,31 @@ states its source commit, CI run, and SHA-256.
   `oa-app-full-fog-test` pass on the host build. Counter now TA24,
   next TA25. Awaiting TA24 TALogs (far, mid over water, near base);
   FPS gates stay UNVERIFIED without a device.
+- Checkpoint 2026-12-09 ~19:05 Manila: TA24 TALogs analyzed (build
+  57, Full 3D session at 13:17 UTC, Mali-G720 MC7, n=39): far 5.4
+  FPS (stspr 25.8, ecalls 1,015/frame, ssfogp 2,400-4,000/frame at
+  that FPS), mid 7.9 (stwt 22.7 = surface 20.6 + objects 2.1),
+  zoom 100 18.3 (stmod 20.1), near 17.2 (stmod 22.0 = bodies 21.2 +
+  shadows 0.8; smbatch ~56/frame). swap_ms ~1.0, so still CPU-bound.
+  The TA24 water corner cache showed no field drop against TA23
+  (19.7 ms, different scene): provably less work, not yet proven to
+  move stwts. The model stage is now clearly body emission, not
+  shadows, and far zoom is draw/emission bound.
+- Checkpoint 2026-12-09 ~19:20 Manila: TA25 implemented, tested and
+  published (`029ff707`, CI run 48316949090, versionCode 59,
+  SHA-256 `E783DB07C3F28C75451EDF01E2045AD1C302CEF407BF47E07AA9BBCD38933331`,
+  same persistent certificate). Profiling diagnostics: every
+  diagnostics ZIP now carries `frame-stats.csv` (a row a second,
+  mean/max pairs split, a session column, a stable union header so
+  older builds' missing fields stay empty) and `perf.csv` (PSS
+  samples), built by the launcher's FrameStatsCsv from
+  native-log.txt/native-log-prev.txt and perf.log. Frame stats also
+  log the executor's `etris`, `emerge`, `eclip`, `eblend`, `esamp`,
+  which decide whether the near model cost is strip triangle volume
+  or draw overhead. Launcher unit tests pass after the empty-log fix
+  in `029ff707` (an empty log writes an empty CSV, not a newline).
+  Counter now TA25, next TA26. FPS gates UNVERIFIED; TA26 waits for a
+  TA25 diagnostics ZIP with the CSV.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
