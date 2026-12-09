@@ -718,6 +718,23 @@ states its source commit, CI run, and SHA-256.
   far-zoom FPS and present/pdraw (moved target at display density,
   no shifted pass), static hold (`fbterr` near zero on repeats),
   no-sea map (`stwt` 0), and normal zoomed-in play.
+- Checkpoint 2026-12-09 ~04:30 Manila: TA20 implemented from the
+  TA19 TALogs (far zoom ~7.5 FPS, present 97 ms, pdraw 85 ms,
+  fstage 47 with stemit 47/stspr 28/stmod 11, fbuild 23 with
+  fbterr 14): (1) terrain LOD for the moved target is a pure
+  helper `plan_moved_terrain_draw(zoom, target_factor)` that reads
+  the target's real texel zoom (a denser target no longer pushes
+  the rule past one and loses the mosaics); regression tests cover
+  several zooms and target densities; (2) the terrain segment
+  cache fills only when a view repeats again, so camera movement
+  does no geometry copies, and `fbc_hit/fbc_miss/fbc_kb` now
+  report its use per second; (3) the sprite stage keeps every cell
+  resolved in a frame (opaque and greyed tables, cleared on page
+  eviction), so repeated feature/effect frames stop re-entering
+  the page lookup. TA19's far-zoom target density, dropped
+  shifted-target pass, water-stage skip and sprite/shadow LOD are
+  kept. No device attached: no FPS claim; next TALogs compares
+  TA18/TA19/TA20 at the same views.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +

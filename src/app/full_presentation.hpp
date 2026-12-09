@@ -510,6 +510,11 @@ struct Runtime::FullPresentation {
     std::vector<card::Vertex> terrain_cache_vertices{};
     std::vector<card::Index> terrain_cache_indices{};
     uint32_t terrain_cache_quads{};
+    /// The segment cache's use since the run began: a replay (hit), a
+    /// rebuild (miss), and the bytes copied into or out of the cache.
+    uint64_t terrain_cache_hits{};
+    uint64_t terrain_cache_misses{};
+    uint64_t terrain_cache_copied_bytes{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

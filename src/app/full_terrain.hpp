@@ -72,6 +72,20 @@ inline constexpr uint8_t far_level = 1;
 /// @return the plan
 [[nodiscard]] TerrainDrawPlan plan_terrain_draw(float zoom, bool pixel_art_sampling) noexcept;
 
+/// How the Full tier draws the terrain into the zoomed-out target.
+///
+/// The target holds target_factor texels a layout pixel, so a map pixel
+/// covers zoom times target_factor of its texels; the level rule reads that
+/// as its zoom, capped at one (the target's texel is then a map pixel or
+/// larger, and level 0 alone serves). A denser target must not turn a
+/// minified view into level 0 tiles by pushing the rule past one.
+///
+/// @param zoom window pixels per map pixel, below one
+/// @param target_factor texture texels per layout pixel of the target
+/// @return the plan, its passes LINEAR as the moved target draws them
+[[nodiscard]] TerrainDrawPlan
+plan_moved_terrain_draw(float zoom, uint32_t target_factor) noexcept;
+
 /// Where a view of the map lands in a target and at what scale.
 struct TerrainView {
     int32_t camera_x{}; ///< map pixel at the view's left edge; below 0 left of the map

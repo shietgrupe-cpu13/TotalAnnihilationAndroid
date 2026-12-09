@@ -430,6 +430,13 @@ struct SpriteFrame::Impl {
     gpu::DrawMode cell_cache_mode{gpu::DrawMode::opaque};
     uint64_t cell_cache_evictions{};
     std::optional<Cell> cell_cache{};
+    /// Every cell resolved this frame by frame key, one table for the
+    /// opaque pass and one for the greyed: features and effects repeat one
+    /// frame many times over, and each repeat would otherwise re-enter the
+    /// pages' lookup. Cleared whenever a page is evicted, for the reason
+    /// above.
+    std::unordered_map<uint64_t, Cell> cell_cells{};
+    std::unordered_map<uint64_t, Cell> cell_greyed{};
 
     /// Readies the frame's emission.
     ///
@@ -535,11 +542,24 @@ struct SpriteFrame::Impl {
         const auto mode = greyed ? gpu::DrawMode::greyed : gpu::DrawMode::opaque;
         const uint64_t key = frame_key(sprite.frame, decoded_from);
         const auto cell = [&](gpu::DrawMode drawn) -> std::optional<Cell> {
+            const uint64_t evictions = pages.statistics().evictions;
+            if (evictions != cell_cache_evictions) {
+                cell_cells.clear();
+                cell_greyed.clear();
+                cell_cache.reset();
+                cell_cache_evictions = evictions;
+            }
             if (cell_cache.has_value() && cell_cache_key == key &&
-                cell_cache_mode == drawn &&
-                pages.statistics().evictions == cell_cache_evictions)
+                cell_cache_mode == drawn)
                 return cell_cache;
             cell_cache.reset();
+            auto& table = drawn == gpu::DrawMode::greyed ? cell_greyed : cell_cells;
+            if (const auto held = table.find(key); held != table.end()) {
+                cell_cache = held->second;
+                cell_cache_key = key;
+                cell_cache_mode = drawn;
+                return cell_cache;
+            }
             const gpu::FrameResult found = pages.frame(key, drawn, *sprite.frame);
             if (found.status != gpu::FrameStatus::ok)
                 return std::nullopt;
@@ -556,9 +576,9 @@ struct SpriteFrame::Impl {
                 static_cast<float>(rect.x + rect.width) / size,
                 static_cast<float>(rect.y + rect.height) / size,
             };
+            table.emplace(key, *cell_cache);
             cell_cache_key = key;
             cell_cache_mode = drawn;
-            cell_cache_evictions = pages.statistics().evictions;
             return cell_cache;
         };
         const std::optional<Cell> drawn = cell(mode);

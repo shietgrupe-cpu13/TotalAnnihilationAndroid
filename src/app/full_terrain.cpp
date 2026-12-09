@@ -73,6 +73,11 @@ TerrainDrawPlan plan_terrain_draw(float zoom, bool pixel_art_sampling) noexcept 
     return plan;
 }
 
+TerrainDrawPlan plan_moved_terrain_draw(float zoom, uint32_t target_factor) noexcept {
+    const float texel_zoom = zoom * static_cast<float>(target_factor);
+    return plan_terrain_draw(std::min(texel_zoom, 1.0F), false);
+}
+
 TileRange visible_tiles(const gw::TerrainAtlas& atlas, const TerrainView& view) noexcept {
     TileRange range;
     if (atlas.grid_width == 0 || atlas.grid_height == 0 || !(view.scale > 0.0F))

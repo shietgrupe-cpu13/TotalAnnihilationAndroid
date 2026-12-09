@@ -279,6 +279,9 @@ void log_frame_stats_second(
     uint64_t full_stage_sprite_total_ns,
     uint64_t full_stage_model_total_ns,
     uint64_t full_stage_water_total_ns,
+    uint64_t terrain_cache_hits,
+    uint64_t terrain_cache_misses,
+    uint64_t terrain_cache_copied_bytes,
     bool enhanced_mode,
     bool lighter_far_units,
     int asked_renderer,
@@ -338,6 +341,9 @@ void log_frame_stats_second(
     static uint64_t previous_full_stage_sprite_ns = 0;
     static uint64_t previous_full_stage_model_ns = 0;
     static uint64_t previous_full_stage_water_ns = 0;
+    static uint64_t previous_terrain_cache_hits = 0;
+    static uint64_t previous_terrain_cache_misses = 0;
+    static uint64_t previous_terrain_cache_copied_bytes = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
@@ -387,6 +393,17 @@ void log_frame_stats_second(
         phase_delta_ms(full_stage_model_total_ns, previous_full_stage_model_ns);
     const double full_stage_water_ms =
         phase_delta_ms(full_stage_water_total_ns, previous_full_stage_water_ns);
+    const auto counter_delta = [&](uint64_t total, uint64_t& previous) {
+        const uint64_t delta = previous_phases_known && total >= previous ? total - previous : 0;
+        previous = total;
+        return delta;
+    };
+    const uint64_t terrain_cache_hit_count =
+        counter_delta(terrain_cache_hits, previous_terrain_cache_hits);
+    const uint64_t terrain_cache_miss_count =
+        counter_delta(terrain_cache_misses, previous_terrain_cache_misses);
+    const uint64_t terrain_cache_copied_kib =
+        counter_delta(terrain_cache_copied_bytes, previous_terrain_cache_copied_bytes) / 1024U;
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -413,6 +430,9 @@ void log_frame_stats_second(
               << " fexec_ms=" << full_exec_ms << " ffx_ms=" << full_effects_ms
               << " fbterr_ms=" << full_build_terrain_ms << " fbfog_ms=" << full_build_fog_ms
               << " fbmov_ms=" << full_build_moved_ms << " fbworld_ms=" << full_build_world_ms
+              << " fbc_hit=" << terrain_cache_hit_count
+              << " fbc_miss=" << terrain_cache_miss_count
+              << " fbc_kb=" << terrain_cache_copied_kib
               << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
               << " stupl_ms=" << full_stage_upload_ms
               << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
@@ -486,6 +506,9 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_sprite),
             phase_total(phase_times_.full_stage_model),
             phase_total(phase_times_.full_stage_water),
+            full_ ? full_->terrain_cache_hits : uint64_t{0},
+            full_ ? full_->terrain_cache_misses : uint64_t{0},
+            full_ ? full_->terrain_cache_copied_bytes : uint64_t{0},
             engine_settings().enhanced_mode,
             engine_settings().lighter_far_units,
             static_cast<int>(asked_renderer()),

@@ -11,6 +11,7 @@
 #include "oa/test/check.hpp"
 
 #include <array>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -615,10 +616,51 @@ void test_moved_mosaic() {
     OA_CHECK(refused.vertices.empty());
 }
 
+void test_moved_plan() {
+    // The moved target's plan reads the target's texels per map pixel: at
+    // 16% zoom a four-texel target is still minified (0.64), so the mosaic
+    // levels are reused; an eight-texel one reaches 1.28 and clamps to one,
+    // level 0 alone.
+    const auto dense = ft::plan_moved_terrain_draw(0.16F, 8);
+    OA_CHECK(dense.pass_count == 1 && dense.passes[0].level == 0);
+    const auto coarse = ft::plan_moved_terrain_draw(0.16F, 4);
+    OA_CHECK(coarse.pass_count == 2);
+    OA_CHECK(coarse.passes[0].level == 1 && coarse.passes[1].level == 0);
+    // Whatever the density, the rule is the plain one at zoom times it.
+    for (const uint32_t factor : {1U, 2U, 4U, 8U}) {
+        for (const float zoom : {0.05F, 0.1F, 0.16F, 0.3F, 0.5F, 0.9F}) {
+            const auto plan = ft::plan_moved_terrain_draw(zoom, factor);
+            const auto plain = ft::plan_terrain_draw(
+                std::min(zoom * static_cast<float>(factor), 1.0F), false
+            );
+            OA_CHECK(plan.pass_count == plain.pass_count);
+            for (uint32_t index = 0; index < plan.pass_count && index < 2; ++index) {
+                OA_CHECK(plan.passes[index].level == plain.passes[index].level);
+                OA_CHECK(plan.passes[index].sampling == plain.passes[index].sampling);
+                OA_CHECK(plan.passes[index].blend == plain.passes[index].blend);
+            }
+        }
+    }
+    // A denser target asks for the same or a finer level (smaller number),
+    // never a coarser one.
+    for (const float zoom : {0.05F, 0.1F, 0.16F, 0.3F, 0.5F}) {
+        uint8_t previous = 0;
+        bool first = true;
+        for (const uint32_t factor : {1U, 2U, 4U, 8U}) {
+            const auto plan = ft::plan_moved_terrain_draw(zoom, factor);
+            if (!first)
+                OA_CHECK(plan.passes[0].level <= previous);
+            previous = plan.passes[0].level;
+            first = false;
+        }
+    }
+}
+
 } // namespace
 
 int main() {
     test_plan();
+    test_moved_plan();
     test_tiles();
     test_mosaic_plan();
     test_mosaic_quads();

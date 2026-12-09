@@ -2604,17 +2604,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 // level, makes each display pixel: the ground keeps its
                 // detail. From one texel a map pixel up, level 0 alone,
                 // LINEAR, which the reduction smooths as it would a larger
-                // level.
-                //
-                // A target texel is at least a display pixel, and below zoom
-                // 1 a display pixel already covers more than one map pixel,
-                // so the rule never needs finer than its one-to-one plan: a
-                // coarser target (the far zoom's) must not ask for finer
-                // levels and more tiles than the dense one did.
-                const float texel_zoom = std::max(
-                    1.0F, zoom * static_cast<float>(full.moved_target_factor)
+                // level. A coarser target must not push the rule past one
+                // and lose the mosaics a minified view reuses.
+                full.plan = ft::plan_moved_terrain_draw(
+                    zoom, full.moved_target_factor
                 );
-                full.plan = ft::plan_terrain_draw(std::min(texel_zoom, 1.0F), false);
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index)
                     full.plan.passes[index].sampling = card::Sampling::linear;
                 over_target = full.moved_target;
@@ -2690,6 +2684,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                                      full.terrain_cache_indices.end());
                 quads += full.terrain_cache_quads;
                 terrain_hit = true;
+                ++full.terrain_cache_hits;
+                full.terrain_cache_copied_bytes +=
+                    full.terrain_cache_batches.size() * sizeof(card::Batch) +
+                    full.terrain_cache_vertices.size() * sizeof(card::Vertex) +
+                    full.terrain_cache_indices.size() * sizeof(card::Index);
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index)
                     levels[index] = {full.plan.passes[index].level,
                                      full.plan.passes[index].sampling, 1.0F};
@@ -2720,21 +2719,30 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     full.build_terrain_ns += nanoseconds_since(terrain_t0);
                     levels[index] = {pass.level, pass.sampling, 1.0F};
                 }
-                // Filled from the first build, so the next identical view
-                // replays it; a pan changes the key and pays only the key
-                // compare before rebuilding.
-                full.terrain_cache_key = terrain_key;
-                full.terrain_cache_batches.assign(frame.batches.begin() +
-                                                      static_cast<std::ptrdiff_t>(seg_batches),
-                                                  frame.batches.end());
-                full.terrain_cache_vertices.assign(
-                    frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
-                    frame.vertices.end());
-                full.terrain_cache_indices.assign(
-                    frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
-                    frame.indices.end());
-                full.terrain_cache_quads = quads - quads_before;
-                full.terrain_cache_valid = true;
+                // Filled only once a view repeats: during camera movement
+                // the key changes every frame, and copying the whole segment
+                // into the cache each time is pure waste. On the first
+                // repeat the cache is filled, and static frames after it
+                // replay it.
+                ++full.terrain_cache_misses;
+                if (terrain_repeat) {
+                    full.terrain_cache_key = terrain_key;
+                    full.terrain_cache_batches.assign(frame.batches.begin() +
+                                                          static_cast<std::ptrdiff_t>(seg_batches),
+                                                      frame.batches.end());
+                    full.terrain_cache_vertices.assign(
+                        frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
+                        frame.vertices.end());
+                    full.terrain_cache_indices.assign(
+                        frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
+                        frame.indices.end());
+                    full.terrain_cache_quads = quads - quads_before;
+                    full.terrain_cache_valid = true;
+                    full.terrain_cache_copied_bytes +=
+                        full.terrain_cache_batches.size() * sizeof(card::Batch) +
+                        full.terrain_cache_vertices.size() * sizeof(card::Vertex) +
+                        full.terrain_cache_indices.size() * sizeof(card::Index);
+                }
             }
             if (terrain_hit)
                 full.build_terrain_ns += nanoseconds_since(terrain_seg_t0);
