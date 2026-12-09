@@ -24603,6 +24603,9 @@ class Runtime final : public menu::Host,
         int64_t full_stage_water = 0;   // within full_stage_emit
         int64_t full_stage_water_surface = 0; // within full_stage_water: the surface pass
         int64_t full_stage_water_objects = 0; // within full_stage_water: the per-draw pass
+        int64_t full_water_corners_found = 0;  // surface: corners found
+        int64_t full_water_corners_reused = 0; // surface: corners taken from a neighbour
+        int64_t full_water_vertices = 0;       // surface: vertices appended
         int64_t full_exec = 0;      // Full present: the card executor's call
         int64_t full_effects = 0;   // Full present: the effects pass
     };

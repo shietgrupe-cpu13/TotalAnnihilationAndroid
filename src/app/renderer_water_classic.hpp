@@ -39,6 +39,15 @@ struct Inputs {
     /// splashes and reflections end at its edges, as the terrain does.
     /// Either zero leaves them to the view's edges alone.
     std::array<float, 2> shown{};
+    /// Where the surface pass adds the work it did, when the caller keeps
+    /// it: corners found and corners taken from a neighbour, and vertices
+    /// appended. Null adds nothing.
+    struct SurfaceWork {
+        uint64_t corners_found{};
+        uint64_t corners_reused{};
+        uint64_t vertices{};
+    };
+    SurfaceWork* work{};
 };
 
 /// Water ripples' motion of the map's own water art over the terrain's

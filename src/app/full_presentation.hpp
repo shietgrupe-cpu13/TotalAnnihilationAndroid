@@ -486,6 +486,12 @@ struct Runtime::FullPresentation {
     /// so a TALogs line names which one the water stage spends its time in.
     uint64_t stage_water_surface_ns{};
     uint64_t stage_water_objects_ns{};
+    /// Of the surface pass: corners found and corners taken from a
+    /// neighbour, and vertices appended, which split its time into lookup
+    /// and emission.
+    uint64_t water_corners_found{};
+    uint64_t water_corners_reused{};
+    uint64_t water_vertices{};
     /// The terrain segment cache's key: everything the terrain appends
     /// read for one frame in the moved-target branch (map, atlas, view,
     /// plan passes, target, scissor). A repeated key (static camera)

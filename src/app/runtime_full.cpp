@@ -2018,6 +2018,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.stage_water_ns = 0;
         full.stage_water_surface_ns = 0;
         full.stage_water_objects_ns = 0;
+        full.water_corners_found = 0;
+        full.water_corners_reused = 0;
+        full.water_vertices = 0;
         // Emits the stages into the frame through a view: straight to the
         // window at the battlefield's corner, or into the world target at
         // its draw scale. Each draw of the list to the stage of its kind, the
@@ -2069,6 +2072,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             }
             sprite_inputs.view = scene;
             renderer_water_classic::Inputs water;
+            renderer_water_classic::Inputs::SurfaceWork water_work;
+            water.work = &water_work;
             water.map = &*selected_tnt_;
             water.view = scene;
             water.seconds = double(match_->simulation().tick) / 30.0;
@@ -2201,6 +2206,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     const uint64_t surface_ns = nanoseconds_since(surface_t0);
                     full.stage_water_ns += surface_ns;
                     full.stage_water_surface_ns += surface_ns;
+                    full.water_corners_found += water_work.corners_found;
+                    full.water_corners_reused += water_work.corners_reused;
+                    full.water_vertices += water_work.vertices;
                 };
                 if (water_surface_drawn) {
                     for (const WorldDraw& draw : list_draws)
@@ -3066,6 +3074,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             static_cast<int64_t>(full.stage_water_surface_ns);
         phase_times_.full_stage_water_objects +=
             static_cast<int64_t>(full.stage_water_objects_ns);
+        phase_times_.full_water_corners_found +=
+            static_cast<int64_t>(full.water_corners_found);
+        phase_times_.full_water_corners_reused +=
+            static_cast<int64_t>(full.water_corners_reused);
+        phase_times_.full_water_vertices += static_cast<int64_t>(full.water_vertices);
         phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
         phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);

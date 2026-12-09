@@ -553,9 +553,15 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                     auto& corner = corners[std::size_t(down) * (across + 1) + along];
                     if (along == 0 && left_known && left_of == col) {
                         corner = left_edge[std::size_t(down)];
+                        if (in.work)
+                            ++in.work->corners_reused;
                     } else if (down == 0 && above_known[gx]) {
                         corner = above[gx];
+                        if (in.work)
+                            ++in.work->corners_reused;
                     } else {
+                        if (in.work)
+                            ++in.work->corners_found;
                         const float px = x + float(along * spacing);
                         const float pz = z + float(down * spacing);
                         // Asked first: a corner the view does not show draws
@@ -639,6 +645,8 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                         };
                         index = static_cast<card::Index>(frame.vertices.size());
                         frame.vertices.push_back({point[0], point[1], colour, 0, 0});
+                        if (in.work)
+                            ++in.work->vertices;
                     }
                     corner_vertices[at] = index;
                     if (down == 0) {

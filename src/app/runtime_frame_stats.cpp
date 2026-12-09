@@ -248,6 +248,10 @@ int label_width(void* context, std::string_view text) {
 /// @param full_stage_water_total_ns accumulated water time within the Full emit
 /// @param full_stage_water_surface_total_ns accumulated water-surface time within the Full emit
 /// @param full_stage_water_objects_total_ns accumulated water-objects time within the Full emit
+/// @param full_water_corners_found surface corners whose depth, wave, fetch and foam
+///        were found
+/// @param full_water_corners_reused surface corners taken from a neighbouring cell
+/// @param full_water_vertices vertices the surface pass appended
 /// @param enhanced_mode whether Enhanced Mode is on for this match
 /// @param lighter_far_units whether Lighter far units is on
 /// @param asked_renderer the asked renderer as its enum value (0 Software, 1 Hardware 2D, 2 Legacy 3D, 3 Full 3D)
@@ -295,6 +299,9 @@ void log_frame_stats_second(
     uint64_t full_stage_water_total_ns,
     uint64_t full_stage_water_surface_total_ns,
     uint64_t full_stage_water_objects_total_ns,
+    uint64_t full_water_corners_found,
+    uint64_t full_water_corners_reused,
+    uint64_t full_water_vertices,
     uint64_t terrain_cache_hits,
     uint64_t terrain_cache_misses,
     uint64_t terrain_cache_copied_bytes,
@@ -371,6 +378,9 @@ void log_frame_stats_second(
     static uint64_t previous_full_stage_water_ns = 0;
     static uint64_t previous_full_stage_water_surface_ns = 0;
     static uint64_t previous_full_stage_water_objects_ns = 0;
+    static uint64_t previous_water_corners_found = 0;
+    static uint64_t previous_water_corners_reused = 0;
+    static uint64_t previous_water_vertices = 0;
     static uint64_t previous_terrain_cache_hits = 0;
     static uint64_t previous_terrain_cache_misses = 0;
     static uint64_t previous_terrain_cache_copied_bytes = 0;
@@ -440,6 +450,15 @@ void log_frame_stats_second(
         phase_delta_ms(full_stage_water_surface_total_ns, previous_full_stage_water_surface_ns);
     const double full_stage_water_objects_ms =
         phase_delta_ms(full_stage_water_objects_total_ns, previous_full_stage_water_objects_ns);
+    // What the frame spends outside the measured work: pacing sleep, and the
+    // part of present not in its draws, finish or swap.
+    const double idle_ms = std::max(
+        0.0,
+        mean_ms(frame) - mean_ms(tick) - mean_ms(draw) - mean_ms(present) - upload_ms
+    );
+    const double present_gap_ms = std::max(
+        0.0, mean_ms(present) - present_draws_ms - present_finish_ms - present_swap_ms
+    );
     const auto counter_delta = [&](uint64_t total, uint64_t& previous) {
         const uint64_t delta = previous_phases_known && total >= previous ? total - previous : 0;
         previous = total;
@@ -459,6 +478,11 @@ void log_frame_stats_second(
         counter_delta(sprite_fog_batches, previous_sprite_fog_batches);
     const uint64_t sprite_batch_count = counter_delta(sprite_batches, previous_sprite_batches);
     const uint64_t model_batch_count = counter_delta(full_model_batches, previous_full_model_batches);
+    const uint64_t water_corner_found_count =
+        counter_delta(full_water_corners_found, previous_water_corners_found);
+    const uint64_t water_corner_reused_count =
+        counter_delta(full_water_corners_reused, previous_water_corners_reused);
+    const uint64_t water_vertex_count = counter_delta(full_water_vertices, previous_water_vertices);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -488,6 +512,7 @@ void log_frame_stats_second(
               << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond << " fps="
               << std::fixed << std::setprecision(1) << fps << std::setprecision(2)
               << " frame_ms=" << mean_ms(frame) << '/' << max_ms(frame)
+              << " idle_ms=" << idle_ms
               << " work_ms=" << mean_ms(work) << '/' << max_ms(work) << " tick_ms=" << mean_ms(tick)
               << '/' << max_ms(tick) << " draw_ms=" << mean_ms(draw) << '/' << max_ms(draw)
               << " present_ms=" << mean_ms(present) << '/' << max_ms(present)
@@ -495,6 +520,7 @@ void log_frame_stats_second(
               << " pdraw_ms=" << present_draws_ms << " wdraw_ms=" << present_worlddraw_ms
               << " pfinish_ms=" << present_finish_ms
               << " swap_ms=" << present_swap_ms
+              << " pgap_ms=" << present_gap_ms
               << " fbuild_ms=" << full_build_ms << " fstage_ms=" << full_stage_ms
               << " fexec_ms=" << full_exec_ms << " ffx_ms=" << full_effects_ms
               << " fbterr_ms=" << full_build_terrain_ms << " fbfog_ms=" << full_build_fog_ms
@@ -516,6 +542,9 @@ void log_frame_stats_second(
               << " stwt_ms=" << full_stage_water_ms
               << " stwts_ms=" << full_stage_water_surface_ms
               << " stwto_ms=" << full_stage_water_objects_ms
+              << " stwcf=" << water_corner_found_count
+              << " stwcr=" << water_corner_reused_count
+              << " stwv=" << water_vertex_count
               << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
               << " rend=" << asked_renderer << " rscale=" << render_scale_percent
               << " ecalls=" << executor_calls_per_frame
@@ -596,6 +625,9 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_water),
             phase_total(phase_times_.full_stage_water_surface),
             phase_total(phase_times_.full_stage_water_objects),
+            phase_total(phase_times_.full_water_corners_found),
+            phase_total(phase_times_.full_water_corners_reused),
+            phase_total(phase_times_.full_water_vertices),
             full_ ? full_->terrain_cache_hits : uint64_t{0},
             full_ ? full_->terrain_cache_misses : uint64_t{0},
             full_ ? full_->terrain_cache_copied_bytes : uint64_t{0},
