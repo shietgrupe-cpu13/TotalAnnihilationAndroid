@@ -760,6 +760,16 @@ states its source commit, CI run, and SHA-256.
   TA20's terrain LOD and segment cache are preserved. No device
   attached: the FPS gates are UNVERIFIED; published as a
   performance-unverified nightly.
+- Checkpoint 2026-12-09 ~14:10 Manila: TA21 published and verified.
+  CI run 48236279566 for `f4e4e983` succeeded; artifact SHA-256
+  `B9C5E1A4E06ACF45D763FB66A05D908BD3BC9E76E9E06E7432716F2DFE4C5CB9`
+  matches the release asset digest; apksigner confirms the
+  identical persistent certificate (versionCode 54), so it
+  installs over TA20 in place. Published as pre-release
+  `android-nightly-2026.12.09-ta21`; the permanent `nightly`
+  prerelease now holds the same APK and targets `f4e4e983`.
+  Counter now TA21, next TA22. Gates needing the device are
+  UNVERIFIED until TA21 TALogs arrive.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
