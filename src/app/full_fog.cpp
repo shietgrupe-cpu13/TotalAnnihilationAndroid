@@ -1244,6 +1244,27 @@ Cover greyed_cover(
     // wholly out of sight.
     bool whole =
         first_column >= 0 && first_row >= 0 && last_column < grid.width && last_row < grid.height;
+    const int32_t column_begin = std::max(first_column, 0);
+    const int32_t column_end = std::min(last_column, grid.width - 1);
+    const int32_t row_begin = std::max(first_row, 0);
+    const int32_t row_end = std::min(last_row, grid.height - 1);
+    if (column_begin > column_end || row_begin > row_end)
+        return Cover::none;
+    // The reached tiles' masks once: a rectangle over wholly seen ground
+    // needs no edge work at all, and one over wholly unseen tiles is a
+    // single clipped box rather than a box a tile.
+    bool any_mask = false;
+    bool every_full = true;
+    for (int32_t row = row_begin; row <= row_end; ++row)
+        for (int32_t column = column_begin; column <= column_end; ++column) {
+            const uint8_t mask = greyed_mask(grid.at(column, row));
+            any_mask = any_mask || mask != 0;
+            every_full = every_full && mask == wr::fog_mask_full;
+            if (any_mask && !every_full)
+                break;
+        }
+    if (!any_mask)
+        return Cover::none;
     bool any = false;
     const auto add_box = [&](int32_t map_x, int32_t map_z, int32_t width, int32_t height) {
         const auto [box_left, box_right] = placed_edges(placement, true, map_x, width);
@@ -1258,30 +1279,57 @@ Cover greyed_cover(
         if (piece.count >= 3)
             pieces.push_back(piece);
     };
-    for (int32_t row = std::max(first_row, 0); row <= std::min(last_row, grid.height - 1); ++row) {
+    if (every_full && whole) {
+        add_box(
+            placement.camera_x + grid.offset_x + column_begin * tile_pixels,
+            placement.camera_z + grid.offset_z + row_begin * tile_pixels,
+            (column_end - column_begin + 1) * tile_pixels,
+            (row_end - row_begin + 1) * tile_pixels
+        );
+        pieces.clear();
+        return Cover::whole;
+    }
+    for (int32_t row = row_begin; row <= row_end; ++row) {
         const int32_t tile_z = placement.camera_z + grid.offset_z + row * tile_pixels;
-        for (int32_t column = std::max(first_column, 0);
-             column <= std::min(last_column, grid.width - 1);
-             ++column) {
+        // A run of wholly unseen tiles draws as one box, not one a tile.
+        int32_t run_start = -1;
+        const auto flush_run = [&](int32_t end_column) {
+            if (run_start < 0)
+                return;
+            add_box(
+                placement.camera_x + grid.offset_x + run_start * tile_pixels,
+                tile_z,
+                (end_column - run_start) * tile_pixels,
+                tile_pixels
+            );
+            run_start = -1;
+        };
+        for (int32_t column = column_begin; column <= column_end; ++column) {
             const int32_t tile_x = placement.camera_x + grid.offset_x + column * tile_pixels;
             // A tile the rectangle only touches at its edge takes no part.
             const auto [tile_left, tile_right] = placed_edges(placement, true, tile_x, tile_pixels);
             const auto [tile_top, tile_bottom] =
                 placed_edges(placement, false, tile_z, tile_pixels);
             if (tile_right <= left || tile_left >= right || tile_bottom <= top ||
-                tile_top >= bottom)
+                tile_top >= bottom) {
+                flush_run(column);
                 continue;
+            }
             const uint8_t mask = greyed_mask(grid.at(column, row));
             if (mask != wr::fog_mask_full)
                 whole = false;
-            if (mask == 0)
+            if (mask == 0) {
+                flush_run(column);
                 continue;
+            }
             any = true;
+            if (mask == wr::fog_mask_full) {
+                if (run_start < 0)
+                    run_start = column;
+                continue;
+            }
+            flush_run(column);
             if (shapes != nullptr) {
-                if (mask == wr::fog_mask_full) {
-                    add_box(tile_x, tile_z, tile_pixels, tile_pixels);
-                    continue;
-                }
                 for (const ShapeBox& box :
                      shapes->at(wr::FogTileSet::gray, tile_variant(grid, column, row), mask))
                     add_box(tile_x + box.x, tile_z + box.y, box.width, box.height);
@@ -1326,6 +1374,7 @@ Cover greyed_cover(
                     }
                 }
         }
+        flush_run(column_end + 1);
     }
     if (!any)
         return Cover::none;

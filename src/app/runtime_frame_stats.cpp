@@ -412,6 +412,10 @@ void log_frame_stats_second(
         previous_phases_known && executor_target_switches >= previous_executor_switches
         ? executor_target_switches - previous_executor_switches
         : 0;
+    // Per shown frame, so the gate reads directly as draw calls a frame.
+    const uint64_t frames_shown = frame.count != 0 ? frame.count : 1;
+    const uint64_t executor_calls_per_frame = executor_calls / frames_shown;
+    const uint64_t executor_switches_per_frame = executor_switches / frames_shown;
     previous_executor_calls = executor_draw_calls;
     previous_executor_switches = executor_target_switches;
     previous_phases_known = true;
@@ -439,7 +443,8 @@ void log_frame_stats_second(
               << " stmod_ms=" << full_stage_model_ms << " stwt_ms=" << full_stage_water_ms
               << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
               << " rend=" << asked_renderer << " rscale=" << render_scale_percent
-              << " ecalls=" << executor_calls << " eswitch=" << executor_switches
+              << " ecalls=" << executor_calls_per_frame
+              << " eswitch=" << executor_switches_per_frame
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles

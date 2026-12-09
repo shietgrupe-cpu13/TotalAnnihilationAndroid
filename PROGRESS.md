@@ -746,6 +746,20 @@ states its source commit, CI run, and SHA-256.
   Counter now TA20, next TA21. Awaiting TA20 TALogs at the same
   views as TA18/TA19: far zoom present/pdraw, fbc_hit/fbc_miss/
   fbc_kb, stspr, fbterr, and normal play.
+- Checkpoint 2026-12-09 ~13:30 Manila: TA21 implemented from the
+  December 9 TALogs (build 53: far zoom 11.1 FPS, pdraw 50.9 ms,
+  fstage 38.4 with stemit 38.1/stspr 21.9/stmod 10.0, fbfog 4.9,
+  fbterr 0.01 - TA20's LOD keeps terrain nearly free). (1)
+  `full_fog::greyed_cover` classifies the reached tiles once: a
+  rectangle over wholly seen ground returns none before any edge
+  work, one over wholly unseen tiles draws a single clipped box,
+  and runs of unseen tiles in a mixed row merge into one box
+  instead of one a tile (same pixels, fewer pieces and quads). (2)
+  The executor's `ecalls`/`eswitch` are now per shown frame
+  instead of per second, matching the draw-calls-a-frame gate.
+  TA20's terrain LOD and segment cache are preserved. No device
+  attached: the FPS gates are UNVERIFIED; published as a
+  performance-unverified nightly.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
