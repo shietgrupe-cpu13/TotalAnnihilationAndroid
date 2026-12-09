@@ -735,6 +735,17 @@ states its source commit, CI run, and SHA-256.
   shifted-target pass, water-stage skip and sprite/shadow LOD are
   kept. No device attached: no FPS claim; next TALogs compares
   TA18/TA19/TA20 at the same views.
+- Checkpoint 2026-12-09 ~04:45 Manila: TA20 published and verified.
+  CI run 48228399815 for `371766ea` succeeded; artifact SHA-256
+  `113B33BAD6099A409BC349ED138AE0CE44261F60B0F7EEF47EC75CA33CF27E51`
+  matches the release asset digest; apksigner confirms the
+  identical persistent certificate (versionCode 53), so it
+  installs over TA19 in place. Published as pre-release
+  `android-nightly-2026.12.09-ta20`; the permanent `nightly`
+  prerelease now holds the same APK and targets `371766ea`.
+  Counter now TA20, next TA21. Awaiting TA20 TALogs at the same
+  views as TA18/TA19: far zoom present/pdraw, fbc_hit/fbc_miss/
+  fbc_kb, stspr, fbterr, and normal play.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
