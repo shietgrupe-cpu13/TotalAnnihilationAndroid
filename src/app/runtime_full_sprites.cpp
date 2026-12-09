@@ -495,8 +495,13 @@ struct SpriteFrame::Impl {
         // Sub-pixel at this zoom: thousands of feature/effect sprites
         // cover the whole map at overview zooms, and each costs fog
         // coverage work plus a quad for under a screen pixel of
-        // picture. Skipping them is invisible at those zooms.
-        if (wide < 1.0F && high < 1.0F)
+        // picture. Skipping them is invisible at those zooms. Far out the
+        // floor is two pixels a side, where a sprite's own detail is gone
+        // anyway, and a shadow is culled one step sooner than its body:
+        // at that size it only adds darkened overdraw.
+        const bool shadow = sprite.shadow;
+        const float floor_px = zoom < 0.5F ? (shadow ? 4.0F : 2.0F) : 1.0F;
+        if (wide < floor_px && high < floor_px)
             return;
 #endif
         // A feature's opaque frame takes the fog's greyed pass pixel by

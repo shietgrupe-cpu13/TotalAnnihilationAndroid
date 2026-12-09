@@ -1259,7 +1259,13 @@ void Runtime::ensure_full_moved_target(uint32_t bf_w, uint32_t bf_h) {
     const uint32_t height = bf_h + 2U;
     const double density = match_display_density();
     const uint32_t display_factor = density <= 1.0 ? 1U : density <= 2.0 ? 2U : 4U;
-    const uint32_t doubled = display_factor * 2U;
+    // Below zoom 1 the map is minified: the picture already averages many map
+    // pixels into each display pixel, so the second density level (and the
+    // shifted resolve that goes with it) buys no visible sharpness while it
+    // quadruples the moved target's texels and adds a full-screen pass. At
+    // far zooms the target is made at the display's own density instead.
+    const bool double_density = match_zoom() >= 0.5F;
+    const uint32_t doubled = double_density ? display_factor * 2U : display_factor;
     const bool doubled_refused = full.refused_moved_width == width &&
                                  full.refused_moved_height == height &&
                                  full.refused_moved_factor == doubled;
@@ -1273,7 +1279,8 @@ void Runtime::ensure_full_moved_target(uint32_t bf_w, uint32_t bf_h) {
     };
     // Twice the display's density, with the shifted target, where the
     // memory and the renderer allow both: the tier draws on without them.
-    if (!doubled_refused) {
+    // At far zooms the density is not doubled, so neither is attempted.
+    if (double_density && !doubled_refused) {
         if (accelerated_buffer_fits(2U * bytes_at(doubled))) {
             full.moved_target = full.executor.create_target(width, height, doubled);
             if (full.moved_target != card::TargetHandle{})
@@ -2065,6 +2072,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             water.shimmer = levels.shimmer;
             water.reflections = levels.reflections;
             water.water_surface = water_surface();
+            // No sea on the map means no draw can meet water: the per-draw
+            // water stage (art motion, wet test, shimmer, reflections) is
+            // skipped whole instead of run and early-returned for every draw.
+            const bool water_possible = selected_tnt_->sea_level > 0;
             // The water's effects end where the terrain does.
             const auto shown_map = shown_map_size();
             water.shown = {float(shown_map[0]), float(shown_map[1])};
@@ -2127,7 +2138,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         // Only finished naval hulls consume model heights for reflections.
                         // Underwater shimmer keeps its own per-corner height calculation.
                         model_inputs.vertex_heights =
-                            renderer_water_classic::needs_vertex_heights(water, models.draws, draw)
+                            water_possible &&
+                                    renderer_water_classic::needs_vertex_heights(
+                                        water, models.draws, draw
+                                    )
                                 ? &vertex_heights
                                 : nullptr;
                         const auto model_t0 = std::chrono::steady_clock::now();
@@ -2136,12 +2150,14 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         model_inputs.vertex_heights = nullptr;
                         full.frame_vertices.models += frame.vertices.size() - before;
                     }
-                    water.vertex_heights = vertex_heights;
-                    const auto water_t0 = std::chrono::steady_clock::now();
-                    renderer_water_classic::objects(
-                        frame, water, models.draws, draw, before, first_water_index
-                    );
-                    full.stage_water_ns += nanoseconds_since(water_t0);
+                    if (water_possible) {
+                        water.vertex_heights = vertex_heights;
+                        const auto water_t0 = std::chrono::steady_clock::now();
+                        renderer_water_classic::objects(
+                            frame, water, models.draws, draw, before, first_water_index
+                        );
+                        full.stage_water_ns += nanoseconds_since(water_t0);
+                    }
                 };
                 // What lies on the sea bed first, under the water's foam,
                 // rings and splashes; then the rest of what the list draws
@@ -2589,7 +2605,15 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 // detail. From one texel a map pixel up, level 0 alone,
                 // LINEAR, which the reduction smooths as it would a larger
                 // level.
-                const float texel_zoom = zoom * static_cast<float>(full.moved_target_factor);
+                //
+                // A target texel is at least a display pixel, and below zoom
+                // 1 a display pixel already covers more than one map pixel,
+                // so the rule never needs finer than its one-to-one plan: a
+                // coarser target (the far zoom's) must not ask for finer
+                // levels and more tiles than the dense one did.
+                const float texel_zoom = std::max(
+                    1.0F, zoom * static_cast<float>(full.moved_target_factor)
+                );
                 full.plan = ft::plan_terrain_draw(std::min(texel_zoom, 1.0F), false);
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index)
                     full.plan.passes[index].sampling = card::Sampling::linear;
@@ -2612,10 +2636,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             std::array<full_fog::GreyedLevel, ft::most_terrain_passes> levels{};
             // Terrain segment cache, RA2 draw-list pattern: the tile and
             // mosaic appends depend only on the view, plan, target and
-            // atlas. A repeated identical key (static camera) replays the
-            // cached batches/vertices/indices instead of re-appending
-            // every tile; the cache only populates on a repeat, so pans
-            // pay nothing beyond the key compare. Mosaic pages only ever
+            // atlas. An identical key (static camera) replays the cached
+            // batches/vertices/indices instead of re-appending every tile.
+            // Mosaic pages only ever
             // fill within a match, so a tiles segment replayed after one
             // was made still draws the same ground.
             FullPresentation::TerrainCacheKey terrain_key;
@@ -2655,8 +2678,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             const std::size_t seg_indices = frame.indices.size();
             const uint32_t quads_before = quads;
             bool terrain_hit = false;
-            if (terrain_repeat && full.terrain_cache_valid &&
-                full.terrain_cache_key == terrain_key) {
+            if (full.terrain_cache_valid && full.terrain_cache_key == terrain_key) {
                 frame.batches.insert(frame.batches.end(),
                                      full.terrain_cache_batches.begin(),
                                      full.terrain_cache_batches.end());
@@ -2698,20 +2720,21 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     full.build_terrain_ns += nanoseconds_since(terrain_t0);
                     levels[index] = {pass.level, pass.sampling, 1.0F};
                 }
-                if (terrain_repeat) {
-                    full.terrain_cache_key = terrain_key;
-                    full.terrain_cache_batches.assign(frame.batches.begin() +
-                                                          static_cast<std::ptrdiff_t>(seg_batches),
-                                                      frame.batches.end());
-                    full.terrain_cache_vertices.assign(
-                        frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
-                        frame.vertices.end());
-                    full.terrain_cache_indices.assign(
-                        frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
-                        frame.indices.end());
-                    full.terrain_cache_quads = quads - quads_before;
-                    full.terrain_cache_valid = true;
-                }
+                // Filled from the first build, so the next identical view
+                // replays it; a pan changes the key and pays only the key
+                // compare before rebuilding.
+                full.terrain_cache_key = terrain_key;
+                full.terrain_cache_batches.assign(frame.batches.begin() +
+                                                      static_cast<std::ptrdiff_t>(seg_batches),
+                                                  frame.batches.end());
+                full.terrain_cache_vertices.assign(
+                    frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
+                    frame.vertices.end());
+                full.terrain_cache_indices.assign(
+                    frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
+                    frame.indices.end());
+                full.terrain_cache_quads = quads - quads_before;
+                full.terrain_cache_valid = true;
             }
             if (terrain_hit)
                 full.build_terrain_ns += nanoseconds_since(terrain_seg_t0);

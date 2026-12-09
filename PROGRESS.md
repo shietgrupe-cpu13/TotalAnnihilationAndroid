@@ -690,6 +690,22 @@ states its source commit, CI run, and SHA-256.
   FPS vs TA14/TA17 baselines) and normal construction; then pick
   next bulk fix from measured owner (live scene-build sub-timers/
   cache or static-terrain cache follow-up), not guesswork.
+- Checkpoint 2026-12-09 ~01:55 Manila: TA19 implemented from the
+  TA18 TALogs (far zoom ~9-12 FPS, present/pdraw 65-74 ms
+  owning it; stemit 36-43 with stspr 14-29; fbuild 10-17 with
+  fbterr 4.6-9.3): (1) the zoomed-out target is made at the
+  display's density below zoom 0.5 instead of twice it, which
+  quarters its texels and (2) drops the shifted-target resolve
+  pass with it (double density is only attempted at zoom >=
+  0.5); the level rule is clamped so the coarser target never
+  asks for finer terrain levels (no extra tiles); (3) the
+  terrain segment cache fills from the first build, so the
+  second identical view already replays it; (4) the per-draw
+  water stage is skipped whole on maps with no sea; (5) the
+  Android sub-pixel sprite cull is two pixels a side below
+  zoom 0.5 and four for shadow sprites. Next: CI build TA19,
+  verify, publish, then TA19 TALogs to confirm pdraw and
+  fbterr/stspr/stwt drops. Counter: TA18 published, next TA19.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
