@@ -1361,6 +1361,11 @@ Cover greyed_cover(
                         quarter_bottom,
                         alpha_at(corners, u0 + half_tile, v0 + half_tile)
                     };
+                    // Every corner clear: the quarter blends nothing, so its
+                    // triangles would only add geometry and draw calls.
+                    if (top_left.alpha <= 0.0F && top_right.alpha <= 0.0F &&
+                        bottom_left.alpha <= 0.0F && bottom_right.alpha <= 0.0F)
+                        continue;
                     // The quad's two triangles, as append_corner_quad lays them.
                     for (const auto& triangle :
                          {std::array<FogPoint, 3>{top_left, top_right, bottom_right},

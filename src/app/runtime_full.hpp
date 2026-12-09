@@ -374,6 +374,9 @@ struct SpriteStageResult {
     uint64_t page_misses{};
     /// Pieces the greyed pass appended over the sprites, cut to their shape.
     uint64_t fog_pieces{};
+    /// Batches the greyed pass opened: each one is a draw call between the
+    /// sprite's own batch and the next sprite's.
+    uint64_t fog_batches{};
     /// A frame placed on the pages for this draw was evicted before the
     /// draw ended, since the frame's distinct sprites exceed the pages'
     /// memory: the stage took its batches back and drew nothing.

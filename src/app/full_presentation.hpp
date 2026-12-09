@@ -477,6 +477,10 @@ struct Runtime::FullPresentation {
     uint64_t stage_sprite_ns{};
     uint64_t stage_model_ns{};
     uint64_t stage_water_ns{};
+    /// Of stage_water_ns: the surface pass and the per-draw objects pass,
+    /// so a TALogs line names which one the water stage spends its time in.
+    uint64_t stage_water_surface_ns{};
+    uint64_t stage_water_objects_ns{};
     /// The terrain segment cache's key: everything the terrain appends
     /// read for one frame in the moved-target branch (map, atlas, view,
     /// plan passes, target, scissor). A repeated key (static camera)
@@ -520,6 +524,11 @@ struct Runtime::FullPresentation {
     full::SpriteCellCache sprite_cells{};
     uint64_t sprite_page_misses{};
     uint64_t sprite_fog_pieces{};
+    /// Of the sprite stage's batches, those opened for the greyed fog pieces:
+    /// the measure of how much of the frame's draw calls the fog breaks.
+    uint64_t sprite_fog_batches{};
+    /// Every batch the sprite stage opened: its sprites plus the greyed pass.
+    uint64_t sprite_batches{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

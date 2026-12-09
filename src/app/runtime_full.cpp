@@ -2013,6 +2013,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.stage_sprite_ns = 0;
         full.stage_model_ns = 0;
         full.stage_water_ns = 0;
+        full.stage_water_surface_ns = 0;
+        full.stage_water_objects_ns = 0;
         // Emits the stages into the frame through a view: straight to the
         // window at the battlefield's corner, or into the world target at
         // its draw scale. Each draw of the list to the stage of its kind, the
@@ -2158,7 +2160,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         renderer_water_classic::objects(
                             frame, water, models.draws, draw, before, first_water_index
                         );
-                        full.stage_water_ns += nanoseconds_since(water_t0);
+                        const uint64_t water_ns = nanoseconds_since(water_t0);
+                        full.stage_water_ns += water_ns;
+                        full.stage_water_objects_ns += water_ns;
                     }
                 };
                 // What lies on the sea bed first, under the water's foam,
@@ -2183,7 +2187,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     full.frame_vertices.shadows += frame.vertices.size() - before;
                     const auto surface_t0 = std::chrono::steady_clock::now();
                     renderer_water_classic::surface(frame, water);
-                    full.stage_water_ns += nanoseconds_since(surface_t0);
+                    const uint64_t surface_ns = nanoseconds_since(surface_t0);
+                    full.stage_water_ns += surface_ns;
+                    full.stage_water_surface_ns += surface_ns;
                 };
                 if (water_surface_drawn) {
                     for (const WorldDraw& draw : list_draws)
@@ -2214,6 +2220,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 full.sprites = sprites.finish();
                 full.sprite_page_misses += full.sprites.page_misses;
                 full.sprite_fog_pieces += full.sprites.fog_pieces;
+                full.sprite_fog_batches += full.sprites.fog_batches;
+                full.sprite_batches += full.sprites.batches;
             }
             full.stage_emit_ns += nanoseconds_since(emit_start);
             const auto upload_t0 = std::chrono::steady_clock::now();
@@ -3038,6 +3046,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         phase_times_.full_stage_sprite += static_cast<int64_t>(full.stage_sprite_ns);
         phase_times_.full_stage_model += static_cast<int64_t>(full.stage_model_ns);
         phase_times_.full_stage_water += static_cast<int64_t>(full.stage_water_ns);
+        phase_times_.full_stage_water_surface +=
+            static_cast<int64_t>(full.stage_water_surface_ns);
+        phase_times_.full_stage_water_objects +=
+            static_cast<int64_t>(full.stage_water_objects_ns);
         phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
         phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);

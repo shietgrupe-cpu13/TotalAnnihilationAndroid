@@ -242,7 +242,9 @@ int label_width(void* context, std::string_view text) {
 /// @param full_build_art_total_ns accumulated water art_motion time within the Full build
 /// @param full_stage_sprite_total_ns accumulated sprite-emit time within the Full emit
 /// @param full_stage_model_total_ns accumulated model-emit time within the Full emit
-/// @param full_stage_water_total_ns accumulated water-objects time within the Full emit
+/// @param full_stage_water_total_ns accumulated water time within the Full emit
+/// @param full_stage_water_surface_total_ns accumulated water-surface time within the Full emit
+/// @param full_stage_water_objects_total_ns accumulated water-objects time within the Full emit
 /// @param enhanced_mode whether Enhanced Mode is on for this match
 /// @param lighter_far_units whether Lighter far units is on
 /// @param asked_renderer the asked renderer as its enum value (0 Software, 1 Hardware 2D, 2 Legacy 3D, 3 Full 3D)
@@ -279,11 +281,15 @@ void log_frame_stats_second(
     uint64_t full_stage_sprite_total_ns,
     uint64_t full_stage_model_total_ns,
     uint64_t full_stage_water_total_ns,
+    uint64_t full_stage_water_surface_total_ns,
+    uint64_t full_stage_water_objects_total_ns,
     uint64_t terrain_cache_hits,
     uint64_t terrain_cache_misses,
     uint64_t terrain_cache_copied_bytes,
     uint64_t sprite_page_misses,
     uint64_t sprite_fog_pieces,
+    uint64_t sprite_fog_batches,
+    uint64_t sprite_batches,
     bool enhanced_mode,
     bool lighter_far_units,
     int asked_renderer,
@@ -343,11 +349,15 @@ void log_frame_stats_second(
     static uint64_t previous_full_stage_sprite_ns = 0;
     static uint64_t previous_full_stage_model_ns = 0;
     static uint64_t previous_full_stage_water_ns = 0;
+    static uint64_t previous_full_stage_water_surface_ns = 0;
+    static uint64_t previous_full_stage_water_objects_ns = 0;
     static uint64_t previous_terrain_cache_hits = 0;
     static uint64_t previous_terrain_cache_misses = 0;
     static uint64_t previous_terrain_cache_copied_bytes = 0;
     static uint64_t previous_sprite_page_misses = 0;
     static uint64_t previous_sprite_fog_pieces = 0;
+    static uint64_t previous_sprite_fog_batches = 0;
+    static uint64_t previous_sprite_batches = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
@@ -397,6 +407,10 @@ void log_frame_stats_second(
         phase_delta_ms(full_stage_model_total_ns, previous_full_stage_model_ns);
     const double full_stage_water_ms =
         phase_delta_ms(full_stage_water_total_ns, previous_full_stage_water_ns);
+    const double full_stage_water_surface_ms =
+        phase_delta_ms(full_stage_water_surface_total_ns, previous_full_stage_water_surface_ns);
+    const double full_stage_water_objects_ms =
+        phase_delta_ms(full_stage_water_objects_total_ns, previous_full_stage_water_objects_ns);
     const auto counter_delta = [&](uint64_t total, uint64_t& previous) {
         const uint64_t delta = previous_phases_known && total >= previous ? total - previous : 0;
         previous = total;
@@ -412,6 +426,9 @@ void log_frame_stats_second(
         counter_delta(sprite_page_misses, previous_sprite_page_misses);
     const uint64_t sprite_fog_piece_count =
         counter_delta(sprite_fog_pieces, previous_sprite_fog_pieces);
+    const uint64_t sprite_fog_batch_count =
+        counter_delta(sprite_fog_batches, previous_sprite_fog_batches);
+    const uint64_t sprite_batch_count = counter_delta(sprite_batches, previous_sprite_batches);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -447,10 +464,14 @@ void log_frame_stats_second(
               << " fbc_kb=" << terrain_cache_copied_kib
               << " ssmiss=" << sprite_page_miss_count
               << " ssfogp=" << sprite_fog_piece_count
+              << " ssfogb=" << sprite_fog_batch_count
+              << " ssbatch=" << sprite_batch_count
               << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
               << " stupl_ms=" << full_stage_upload_ms
               << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
               << " stmod_ms=" << full_stage_model_ms << " stwt_ms=" << full_stage_water_ms
+              << " stwts_ms=" << full_stage_water_surface_ms
+              << " stwto_ms=" << full_stage_water_objects_ms
               << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
               << " rend=" << asked_renderer << " rscale=" << render_scale_percent
               << " ecalls=" << executor_calls_per_frame
@@ -521,11 +542,15 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_sprite),
             phase_total(phase_times_.full_stage_model),
             phase_total(phase_times_.full_stage_water),
+            phase_total(phase_times_.full_stage_water_surface),
+            phase_total(phase_times_.full_stage_water_objects),
             full_ ? full_->terrain_cache_hits : uint64_t{0},
             full_ ? full_->terrain_cache_misses : uint64_t{0},
             full_ ? full_->terrain_cache_copied_bytes : uint64_t{0},
             full_ ? full_->sprite_page_misses : uint64_t{0},
             full_ ? full_->sprite_fog_pieces : uint64_t{0},
+            full_ ? full_->sprite_fog_batches : uint64_t{0},
+            full_ ? full_->sprite_batches : uint64_t{0},
             engine_settings().enhanced_mode,
             engine_settings().lighter_far_units,
             static_cast<int>(asked_renderer()),

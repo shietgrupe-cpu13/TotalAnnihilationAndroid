@@ -640,6 +640,7 @@ struct SpriteFrame::Impl {
             return;
         const BatchKey grey_key{grey->page, card::Blend::alpha, reading, sprite.on_map};
         std::array<card::Vertex, full_fog::most_cover_points> corners{};
+        const uint32_t fog_batches_before = emitter.batches();
         for (const full_fog::CoverPiece& piece : cover_pieces) {
             for (uint32_t index = 0; index < piece.count; ++index) {
                 const full_fog::FogPoint& point = piece.points[index];
@@ -653,6 +654,7 @@ struct SpriteFrame::Impl {
             }
             emitter.polygon(grey_key, std::span<const card::Vertex>(corners.data(), piece.count));
         }
+        result.fog_batches += emitter.batches() - fog_batches_before;
         ++result.greyed;
         ++result.fog_cut;
     }
