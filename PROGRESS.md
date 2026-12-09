@@ -794,6 +794,21 @@ states its source commit, CI run, and SHA-256.
   Counter now TA22, next TA23. Awaiting TA22 TALogs: `ssmiss`
   (page lookups) and `ssfogp` (fog pieces) split stspr, which
   decides the TA23 batch (batching/LOD vs fog geometry).
+- Checkpoint 2026-12-09 ~16:00 Manila: TA22 TALogs analyzed
+  (build 55, rscale=100, 2026-12-09 07:36 UTC): far zoom ~10 FPS
+  (pdraw 52, stspr 17, stmod 6, stwt 10), mid zoom water spike
+  (stwt 39.7 at zoom ~34), zoom 100 ~22.6 FPS, near ~23.3 FPS
+  (stmod 10.3). New counters: `ssmiss` ~0-2.5/s everywhere (the
+  persistent cell cache is working - page lookups essentially
+  gone) and `ssfogp` ~15,000 pieces/s at far zoom (~1,500/frame)
+  and ~22,000/s at zoom 100, so greyed fog piece geometry is now
+  the sprite-stage owner. Terrain stays 0.01 ms far. No gate met
+  yet (far FPS 10 < 20, far pdraw 52 > 30). TA23 plan: cut fog
+  pieces in greyed_cover's partial path (one 4-point piece per
+  quarter instead of two triangles - identical triangles; skip
+  quarters whose four alphas are zero; one bilinear quad when a
+  sprite lies inside one greyed tile), then profile the `stwt`
+  water spike. Nothing implemented for TA23 yet.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
