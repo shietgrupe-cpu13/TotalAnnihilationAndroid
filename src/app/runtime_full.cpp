@@ -1141,6 +1141,7 @@ void Runtime::free_full_presentation() noexcept {
     full_->terrain_cache_vertices.clear();
     full_->terrain_cache_indices.clear();
     full_->terrain_cache_quads = 0;
+    full_->sprite_cells = {};
 }
 
 void Runtime::drop_full(const std::string& reason, policy::FullDrop drop) {
@@ -1960,6 +1961,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         model_inputs.share_solid_materials = true;
         full::SpriteStageInputs sprite_inputs;
         sprite_inputs.list = &models.draws;
+        sprite_inputs.cells = &full.sprite_cells;
         std::span<const uint16_t> coverage;
         try {
             coverage = match_->player_coverage(match_view_player());
@@ -2210,6 +2212,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         emit_shadows_and_surface();
                 }
                 full.sprites = sprites.finish();
+                full.sprite_page_misses += full.sprites.page_misses;
+                full.sprite_fog_pieces += full.sprites.fog_pieces;
             }
             full.stage_emit_ns += nanoseconds_since(emit_start);
             const auto upload_t0 = std::chrono::steady_clock::now();

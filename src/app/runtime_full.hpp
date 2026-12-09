@@ -313,9 +313,38 @@ struct FogCover {
     const full_fog::ClassicShapes* shapes{};
 };
 
+/// One sprite frame's cell on the card: its page and its texture
+/// coordinates. A frame's cell changes only when the pages place it again
+/// (an eviction) or are rebuilt, which the cache's owner and eviction count
+/// catch.
+struct SpriteCell {
+    card::PageHandle page{};
+    float u0{};
+    float v0{};
+    float u1{};
+    float v1{};
+};
+
+/// The sprite stage's cells kept from frame to frame, by frame key: a
+/// feature's frame is the same cell every frame, so its page lookup runs
+/// once until the pages evict a frame or are made again. The opaque and
+/// greyed cells are kept apart; the owner is the pages object that filled
+/// it and the eviction count is that object's at the same time.
+struct SpriteCellCache {
+    /// The most cells one table keeps: the distinct frames a match draws,
+    /// with room to spare; past it the table starts over rather than grow
+    /// without bound.
+    static constexpr std::size_t most_kept = 20000;
+    const void* owner{};
+    uint64_t evictions{};
+    std::unordered_map<uint64_t, SpriteCell> opaque{};
+    std::unordered_map<uint64_t, SpriteCell> greyed{};
+};
+
 /// What the sprite stage reads.
 struct SpriteStageInputs {
     const WorldDrawList* list{}; ///< the frame's draws, in order
+    SpriteCellCache* cells{};     ///< the cells kept between frames, or null
     SceneView view{};
     SightView sight{};
     /// The greyed pass a feature's opaque frame takes pixel by pixel where
@@ -340,6 +369,11 @@ struct SpriteStageResult {
     uint32_t squares{}; ///< particle squares emitted
     uint32_t lines{};   ///< lines and selection lines emitted
     uint32_t batches{}; ///< batches appended to the frame
+    /// Frame keys the pages were asked for: a cell not kept yet (or lost
+    /// with an eviction), the measure of the persistent cell cache.
+    uint64_t page_misses{};
+    /// Pieces the greyed pass appended over the sprites, cut to their shape.
+    uint64_t fog_pieces{};
     /// A frame placed on the pages for this draw was evicted before the
     /// draw ended, since the frame's distinct sprites exceed the pages'
     /// memory: the stage took its batches back and drew nothing.

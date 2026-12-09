@@ -770,6 +770,19 @@ states its source commit, CI run, and SHA-256.
   prerelease now holds the same APK and targets `f4e4e983`.
   Counter now TA21, next TA22. Gates needing the device are
   UNVERIFIED until TA21 TALogs arrive.
+- Checkpoint 2026-12-09 ~15:10 Manila: TA22 implemented (P0
+  attribution + persistent scenery, no renderer rewrite): (1) the
+  sprite stage's resolved cells are kept between frames in
+  FullPresentation (opaque and greyed, keyed by frame, invalidated
+  by the pages' owner or eviction count, bounded at 20k entries),
+  so a feature's page lookup runs once, not every frame; (2) the
+  stage reports `ssmiss` (frame keys the pages were asked for)
+  and `ssfogp` (greyed pieces cut) per second, so the next TALogs
+  split sprite emission into page lookup vs fog geometry; (3)
+  TA20's terrain LOD/segment cache and TA21's fog run merge are
+  preserved. No batching reorder was attempted (painter order
+  cannot be proven safe by depth buckets alone). No device
+  attached: FPS/presentation gates UNVERIFIED.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +

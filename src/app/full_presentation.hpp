@@ -515,6 +515,11 @@ struct Runtime::FullPresentation {
     uint64_t terrain_cache_hits{};
     uint64_t terrain_cache_misses{};
     uint64_t terrain_cache_copied_bytes{};
+    /// The sprite stage's cells kept between frames (features repeat their
+    /// frames), and what the stage reported about them this run.
+    full::SpriteCellCache sprite_cells{};
+    uint64_t sprite_page_misses{};
+    uint64_t sprite_fog_pieces{};
     uint64_t execute_ns{}; ///< the time the card's call took
     uint64_t overlay_ns{}; ///< the time the overlay took to convert and upload
     /// The time the HUD's layer and the overlay took to upload, the

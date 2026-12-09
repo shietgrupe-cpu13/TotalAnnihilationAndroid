@@ -282,6 +282,8 @@ void log_frame_stats_second(
     uint64_t terrain_cache_hits,
     uint64_t terrain_cache_misses,
     uint64_t terrain_cache_copied_bytes,
+    uint64_t sprite_page_misses,
+    uint64_t sprite_fog_pieces,
     bool enhanced_mode,
     bool lighter_far_units,
     int asked_renderer,
@@ -344,6 +346,8 @@ void log_frame_stats_second(
     static uint64_t previous_terrain_cache_hits = 0;
     static uint64_t previous_terrain_cache_misses = 0;
     static uint64_t previous_terrain_cache_copied_bytes = 0;
+    static uint64_t previous_sprite_page_misses = 0;
+    static uint64_t previous_sprite_fog_pieces = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
     static bool previous_phases_known = false;
@@ -404,6 +408,10 @@ void log_frame_stats_second(
         counter_delta(terrain_cache_misses, previous_terrain_cache_misses);
     const uint64_t terrain_cache_copied_kib =
         counter_delta(terrain_cache_copied_bytes, previous_terrain_cache_copied_bytes) / 1024U;
+    const uint64_t sprite_page_miss_count =
+        counter_delta(sprite_page_misses, previous_sprite_page_misses);
+    const uint64_t sprite_fog_piece_count =
+        counter_delta(sprite_fog_pieces, previous_sprite_fog_pieces);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -437,6 +445,8 @@ void log_frame_stats_second(
               << " fbc_hit=" << terrain_cache_hit_count
               << " fbc_miss=" << terrain_cache_miss_count
               << " fbc_kb=" << terrain_cache_copied_kib
+              << " ssmiss=" << sprite_page_miss_count
+              << " ssfogp=" << sprite_fog_piece_count
               << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
               << " stupl_ms=" << full_stage_upload_ms
               << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
@@ -514,6 +524,8 @@ void Runtime::begin_loop_frame() {
             full_ ? full_->terrain_cache_hits : uint64_t{0},
             full_ ? full_->terrain_cache_misses : uint64_t{0},
             full_ ? full_->terrain_cache_copied_bytes : uint64_t{0},
+            full_ ? full_->sprite_page_misses : uint64_t{0},
+            full_ ? full_->sprite_fog_pieces : uint64_t{0},
             engine_settings().enhanced_mode,
             engine_settings().lighter_far_units,
             static_cast<int>(asked_renderer()),

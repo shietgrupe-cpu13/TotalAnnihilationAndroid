@@ -414,13 +414,7 @@ struct SpriteFrame::Impl {
     std::vector<full_fog::CoverPiece> cover_pieces{};
 
     /// A sprite's cell on the card: its page and its texture coordinates.
-    struct Cell {
-        card::PageHandle page{};
-        float u0{};
-        float v0{};
-        float u1{};
-        float v1{};
-    };
+    using Cell = SpriteCell;
 
     /// The last sprite cell resolved, reused while the same frame key
     /// and mode draw again and no page was evicted since it was placed
@@ -531,6 +525,7 @@ struct SpriteFrame::Impl {
                 y + high,
                 cover_pieces
             );
+            result.fog_pieces += cover_pieces.size();
         } else {
             const CellFog fog = cell_fog(
                 inputs.sight, view.camera_x + sprite.place.x, view.camera_y + sprite.place.y
@@ -543,23 +538,40 @@ struct SpriteFrame::Impl {
         const uint64_t key = frame_key(sprite.frame, decoded_from);
         const auto cell = [&](gpu::DrawMode drawn) -> std::optional<Cell> {
             const uint64_t evictions = pages.statistics().evictions;
-            if (evictions != cell_cache_evictions) {
-                cell_cells.clear();
-                cell_greyed.clear();
-                cell_cache.reset();
-                cell_cache_evictions = evictions;
+            // The cells kept between frames, when the host passes them, or
+            // this frame's own otherwise; either is dropped whole when the
+            // pages evict a frame or are made again (owner or count differ).
+            std::unordered_map<uint64_t, Cell>* table = nullptr;
+            if (inputs.cells != nullptr) {
+                if (inputs.cells->owner != &pages || inputs.cells->evictions != evictions) {
+                    inputs.cells->opaque.clear();
+                    inputs.cells->greyed.clear();
+                    inputs.cells->owner = &pages;
+                    inputs.cells->evictions = evictions;
+                    cell_cache.reset();
+                }
+                table = drawn == gpu::DrawMode::greyed ? &inputs.cells->greyed
+                                                      : &inputs.cells->opaque;
+            } else {
+                if (evictions != cell_cache_evictions) {
+                    cell_cells.clear();
+                    cell_greyed.clear();
+                    cell_cache.reset();
+                    cell_cache_evictions = evictions;
+                }
+                table = drawn == gpu::DrawMode::greyed ? &cell_greyed : &cell_cells;
             }
             if (cell_cache.has_value() && cell_cache_key == key &&
                 cell_cache_mode == drawn)
                 return cell_cache;
             cell_cache.reset();
-            auto& table = drawn == gpu::DrawMode::greyed ? cell_greyed : cell_cells;
-            if (const auto held = table.find(key); held != table.end()) {
+            if (const auto held = table->find(key); held != table->end()) {
                 cell_cache = held->second;
                 cell_cache_key = key;
                 cell_cache_mode = drawn;
                 return cell_cache;
             }
+            ++result.page_misses;
             const gpu::FrameResult found = pages.frame(key, drawn, *sprite.frame);
             if (found.status != gpu::FrameStatus::ok)
                 return std::nullopt;
@@ -576,7 +588,9 @@ struct SpriteFrame::Impl {
                 static_cast<float>(rect.x + rect.width) / size,
                 static_cast<float>(rect.y + rect.height) / size,
             };
-            table.emplace(key, *cell_cache);
+            if (table->size() >= SpriteCellCache::most_kept)
+                table->clear();
+            table->emplace(key, *cell_cache);
             cell_cache_key = key;
             cell_cache_mode = drawn;
             return cell_cache;
