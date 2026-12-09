@@ -809,6 +809,26 @@ states its source commit, CI run, and SHA-256.
   quarters whose four alphas are zero; one bilinear quad when a
   sprite lies inside one greyed tile), then profile the `stwt`
   water spike. Nothing implemented for TA23 yet.
+- Checkpoint 2026-12-09 ~17:15 Manila: TA23 implemented, built and
+  published (`4021a111`, CI run 48261124538, versionCode 56,
+  SHA-256 `DF437E1D4D08FA0D9AC5DABD78E45A6D0C2DB596F0F43B296FEB6CCA5C73A182`,
+  same persistent certificate). Key correction from the TA22 log:
+  `swap_ms` is 0.82-1.19 and `pfinish_ms` 0.09-0.15 at every zoom,
+  so the frame is CPU-bound in the Full build/stage, not waiting
+  on the GPU - `pdraw_ms` spans the whole Full frame (build +
+  stage + executor + effects), not just draw submission. Across
+  the log, `stspr` correlates 0.79 with `ecalls` but only 0.39
+  with `ssfogp`, so batch count, not fog piece count, is the
+  sprite measure to chase. TA23 adds `stwts_ms`/`stwto_ms` (water
+  surface vs per-draw objects), `ssbatch`, `ssfogb` and `ssfogp`,
+  and makes greyed fog's fallback quarter path skip quarters whose
+  four corner alphas are all clear. No visual or gameplay change;
+  the water early-out reorder was prototyped and reverted because
+  it could move a dry-anchor draw whose vertices reach water.
+  Counter now TA23, next TA24. Gates needing the device stay
+  UNVERIFIED; TA24 waits for TA23 TALogs to name the batch owner
+  and the water split. The user's failed in-place update was a
+  corrupted download, not a signature conflict.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
