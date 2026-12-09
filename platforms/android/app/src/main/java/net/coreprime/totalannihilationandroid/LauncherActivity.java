@@ -456,12 +456,23 @@ public final class LauncherActivity extends Activity {
             // newest two files travel tail-capped.
             List<File> nativeLogs = GameFiles.newestNativeLogs(
                     new File(getFilesDir(), "logs"), 2);
+            List<FrameStatsCsv.Source> statsSources = new ArrayList<>();
             if (!nativeLogs.isEmpty()) {
-                addTailEntry(zip, "native-log.txt", nativeLogs.get(0));
+                String text = addTailEntry(zip, "native-log.txt", nativeLogs.get(0));
+                statsSources.add(new FrameStatsCsv.Source("native-log.txt", text));
             }
             if (nativeLogs.size() > 1) {
-                addTailEntry(zip, "native-log-prev.txt", nativeLogs.get(1));
+                String text = addTailEntry(zip, "native-log-prev.txt", nativeLogs.get(1));
+                statsSources.add(new FrameStatsCsv.Source("native-log-prev.txt", text));
             }
+            // The engine's frame lines and memory samples as CSV: a row a
+            // second, a column a field, so a profiling pass reads them
+            // without a parser and the columns never shift between builds.
+            addEntry(zip, "frame-stats.csv",
+                    FrameStatsCsv.frameStats(statsSources).getBytes("UTF-8"));
+            addEntry(zip, "perf.csv",
+                    FrameStatsCsv.perfSamples(readText(new File(launcherDir, "perf.log")))
+                            .getBytes("UTF-8"));
             // Own-UID logcat, captured only now (on SHARE): SDL/stderr tail
             // plus fatal-signal and tombstone headers from a crashed :game
             // process, which the log file cannot contain.
@@ -473,12 +484,11 @@ public final class LauncherActivity extends Activity {
         return zipFile;
     }
 
-    private void addTailEntry(ZipOutputStream zip, String name, File file) throws IOException {
+    private String addTailEntry(ZipOutputStream zip, String name, File file) throws IOException {
         if (file == null || !file.isFile()) {
-            return;
+            return "";
         }
-        byte[] tail = GameFiles.readTail(file, MAX_DIAGNOSTIC_ENTRY_BYTES);
-        String text = new String(tail, "UTF-8");
+        String text = readText(file);
         if (file.length() > MAX_DIAGNOSTIC_ENTRY_BYTES) {
             int firstBreak = text.indexOf('\n');
             if (firstBreak >= 0) {
@@ -486,6 +496,14 @@ public final class LauncherActivity extends Activity {
             }
         }
         addEntry(zip, name, text.getBytes("UTF-8"));
+        return text;
+    }
+
+    private static String readText(File file) throws IOException {
+        if (file == null || !file.isFile()) {
+            return "";
+        }
+        return new String(GameFiles.readTail(file, MAX_DIAGNOSTIC_ENTRY_BYTES), "UTF-8");
     }
 
     /**

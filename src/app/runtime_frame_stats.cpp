@@ -254,6 +254,12 @@ int label_width(void* context, std::string_view text) {
 /// @param render_scale_percent the Render scale setting's percent (100, 85 or 70)
 /// @param executor_draw_calls the card executor's cumulative draw calls
 /// @param executor_target_switches the card executor's cumulative target switches
+/// @param executor_triangles the card executor's cumulative triangles
+/// @param executor_merged_batches the card executor's cumulative batches run in a
+///        previous batch's geometry call
+/// @param executor_clip_changes the card executor's cumulative scissor changes
+/// @param executor_blend_changes the card executor's cumulative blend changes
+/// @param executor_sampling_changes the card executor's cumulative sampling changes
 /// @param magnified whether the last present magnified (zoom above 1)
 /// @param zoom_x100 the last present's zoom times 100
 /// @param now_ns the steady clock, nanoseconds
@@ -302,6 +308,11 @@ void log_frame_stats_second(
     int render_scale_percent,
     uint64_t executor_draw_calls,
     uint64_t executor_target_switches,
+    uint64_t executor_triangles,
+    uint64_t executor_merged_batches,
+    uint64_t executor_clip_changes,
+    uint64_t executor_blend_changes,
+    uint64_t executor_sampling_changes,
     bool magnified,
     uint32_t zoom_x100,
     uint64_t now_ns
@@ -369,6 +380,11 @@ void log_frame_stats_second(
     static uint64_t previous_sprite_batches = 0;
     static uint64_t previous_executor_calls = 0;
     static uint64_t previous_executor_switches = 0;
+    static uint64_t previous_executor_triangles = 0;
+    static uint64_t previous_executor_merged = 0;
+    static uint64_t previous_executor_clip_changes = 0;
+    static uint64_t previous_executor_blend_changes = 0;
+    static uint64_t previous_executor_sampling_changes = 0;
     static bool previous_phases_known = false;
     const auto phase_delta_ms = [&](uint64_t total_ns, uint64_t& previous_ns) {
         double ms = 0.0;
@@ -451,6 +467,16 @@ void log_frame_stats_second(
         previous_phases_known && executor_target_switches >= previous_executor_switches
         ? executor_target_switches - previous_executor_switches
         : 0;
+    const uint64_t executor_triangle_count =
+        counter_delta(executor_triangles, previous_executor_triangles);
+    const uint64_t executor_merged_count =
+        counter_delta(executor_merged_batches, previous_executor_merged);
+    const uint64_t executor_clip_count =
+        counter_delta(executor_clip_changes, previous_executor_clip_changes);
+    const uint64_t executor_blend_count =
+        counter_delta(executor_blend_changes, previous_executor_blend_changes);
+    const uint64_t executor_sampling_count =
+        counter_delta(executor_sampling_changes, previous_executor_sampling_changes);
     // Per shown frame, so the gate reads directly as draw calls a frame.
     const uint64_t frames_shown = frame.count != 0 ? frame.count : 1;
     const uint64_t executor_calls_per_frame = executor_calls / frames_shown;
@@ -494,6 +520,11 @@ void log_frame_stats_second(
               << " rend=" << asked_renderer << " rscale=" << render_scale_percent
               << " ecalls=" << executor_calls_per_frame
               << " eswitch=" << executor_switches_per_frame
+              << " etris=" << executor_triangle_count
+              << " emerge=" << executor_merged_count
+              << " eclip=" << executor_clip_count
+              << " eblend=" << executor_blend_count
+              << " esamp=" << executor_sampling_count
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles
@@ -578,6 +609,11 @@ void Runtime::begin_loop_frame() {
             render_scale_percent(engine_settings().render_scale),
             full_ ? full_->executor.counts().draw_calls : uint64_t{0},
             full_ ? full_->executor.counts().target_switches : uint64_t{0},
+            full_ ? full_->executor.counts().triangles : uint64_t{0},
+            full_ ? full_->executor.counts().batches_merged : uint64_t{0},
+            full_ ? full_->executor.counts().clip_changes : uint64_t{0},
+            full_ ? full_->executor.counts().blend_changes : uint64_t{0},
+            full_ ? full_->executor.counts().sampling_changes : uint64_t{0},
             last_present_magnified_,
             last_present_zoom_x100_,
             now
