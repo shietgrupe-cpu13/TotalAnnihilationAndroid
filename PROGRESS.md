@@ -829,6 +829,33 @@ states its source commit, CI run, and SHA-256.
   UNVERIFIED; TA24 waits for TA23 TALogs to name the batch owner
   and the water split. The user's failed in-place update was a
   corrupted download, not a signature conflict.
+- Checkpoint 2026-12-09 ~18:20 Manila: TA23 TALogs analyzed (build
+  56, Full 3D session at 11:24 UTC after re-selecting the renderer,
+  Mali-G720 MC7): far 12.2 FPS (stspr 14.6, stmod 4.5, stwt 1.6),
+  mid 11.9 (stwt 21.3 = surface 19.7 + objects 1.5), zoom 100 18.4
+  (stmod 14.3), near 19.8 (stmod 17.7, range 12.5-22.6). swap_ms
+  0.6-0.9 and pfinish 0.1-0.2, so the frame is CPU-bound in the Full
+  build/stage. Correlations within the session: stwt~stwts 0.99
+  (water is the surface), stspr~ssbatch 0.90 but stspr~ssfogp 0.11
+  and stspr~ssfogb 0.13 (sprite time tracks batches, not fog piece
+  geometry), stmod~zoom 0.88. Far frames with a thinner scene reached
+  16-22 FPS (ecalls ~315), so the far target is reachable. TA24
+  therefore targets the water surface and the model stage, and
+  deprioritizes fog piece cuts.
+- Checkpoint 2026-12-09 ~18:35 Manila: TA24 implemented, host-tested
+  and published (`f93a499c`, CI run 48295991818, versionCode 57,
+  SHA-256 `6411439486433901BBC6323AC51A64D24CAB77CCBC0A6A7140DB0F97734D73E9`,
+  same persistent certificate). (1) Water surface corners are kept
+  across the cell walk (previous row's lower edge, previous cell's
+  right column), so a corner shared by up to four cells is found
+  once instead of four times; the cached value is exact because a
+  shared corner's colour is the cell corner's own sampled colour.
+  (2) The model stage is split into bodies (`stmodb_ms`), shadows
+  (`stmods_ms`) and batches (`smbatch`) to name its 17.7 ms near
+  hotspot. Both `oa-app-water-classic-test` and
+  `oa-app-full-fog-test` pass on the host build. Counter now TA24,
+  next TA25. Awaiting TA24 TALogs (far, mid over water, near base);
+  FPS gates stay UNVERIFIED without a device.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
