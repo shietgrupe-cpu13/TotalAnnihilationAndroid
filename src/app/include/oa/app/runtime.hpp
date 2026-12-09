@@ -24597,6 +24597,9 @@ class Runtime final : public menu::Host,
         int64_t full_stage_upload = 0;  // within full_stage
         int64_t full_stage_sprite = 0;  // within full_stage_emit
         int64_t full_stage_model = 0;   // within full_stage_emit
+        int64_t full_stage_model_body = 0;   // within full_stage_model: unit bodies
+        int64_t full_stage_model_shadow = 0; // within full_stage_model: their shadows
+        int64_t full_model_batches = 0;      // model-stage batches appended
         int64_t full_stage_water = 0;   // within full_stage_emit
         int64_t full_stage_water_surface = 0; // within full_stage_water: the surface pass
         int64_t full_stage_water_objects = 0; // within full_stage_water: the per-draw pass

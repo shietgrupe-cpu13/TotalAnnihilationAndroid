@@ -476,6 +476,11 @@ struct Runtime::FullPresentation {
     uint64_t stage_upload_ns{};
     uint64_t stage_sprite_ns{};
     uint64_t stage_model_ns{};
+    /// Of stage_model_ns: the unit bodies and the shadows they cast.
+    uint64_t stage_model_body_ns{};
+    uint64_t stage_model_shadow_ns{};
+    /// Batches the model stage appended, bodies and shadows together.
+    uint64_t model_batches{};
     uint64_t stage_water_ns{};
     /// Of stage_water_ns: the surface pass and the per-draw objects pass,
     /// so a TALogs line names which one the water stage spends its time in.

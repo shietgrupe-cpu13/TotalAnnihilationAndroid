@@ -2012,6 +2012,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.stage_upload_ns = 0;
         full.stage_sprite_ns = 0;
         full.stage_model_ns = 0;
+        full.stage_model_body_ns = 0;
+        full.stage_model_shadow_ns = 0;
+        full.model_batches = 0;
         full.stage_water_ns = 0;
         full.stage_water_surface_ns = 0;
         full.stage_water_objects_ns = 0;
@@ -2149,8 +2152,12 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                                 ? &vertex_heights
                                 : nullptr;
                         const auto model_t0 = std::chrono::steady_clock::now();
+                        const std::size_t model_batches_before = frame.batches.size();
                         full.models.emit_draw(model_inputs, scene, draw, full.executor, frame);
-                        full.stage_model_ns += nanoseconds_since(model_t0);
+                        const uint64_t model_ns = nanoseconds_since(model_t0);
+                        full.stage_model_ns += model_ns;
+                        full.stage_model_body_ns += model_ns;
+                        full.model_batches += frame.batches.size() - model_batches_before;
                         model_inputs.vertex_heights = nullptr;
                         full.frame_vertices.models += frame.vertices.size() - before;
                     }
@@ -2182,8 +2189,12 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 const auto emit_shadows_and_surface = [&]() {
                     before = frame.vertices.size();
                     const auto shadow_t0 = std::chrono::steady_clock::now();
+                    const std::size_t shadow_batches_before = frame.batches.size();
                     full.models.emit_shadows(model_inputs, scene, full.executor, frame);
-                    full.stage_model_ns += nanoseconds_since(shadow_t0);
+                    const uint64_t shadow_ns = nanoseconds_since(shadow_t0);
+                    full.stage_model_ns += shadow_ns;
+                    full.stage_model_shadow_ns += shadow_ns;
+                    full.model_batches += frame.batches.size() - shadow_batches_before;
                     full.frame_vertices.shadows += frame.vertices.size() - before;
                     const auto surface_t0 = std::chrono::steady_clock::now();
                     renderer_water_classic::surface(frame, water);
@@ -3045,6 +3056,11 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         phase_times_.full_stage_upload += static_cast<int64_t>(full.stage_upload_ns);
         phase_times_.full_stage_sprite += static_cast<int64_t>(full.stage_sprite_ns);
         phase_times_.full_stage_model += static_cast<int64_t>(full.stage_model_ns);
+        phase_times_.full_stage_model_body +=
+            static_cast<int64_t>(full.stage_model_body_ns);
+        phase_times_.full_stage_model_shadow +=
+            static_cast<int64_t>(full.stage_model_shadow_ns);
+        phase_times_.full_model_batches += static_cast<int64_t>(full.model_batches);
         phase_times_.full_stage_water += static_cast<int64_t>(full.stage_water_ns);
         phase_times_.full_stage_water_surface +=
             static_cast<int64_t>(full.stage_water_surface_ns);

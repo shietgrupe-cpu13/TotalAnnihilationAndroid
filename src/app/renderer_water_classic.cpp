@@ -470,13 +470,31 @@ void surface(card::CardFrame& frame, const Inputs& in) {
             }
         return shallowest < foam_depth && deepest > 0;
     };
+    // A corner is shared by up to four cells, and finding one is costly (the
+    // depth spline, the wave depth, the fetch and the foam). The cells are
+    // walked in order, so `above` holds the previous cell row's lower edge
+    // and `left_edge` the previous cell's right column: every shared corner
+    // is found once. The colour at a shared corner is the cell corner's own
+    // sampled colour either way, so the whole corner value is reused.
+    const std::size_t corner_columns =
+        std::size_t(std::max(0, right - left)) * std::size_t(across) + 1;
+    std::vector<FoamCorner> above(corner_columns);
+    std::vector<uint8_t> above_known(corner_columns, 0);
+    std::vector<FoamCorner> below(corner_columns);
+    std::vector<uint8_t> below_known(corner_columns, 0);
+    std::vector<FoamCorner> left_edge(std::size_t(across) + 1);
+    bool left_known = false;
+    int32_t left_of = -1;
     std::size_t foam_cells = 0;
     for (int row = top; row < bottom && in.coast > 0; ++row) {
         for (int col = left; col < right && foam_cells < maximum_foam_cells; ++col) {
             const float x = col * cell;
             const float z = row * cell;
-            if (!may_foam(col, row))
+            if (!may_foam(col, row)) {
+                // The next cell cannot take its left column from this one.
+                left_known = false;
                 continue;
+            }
             // The foam's colour at the cell's corners, over the picture
             // where the water's plane shows it, blended across the cell.
             std::array<std::array<float, 3>, 4> cell_colour{
@@ -490,39 +508,60 @@ void surface(card::CardFrame& frame, const Inputs& in) {
             float most = 0;
             for (int down = 0; down <= across; ++down)
                 for (int along = 0; along <= across; ++along) {
-                    const float px = x + float(along * spacing);
-                    const float pz = z + float(down * spacing);
-                    const float corner_depth = smooth_depth(in, px, pz);
+                    const std::size_t gx =
+                        std::size_t(col - left) * std::size_t(across) + std::size_t(along);
                     auto& corner = corners[std::size_t(down) * (across + 1) + along];
-                    corner.shown = in.visible && in.visible(px, pz - sea * 0.5F);
-                    const float fetch =
-                        in.water_surface ? in.water_surface->smooth_fetch(px, pz) : 0.25F;
-                    corner.alpha =
-                        corner.shown
-                            ? renderer_water_surface::foam_alpha(
-                                  renderer_water_surface::foam_cover(
-                                      corner_depth,
-                                      corner_depth > 0 ? wave_depth(in, px, pz) : corner_depth,
-                                      float(in.seconds)
-                                  ),
-                                  in.coast,
-                                  fetch,
-                                  in.wind.strength
-                              ) * detail(in)
-                            : 0;
-                    const float tx = float(along) / float(across);
-                    const float tz = float(down) / float(across);
-                    for (std::size_t channel = 0; channel < corner.colour.size(); ++channel) {
-                        const float upper =
-                            cell_colour[0][channel] +
-                            (cell_colour[1][channel] - cell_colour[0][channel]) * tx;
-                        const float lower =
-                            cell_colour[2][channel] +
-                            (cell_colour[3][channel] - cell_colour[2][channel]) * tx;
-                        corner.colour[channel] = upper + (lower - upper) * tz;
+                    if (along == 0 && left_known && left_of == col) {
+                        corner = left_edge[std::size_t(down)];
+                    } else if (down == 0 && above_known[gx]) {
+                        corner = above[gx];
+                    } else {
+                        const float px = x + float(along * spacing);
+                        const float pz = z + float(down * spacing);
+                        const float corner_depth = smooth_depth(in, px, pz);
+                        corner.shown = in.visible && in.visible(px, pz - sea * 0.5F);
+                        const float fetch =
+                            in.water_surface ? in.water_surface->smooth_fetch(px, pz) : 0.25F;
+                        corner.alpha =
+                            corner.shown
+                                ? renderer_water_surface::foam_alpha(
+                                      renderer_water_surface::foam_cover(
+                                          corner_depth,
+                                          corner_depth > 0 ? wave_depth(in, px, pz)
+                                                           : corner_depth,
+                                          float(in.seconds)
+                                      ),
+                                      in.coast,
+                                      fetch,
+                                      in.wind.strength
+                                  ) * detail(in)
+                                : 0;
+                        const float tx = float(along) / float(across);
+                        const float tz = float(down) / float(across);
+                        for (std::size_t channel = 0; channel < corner.colour.size(); ++channel) {
+                            const float upper =
+                                cell_colour[0][channel] +
+                                (cell_colour[1][channel] - cell_colour[0][channel]) * tx;
+                            const float lower =
+                                cell_colour[2][channel] +
+                                (cell_colour[3][channel] - cell_colour[2][channel]) * tx;
+                            corner.colour[channel] = upper + (lower - upper) * tz;
+                        }
+                        if (down == 0) {
+                            above[gx] = corner;
+                            above_known[gx] = 1;
+                        }
+                    }
+                    if (along == across)
+                        left_edge[std::size_t(down)] = corner;
+                    if (down == across) {
+                        below[gx] = corner;
+                        below_known[gx] = 1;
                     }
                     most = std::max(most, corner.alpha);
                 }
+            left_known = true;
+            left_of = col;
             if (most < 0.002F)
                 continue;
             ++foam_cells;
@@ -563,6 +602,9 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                         frame.indices.push_back(first + static_cast<card::Index>(square[k]));
                 }
         }
+        above.swap(below);
+        std::fill(below_known.begin(), below_known.end(), 0);
+        left_known = false;
     }
     // Local impacts leave expanding, shallow rings; every segment is clipped
     // conservatively to visible water, never to a unit's current visibility alone.
