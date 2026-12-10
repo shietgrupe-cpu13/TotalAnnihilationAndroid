@@ -535,17 +535,31 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                 left_known = false;
                 continue;
             }
-            // A cell of the visibility grid holds the whole water cell: one
-            // look at its middle then stands for every corner, and a cell
-            // that is not visible draws nothing at all.
+            // Every visibility cell the water cell can touch, each looked at
+            // once in its middle (the callback is constant within one). Only
+            // when all of them are unseen is the whole corner and foam loop
+            // skipped; a cell on a boundary still runs the exact loop.
             if (in.visible && in.visible_cell > 0.0F) {
                 const float edge = in.visible_cell;
                 const float x1 = x + float(across * spacing);
                 const float y0 = z - sea * 0.5F;
                 const float y1 = y0 + float(across * spacing);
-                if (std::floor(x / edge) == std::floor(x1 / edge) &&
-                    std::floor(y0 / edge) == std::floor(y1 / edge) &&
-                    !in.visible((x + x1) * 0.5F, (y0 + y1) * 0.5F)) {
+                const int32_t first_column = int32_t(std::floor(x / edge));
+                const int32_t last_column = int32_t(std::floor(x1 / edge));
+                const int32_t first_row = int32_t(std::floor(y0 / edge));
+                const int32_t last_row = int32_t(std::floor(y1 / edge));
+                bool any_visible = false;
+                for (int32_t row_at = first_row; row_at <= last_row && !any_visible; ++row_at)
+                    for (int32_t column_at = first_column; column_at <= last_column;
+                         ++column_at)
+                        if (in.visible(
+                                (float(column_at) + 0.5F) * edge,
+                                (float(row_at) + 0.5F) * edge
+                            )) {
+                            any_visible = true;
+                            break;
+                        }
+                if (!any_visible) {
                     left_known = false;
                     if (in.work)
                         ++in.work->cells_skipped;

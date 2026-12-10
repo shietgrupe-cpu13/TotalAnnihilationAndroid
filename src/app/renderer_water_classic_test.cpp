@@ -1017,5 +1017,53 @@ int main(int argc, char** argv) {
         renderer_water_classic::surface(beyond, edge);
         OA_CHECK(beyond.batches.empty());
     }
+    // The fog-footprint rejection leaves the picture exactly as the exact
+    // loop draws it, and skips whole unseen regions.
+    {
+        oa::formats::tnt::Map sea;
+        sea.attribute_width = sea.attribute_height = 64;
+        sea.sea_level = 16;
+        sea.attributes.resize(64 * 64);
+        for (std::size_t at = 0; at < sea.attributes.size(); ++at)
+            sea.attributes[at].height = (at / 64) % 16 < 3 ? 12 : 0;
+        renderer_water_classic::Inputs water;
+        water.map = &sea;
+        water.view.width = 640;
+        water.view.height = 480;
+        water.view.zoom = 1.0F;
+        water.coast = 1;
+        water.ripples = 1;
+        water.wind.strength = 1;
+        water.seconds = 1.61F;
+        // Constant within 32-pixel cells, as the fog's callback is; one cell
+        // is unseen.
+        water.visible = [](float x, float y) {
+            return std::floor(x / 32.0F) != 3 || std::floor(y / 32.0F) != 2;
+        };
+        card::CardFrame reference;
+        water.visible_cell = 0;
+        water.work = nullptr;
+        renderer_water_classic::surface(reference, water);
+        card::CardFrame fast;
+        water.visible_cell = 32;
+        renderer_water_classic::Inputs::SurfaceWork work;
+        water.work = &work;
+        renderer_water_classic::surface(fast, water);
+        OA_CHECK(work.cells_skipped > 0);
+        OA_CHECK(card::check_frame(fast).empty());
+        std::vector<uint8_t> before(std::size_t(640) * 480 * 3);
+        std::vector<uint8_t> after(before.size());
+        draw_frame(reference, before, 640, 480);
+        draw_frame(fast, after, 640, 480);
+        OA_CHECK(before == after);
+        // Wholly unseen: nothing is drawn and no corner is found.
+        water.visible = [](float, float) { return false; };
+        card::CardFrame none;
+        renderer_water_classic::Inputs::SurfaceWork none_work;
+        water.work = &none_work;
+        renderer_water_classic::surface(none, water);
+        OA_CHECK(none.vertices.empty() && none.indices.empty());
+        OA_CHECK(none_work.cells_skipped > 0 && none_work.corners_found == 0);
+    }
     return oa::test::check_exit_status();
 }

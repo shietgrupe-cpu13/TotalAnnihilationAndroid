@@ -50,8 +50,8 @@ struct Inputs {
         uint64_t corners_reused{};
         uint64_t corners_not_shown{};
         uint64_t vertices{};
-        /// Cells left before their corner loop because the whole cell lies in
-        /// one visibility cell that is not visible.
+        /// Cells left before their corner loop because every visibility cell
+        /// they touch is not visible.
         uint64_t cells_skipped{};
     };
     SurfaceWork* work{};

@@ -2004,6 +2004,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.sprite_pages.begin_frame();
         full.models.set_body_lod_enabled(frame_presentation().body_detail);
         full.models.begin_frame();
+        // The stage's polygon and strip counts are lifetime totals: the
+        // frame's share is the difference from here to the end of emission,
+        // not the totals added again every frame.
+        const ModelStageCounts model_counts_before = full.models.counts();
         full.sprites = {};
         full.frame_vertices = {};
         full.stage_ns = 0;
@@ -2275,10 +2279,18 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 );
             full.stage_upload_ns += nanoseconds_since(upload_t0);
             bench_timers::body_counts = full.models.body_lod_counts();
-            full.model_polygons += full.models.counts().polygons;
-            full.model_strip_quads += full.models.counts().strip_quads;
-            full.model_lod_models += full.models.body_lod_counts().body_lod_models;
-            full.model_full_models += full.models.body_lod_counts().full_mesh_models;
+            const ModelStageCounts& model_counts = full.models.counts();
+            const auto model_delta = [](uint64_t after, uint64_t before) {
+                return after >= before ? after - before : after;
+            };
+            full.model_polygons = model_delta(model_counts.polygons, model_counts_before.polygons);
+            full.model_strip_quads =
+                model_delta(model_counts.strip_quads, model_counts_before.strip_quads);
+            // The body counts are already this frame's: begin_frame resets
+            // them. Reduced geometry is gated by the light policy, which is
+            // why smbld reads 0 where light=0.
+            full.model_lod_models = full.models.body_lod_counts().body_lod_models;
+            full.model_full_models = full.models.body_lod_counts().full_mesh_models;
             full.stage_ns += nanoseconds_since(stage_start);
         };
         // The Classic dither's page, made and filled the first time it is
