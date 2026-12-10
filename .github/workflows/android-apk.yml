@@ -113,6 +113,13 @@ jobs:
           gradle --no-daemon --stacktrace :app:assembleDebug
           echo '--- ccache stats AFTER build (delta vs BEFORE = this run) ---'
           ccache --show-stats
+      # The debug overlay exports MainActivity so the harness can start it
+      # over ADB; the release manifest must keep it closed.
+      - name: Release manifest keeps the harness entry closed
+        working-directory: platforms/android
+        run: |
+          gradle --no-daemon :app:processReleaseMainManifest
+          python -c "import glob,sys,xml.etree.ElementTree as ET; ns='{http://schemas.android.com/apk/res/android}'; paths=glob.glob('app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml', recursive=True); sys.exit('no merged release manifest') if not paths else None; root=ET.parse(paths[0]).getroot(); acts=[a for a in root.iter('activity') if a.get(ns+'name')=='net.coreprime.totalannihilationandroid.MainActivity']; sys.exit('MainActivity missing from the release manifest') if not acts else None; exported=acts[0].get(ns+'exported'); sys.exit('MainActivity is exported in release') if exported=='true' else print('release MainActivity exported =', exported)"
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug

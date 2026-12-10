@@ -34,6 +34,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -117,11 +118,11 @@ def doctor_data(game_dir: str, serial: str | None) -> dict:
         listed = subprocess.run(
             [adb, "devices", "-l"], capture_output=True, text=True, timeout=60
         ).stdout
-        devices = [
-            line.split()[0]
-            for line in listed.splitlines()[1:]
-            if line.strip() and "\tdevice" in line
-        ]
+        devices = []
+        for line in listed.splitlines()[1:]:
+            fields = line.split()
+            if len(fields) >= 2 and fields[1] == "device":
+                devices.append(fields[0])
         device["devices"] = devices
         chosen = serial or (devices[0] if devices else None)
         if chosen and chosen in devices:
@@ -404,7 +405,12 @@ def _adb(adb: str, serial: str, *arguments: str, timeout: float = 120, text: boo
 
 def _device_attached(adb: str) -> list[str]:
     listed = subprocess.run([adb, "devices"], capture_output=True, text=True, timeout=60).stdout
-    return [line.split()[0] for line in listed.splitlines()[1:] if line.strip().endswith("device")]
+    devices = []
+    for line in listed.splitlines()[1:]:
+        fields = line.split()
+        if len(fields) >= 2 and fields[1] == "device":
+            devices.append(fields[0])
+    return devices
 
 
 def _push(adb: str, serial: str, local: Path, remote: str) -> None:
@@ -482,12 +488,19 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         return 1
     started = results.utc_now()
     clock = time.monotonic()
-    launch = _adb(
-        adb, serial, "shell", "am", "start", "-W", "-n", f"{package}/.MainActivity",
-        "--es", "net.coreprime.totalannihilationandroid.extra.GAME_DIR", game_dir,
-        "--es", "net.coreprime.totalannihilationandroid.extra.ARGS_FILE", f"{staging}/args.txt",
-        timeout=args.timeout,
+    # adb shell joins its arguments into one remote command line, so each
+    # part is quoted for the device shell: the game folder has a space.
+    # run-as runs am as the app's own uid, which may start its unexported
+    # activity; the shell uid may not.
+    launch_command = " ".join(
+        shlex.quote(part)
+        for part in [
+            "run-as", package, "am", "start", "-W", "-n", f"{package}/.MainActivity",
+            "--es", "net.coreprime.totalannihilationandroid.extra.GAME_DIR", game_dir,
+            "--es", "net.coreprime.totalannihilationandroid.extra.ARGS_FILE", f"{staging}/args.txt",
+        ]
     )
+    launch = _adb(adb, serial, "shell", launch_command, timeout=args.timeout)
     (out / "launch.txt").write_text((launch.stdout or "") + (launch.stderr or ""), encoding="utf-8")
     if "Error" in (launch.stdout or "") or launch.returncode != 0:
         say(f"run: the activity did not start:\n{(launch.stdout or '')[-600:]}")

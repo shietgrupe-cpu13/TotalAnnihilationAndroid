@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  Debug builds only: the harness starts MainActivity directly over ADB with a
+  scripted args file. The main manifest keeps it unexported, so a release APK
+  cannot be started this way; MainActivity also ignores the args file unless
+  the build is debuggable.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>
