@@ -3,14 +3,20 @@ package net.coreprime.totalannihilationandroid;
 
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 
 import org.libsdl.app.SDLActivity;
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The native game activity. The launcher (the MAIN/LAUNCHER entry point)
@@ -22,6 +28,14 @@ public final class MainActivity extends SDLActivity {
     /** The validated Total Annihilation folder, handed over by the launcher. */
     public static final String EXTRA_GAME_DIR =
             "net.coreprime.totalannihilationandroid.extra.GAME_DIR";
+
+    /**
+     * A file of extra engine arguments, one per line, read only by a
+     * debuggable build. The harness writes it so a scripted benchmark runs
+     * without tapping through menus; a release build ignores it.
+     */
+    public static final String EXTRA_ARGS_FILE =
+            "net.coreprime.totalannihilationandroid.extra.ARGS_FILE";
 
     private static final String SESSION_DIR = "launcher";
     private static final String SESSION_LOG = "game-session.log";
@@ -92,8 +106,27 @@ public final class MainActivity extends SDLActivity {
         try {
             Intent intent = getIntent();
             String gameDir = intent == null ? null : intent.getStringExtra(EXTRA_GAME_DIR);
+            List<String> arguments = new ArrayList<>();
             if (gameDir != null && !gameDir.isEmpty()) {
-                return new String[]{"--game-dir", gameDir};
+                arguments.add("--game-dir");
+                arguments.add(gameDir);
+            }
+            String argsFile = intent == null ? null : intent.getStringExtra(EXTRA_ARGS_FILE);
+            boolean debuggable =
+                    (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            if (debuggable && argsFile != null && !argsFile.isEmpty()) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                        new FileInputStream(argsFile), "UTF-8"))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (!line.trim().isEmpty()) {
+                            arguments.add(line);
+                        }
+                    }
+                }
+            }
+            if (!arguments.isEmpty()) {
+                return arguments.toArray(new String[0]);
             }
         } catch (Exception ignored) {
             // Fall through to the engine's own folder resolution.

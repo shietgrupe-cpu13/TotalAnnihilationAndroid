@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -391,24 +392,170 @@ def _run_host(args, scene: scene_catalog.Scene) -> int:
     return 0 if summary["measured"] == len(manifests) else 1
 
 
+def _adb(adb: str, serial: str, *arguments: str, timeout: float = 120, text: bool = True):
+    return subprocess.run(
+        [adb, "-s", serial, *arguments],
+        capture_output=True,
+        text=text,
+        timeout=timeout,
+        errors="replace" if text else None,
+    )
+
+
+def _device_attached(adb: str) -> list[str]:
+    listed = subprocess.run([adb, "devices"], capture_output=True, text=True, timeout=60).stdout
+    return [line.split()[0] for line in listed.splitlines()[1:] if line.strip().endswith("device")]
+
+
+def _push(adb: str, serial: str, local: Path, remote: str) -> None:
+    completed = _adb(adb, serial, "push", str(local), remote, timeout=600)
+    if completed.returncode != 0:
+        raise RuntimeError(f"adb push {local} failed: {completed.stdout}{completed.stderr}")
+
+
+def _pull(adb: str, serial: str, remote: str, local: Path) -> bool:
+    local.mkdir(parents=True, exist_ok=True)
+    completed = _adb(adb, serial, "pull", remote, str(local), timeout=600)
+    return completed.returncode == 0
+
+
 def _run_device(args, scene: scene_catalog.Scene) -> int:
     adb = find_adb()
     if not adb:
         say("run: adb was not found")
         return 2
-    devices = subprocess.run([adb, "devices"], capture_output=True, text=True, timeout=60).stdout
-    attached = [line.split()[0] for line in devices.splitlines()[1:] if line.strip().endswith("device")]
+    attached = _device_attached(adb)
     serial = args.serial or (attached[0] if attached else None)
     if not serial or serial not in attached:
         say(f"run: no authorized device (attached: {attached or 'none'})")
         return 2
-    say(
-        "run: the device lane needs the app's scripted benchmark entry (allowlisted scene\n"
-        "     names through a debug-only intent extra), which this build does not have yet.\n"
-        "     See TALogs/workspace/PROGRESS.md, milestone H4. The device is reachable as\n"
-        f"     {serial}; nothing was installed or changed."
+    package = args.package
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    if args.install:
+        say(f"run: installing {args.install} over the existing app (data kept) ...")
+        installed = _adb(adb, serial, "install", "-r", str(Path(args.install).resolve()), timeout=900)
+        if installed.returncode != 0:
+            say((installed.stdout or "") + (installed.stderr or ""))
+            return 1
+    # The phone's own game folder: the one the launcher remembered, unless
+    # the command names another.
+    game_dir = args.game_dir
+    if not game_dir:
+        remembered = _adb(
+            adb, serial, "shell", "run-as", package, "cat",
+            "shared_prefs/net.coreprime.totalannihilationandroid_preferences.xml",
+        ).stdout
+        match = re.search(r'name="game_dir_path">([^<]+)<', remembered or "")
+        game_dir = match.group(1) if match else "/sdcard/Download/Games/Total Annihilation"
+    staging = f"/sdcard/Download/oa-harness/{out.name}"
+    _adb(adb, serial, "shell", "mkdir", "-p", f"{staging}/logs", f"{staging}/data")
+    view = out / "view.bench"
+    overrides = {}
+    for pair in args.view_overrides:
+        key, _, value = pair.partition("=")
+        if not _:
+            say(f"run: --override wants key=value, not {pair!r}")
+            return 2
+        overrides[key] = value
+    overrides["stage"] = f"{staging}/battle.stage"
+    view_text = scene_catalog.write_view(scene.source.read_text(encoding="utf-8"), overrides)
+    view.write_text(view_text, encoding="utf-8", newline="\n")
+    _push(adb, serial, ROOT / "tools" / "bench" / "battle.stage", f"{staging}/battle.stage")
+    _push(adb, serial, ROOT / "tools" / "bench" / "preferences.conf", f"{staging}/preferences.conf")
+    _push(adb, serial, view, f"{staging}/view.bench")
+    engine_arguments = [
+        "--skip-intro",
+        "--mute",
+        "--bench", f"{staging}/view.bench",
+        "--preferences-file", f"{staging}/preferences.conf",
+        "--data-dir", f"{staging}/data",
+        "--log-dir", f"{staging}/logs",
+        "--hardware-acceleration=full",
+    ]
+    arguments_file = out / "engine-args.txt"
+    arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
+    _push(adb, serial, arguments_file, f"{staging}/args.txt")
+    if _adb(adb, serial, "shell", "pidof", package).stdout.strip():
+        say(f"run: {package} is already running; the harness does not kill a live session. "
+            "Close the game on the phone and run again.")
+        return 1
+    started = results.utc_now()
+    clock = time.monotonic()
+    launch = _adb(
+        adb, serial, "shell", "am", "start", "-W", "-n", f"{package}/.MainActivity",
+        "--es", "net.coreprime.totalannihilationandroid.extra.GAME_DIR", game_dir,
+        "--es", "net.coreprime.totalannihilationandroid.extra.ARGS_FILE", f"{staging}/args.txt",
+        timeout=args.timeout,
     )
-    return 3
+    (out / "launch.txt").write_text((launch.stdout or "") + (launch.stderr or ""), encoding="utf-8")
+    if "Error" in (launch.stdout or "") or launch.returncode != 0:
+        say(f"run: the activity did not start:\n{(launch.stdout or '')[-600:]}")
+        return 1
+    say("run: the bench is playing on the phone ...")
+    deadline = clock + args.timeout
+    finished = False
+    while time.monotonic() < deadline:
+        if not _adb(adb, serial, "shell", "pidof", package).stdout.strip():
+            finished = True
+            break
+        time.sleep(5)
+    duration = time.monotonic() - clock
+    if not finished:
+        say(f"run: still running after {args.timeout:.0f} s; stopping the app")
+        _adb(adb, serial, "shell", "am", "force-stop", package)
+    logs = out / "logs"
+    _pull(adb, serial, f"{staging}/logs", logs)
+    diagnostics = out / "diagnostics"
+    diagnostics.mkdir(parents=True, exist_ok=True)
+    listed = _adb(adb, serial, "shell", "run-as", package, "ls", "files/diagnostics").stdout
+    for name in (listed or "").split():
+        blob = _adb(adb, serial, "exec-out", "run-as", package, "cat", f"files/diagnostics/{name}", text=False)
+        (diagnostics / Path(name).name).write_bytes(blob.stdout or b"")
+    text = ""
+    for path in sorted(logs.rglob("*")) + sorted(diagnostics.rglob("*")):
+        if path.is_file():
+            try:
+                text += path.read_text(encoding="utf-8", errors="replace") + "\n"
+            except OSError:
+                pass
+    (out / "stdout.txt").write_text(text, encoding="utf-8", newline="\n")
+    (out / "bench.txt").write_text(_bench_lines(text), encoding="utf-8", newline="\n")
+    parsed = results.parse_bench(text)
+    ok, reason = results.measured(parsed)
+    if not finished:
+        ok, reason = False, f"the bench did not finish within {args.timeout:.0f} s"
+    manifest = results.RunManifest(
+        run_id=f"{started.replace(':', '').replace('-', '')}-{scene.id}-device",
+        lane="device",
+        scene=scene.id,
+        label=args.label,
+        commit=args.commit or git_commit(),
+        binary=args.install or package,
+        binary_sha256=results.sha256_file(Path(args.install)) if args.install else "",
+        binary_bytes=Path(args.install).stat().st_size if args.install else 0,
+        command=[adb, "-s", serial, "am", "start", "-n", f"{package}/.MainActivity"] + engine_arguments,
+        environment={"serial": serial, "package": package, "game_dir": game_dir},
+        started_at=started,
+        duration_seconds=duration,
+        exit_code=0 if finished else -1,
+        backend="android-full-3d",
+        resolution="device",
+        game_dir=game_dir,
+        measured=ok,
+        reason=reason,
+        bench=parsed,
+        stdout=str(out / "stdout.txt"),
+        log=str(logs),
+        notes=[f"view {view}", f"staging {staging}"],
+    )
+    results.atomic_write_json(out / "manifest.json", manifest.to_json())
+    if manifest.measured:
+        say(f"run: measured on the phone: {manifest.bench['result']['fps']:.2f} FPS, "
+            f"1% low {manifest.bench['result']['low1_fps']:.2f}")
+    else:
+        say(f"run: NOT measured: {manifest.reason}")
+    return 0 if manifest.measured else 1
 
 
 def command_run(args) -> int:
@@ -525,6 +672,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--commit", default="")
     run.add_argument("--game-dir", default="")
     run.add_argument("--serial", default=None)
+    run.add_argument("--package", default="net.coreprime.totalannihilationandroid")
+    run.add_argument("--install", default="", help="a signed APK to update-install first (data kept)")
     run.add_argument("--label", default="")
     run.add_argument("--runs", type=int, default=1)
     run.add_argument("--resolution", default="1280x720")
