@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# One reusable native build for the harness: configure with ccache, build the
+# requested targets and upload them as the artifact the lanes download. It is
+# called by harness-check.yml and harness-perf.yml so a commit is compiled once
+# per platform, never on the owner's PC.
+name: Harness build
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the uploaded artifact.
+        type: string
+        default: harness-linux-host
+      build_type:
+        description: CMake build type.
+        type: string
+        default: Debug
+      targets:
+        description: Space-separated CMake targets.
+        type: string
+        default: oa-game oa-app-card-frame-test
+
+permissions:
+  contents: read
+
+env:
+  LINUX_PACKAGES: >-
+    zlib1g-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev
+    libxfixes-dev libxss-dev libxtst-dev libasound2-dev libpulse-dev libwayland-dev
+    libxkbcommon-dev libegl1-mesa-dev libgl1-mesa-dev libdbus-1-dev ccache
+
+jobs:
+  build:
+    name: ${{ inputs.artifact }} (${{ inputs.build_type }})
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Linux development dependencies
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - name: Compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-harness-${{ inputs.build_type }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'third_party/**') }}
+          restore-keys: |
+            ccache-harness-${{ inputs.build_type }}-
+      - name: Build pinned SDL
+        run: python tools/bootstrap_sdl.py
+      - name: Build pinned FreeType and text fonts
+        run: python tools/bootstrap_text_fonts.py
+      - name: Configure
+        run: >-
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ inputs.build_type }}
+          -DOA_REQUIRE_GAME=ON -DOA_WARNINGS_AS_ERRORS=ON
+          -DCMAKE_PREFIX_PATH="$PWD/local/deps/sdl-install"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build ${{ inputs.targets }}
+        run: |
+          ccache --set-config=max_size=2G
+          cmake --build build --parallel 4 --target ${{ inputs.targets }}
+          ccache --show-stats
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          # The game executable and the card test. Text fonts are staged from
+          # the checkout, so a lane that needs them keeps one beside the exe.
+          path: |
+            build/open-annihilation
+            build/oa-app-card-frame-test
+          if-no-files-found: error

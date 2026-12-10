@@ -1,0 +1,40 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The cheap per-commit harness checks: the orchestrator's own unit tests and
+# scene catalog, which need no build, no device and no game data. The C++
+# regression they complement (app-card-frame and the rest of ctest) runs in
+# the Portable build workflow. Superseded runs are cancelled.
+name: Harness check
+
+on:
+  push:
+    branches: [android-development]
+    paths:
+      - "tools/harness/**"
+      - ".github/workflows/harness-check.yml"
+  pull_request:
+    paths:
+      - "tools/harness/**"
+      - ".github/workflows/harness-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: harness unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        run: python -m unittest discover -s tools/harness/tests -v
+      - name: Scene catalog reads
+        run: python tools/harness/harness.py list-scenes

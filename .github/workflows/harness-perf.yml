@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The expensive harness suite, requested on demand by pushing a perf-* tag
+# (workflow_dispatch is also offered once this file is on the default branch).
+# It reuses one native build artifact, runs the processor-side CardFrame
+# benchmark headlessly and keeps its output as evidence. Retail game data is
+# not in CI, so the full-game frame bench runs on the phone lane instead; the
+# emulator or a cloud runner never stands in for the phone's FPS.
+name: Harness performance
+
+on:
+  push:
+    tags: ["perf-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-perf-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: native build
+    uses: ./.github/workflows/harness-build.yml
+    with:
+      artifact: harness-linux-host
+      build_type: Check
+      targets: oa-game oa-app-card-frame-test
+
+  measure:
+    name: headless processor benchmark
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: harness-linux-host
+          path: artifact
+      - name: CardFrame plan/build/execute benchmark
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: |
+          chmod +x artifact/oa-app-card-frame-test
+          mkdir -p results
+          ./artifact/oa-app-card-frame-test | tee results/card-frame.txt
+      - name: Harness doctor
+        run: python tools/harness/harness.py doctor --json | tee results/doctor.json
+      - name: Game executable starts
+        env:
+          SDL_VIDEO_DRIVER: dummy
+          SDL_AUDIO_DRIVER: dummy
+        run: ./artifact/open-annihilation --help | tee results/help.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harness-results-${{ github.sha }}
+          path: results
+          if-no-files-found: error

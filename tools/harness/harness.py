@@ -1,0 +1,568 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""The hybrid headless harness: PC-controlled, repeatable TA workloads.
+
+Commands
+--------
+``doctor``      what this machine can run: game data, host executables, ADB,
+                devices, emulator images, disk space.
+``list-scenes`` the scenes the repository defines (bench views and suites).
+``prepare``     record a build's identity (commit, executable, SHA-256), or
+                download a CI artifact, without building on this machine.
+``run``         play a scene on a lane and write its manifest and logs.
+``compare``     baseline against candidate: each metric's change, refusing an
+                A/B whose scenes or exact digests differ.
+``report``      Markdown of every run under a results directory.
+
+Lanes
+-----
+``host``        the desktop executable, headless on SDL's dummy drivers by
+                default (a processor-side render benchmark), or windowed for
+                a real GPU. PC frame rates never stand in for the phone's.
+``device``      the attached Android phone over ADB (``--serial``): the lane
+                whose FPS is the real authority.
+
+The harness never builds a target on this machine; CI builds and this CLI
+downloads the artifact. It never installs anything on a device without an
+explicit ``--install``, and it keeps every result in its own directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+
+import results  # noqa: E402
+import scenes as scene_catalog  # noqa: E402
+
+ADB_CANDIDATES = (
+    os.environ.get("ADB"),
+    r"E:\Android\Sdk\platform-tools\adb.exe",
+    r"C:\Users\justi\AppData\Local\Android\Sdk\platform-tools\adb.exe",
+    "adb",
+)
+
+BENCH_LINE_PREFIXES = ("bench: ",)
+
+
+def say(text: str = "") -> None:
+    print(text, flush=True)
+
+
+def find_adb() -> str | None:
+    for candidate in ADB_CANDIDATES:
+        if not candidate:
+            continue
+        if os.path.isfile(candidate):
+            return candidate
+        found = shutil.which(candidate)
+        if found:
+            return found
+    return None
+
+
+def git_commit(root: Path = ROOT) -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+def default_game_dir() -> str:
+    return os.environ.get("OA_GAME_DIR", "")
+
+
+def _print_json(data) -> None:
+    print(json.dumps(data, indent=2, ensure_ascii=False))
+
+
+# ------------------------------------------------------------------- doctor
+
+
+def doctor_data(game_dir: str, serial: str | None) -> dict:
+    report: dict = {
+        "schema": "oa-harness.doctor/1",
+        "host": {"os": sys.platform, "python": sys.version.split()[0], "root": str(ROOT)},
+        "game_dir": {"path": game_dir, "exists": bool(game_dir) and Path(game_dir).is_dir()},
+        "lanes": {"host": {}, "device": {}},
+    }
+    build = ROOT / "build-host" / "Debug" / "open-annihilation.exe"
+    report["lanes"]["host"] = {
+        "available": bool(game_dir) and Path(game_dir).is_dir(),
+        "executable": str(build) if build.is_file() else None,
+        "executable_note": "builds come from CI; prepare --download stages one",
+        "headless": True,
+    }
+    adb = find_adb()
+    device: dict = {"adb": adb, "available": False}
+    if adb:
+        listed = subprocess.run(
+            [adb, "devices", "-l"], capture_output=True, text=True, timeout=60
+        ).stdout
+        devices = [
+            line.split()[0]
+            for line in listed.splitlines()[1:]
+            if line.strip() and "\tdevice" in line
+        ]
+        device["devices"] = devices
+        chosen = serial or (devices[0] if devices else None)
+        if chosen and chosen in devices:
+            def prop(name: str) -> str:
+                return subprocess.run(
+                    [adb, "-s", chosen, "shell", "getprop", name],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                ).stdout.strip()
+
+            device.update(
+                {
+                    "available": True,
+                    "serial": chosen,
+                    "model": prop("ro.product.model"),
+                    "abi": prop("ro.product.cpu.abi"),
+                    "sdk": prop("ro.build.version.sdk"),
+                    "build": prop("ro.build.display.id"),
+                }
+            )
+        elif chosen:
+            device["reason"] = f"{chosen} is not an authorized attached device"
+        else:
+            device["reason"] = "no device is attached"
+    else:
+        device["reason"] = "adb was not found"
+    report["lanes"]["device"] = device
+    free = shutil.disk_usage(ROOT.anchor or "E:\\" if os.name == "nt" else "/").free
+    report["disk"] = {"root": str(ROOT), "free_bytes": free}
+    return report
+
+
+def command_doctor(args) -> int:
+    report = doctor_data(args.game_dir or default_game_dir(), args.serial)
+    if args.json:
+        _print_json(report)
+        return 0
+    say(f"host     {report['host']['os']}, python {report['host']['python']}")
+    game = report["game_dir"]
+    say(f"game     {game['path'] or '(none: set OA_GAME_DIR or --game-dir)'} "
+        f"{'found' if game['exists'] else 'MISSING'}")
+    host = report["lanes"]["host"]
+    say(f"host lane{'':2} {'ready' if host['available'] else 'blocked'}"
+        f" (executable {host['executable'] or 'none staged'})")
+    device = report["lanes"]["device"]
+    if device["available"]:
+        say(f"device   {device['serial']}: {device['model']} {device['abi']} "
+            f"SDK {device['sdk']} ({device['build']})")
+    else:
+        say(f"device   blocked: {device.get('reason')}")
+    say(f"disk     {report['disk']['free_bytes'] / (1 << 30):.1f} GiB free")
+    return 0
+
+
+# -------------------------------------------------------------- list-scenes
+
+
+def command_list_scenes(args) -> int:
+    found = scene_catalog.discover(ROOT)
+    if args.json:
+        _print_json([scene.to_json() for scene in found])
+        return 0
+    for scene in found:
+        say(f"{scene.id:14} {scene.kind:6} {scene.description}")
+    return 0
+
+
+# ------------------------------------------------------------------ prepare
+
+
+def command_prepare(args) -> int:
+    """Records a build's identity, or downloads a CI artifact. Never builds."""
+    destination = Path(args.out).resolve()
+    if args.download:
+        gh = shutil.which("gh")
+        if not gh:
+            say("prepare: gh is not installed, so the artifact cannot be downloaded")
+            return 2
+        destination.mkdir(parents=True, exist_ok=True)
+        command = [gh, "run", "download", str(args.download), "--repo", args.repo]
+        if args.artifact:
+            command += ["--name", args.artifact]
+        command += ["--dir", str(destination)]
+        say("prepare: " + " ".join(command))
+        completed = subprocess.run(command)
+        if completed.returncode != 0:
+            return completed.returncode
+    executable = Path(args.exe) if args.exe else destination / args.executable
+    if not executable.is_file():
+        say(f"prepare: no executable at {executable} (pass --exe or --executable)")
+        return 2
+    identity = {
+        "schema": "oa-harness.build/1",
+        "commit": args.commit or git_commit(),
+        "executable": str(executable),
+        "sha256": results.sha256_file(executable),
+        "bytes": executable.stat().st_size,
+        "built_at": results.utc_now(),
+        "source": (
+            f"github actions run {args.download} artifact {args.artifact}"
+            if args.download
+            else "local executable"
+        ),
+    }
+    results.atomic_write_json(destination / "build.json", identity)
+    say(f"prepare: {identity['commit'][:8]} {identity['sha256'][:16]} "
+        f"{identity['bytes']} bytes -> {destination / 'build.json'}")
+    return 0
+
+
+# ---------------------------------------------------------------------- run
+
+
+def _bench_lines(text: str) -> str:
+    return "\n".join(
+        line for line in text.splitlines() if line.startswith(BENCH_LINE_PREFIXES)
+    )
+
+
+def _run_host(args, scene: scene_catalog.Scene) -> int:
+    executable = Path(args.exe).resolve()
+    if not executable.is_file():
+        say(f"run: no host executable at {executable}")
+        return 2
+    game_dir = Path(args.game_dir or default_game_dir())
+    if not (game_dir / "totala1.hpi").is_file():
+        say(f"run: {game_dir} is not a TA installation (no totala1.hpi); set OA_GAME_DIR")
+        return 2
+    commit = args.commit or git_commit()
+    out = Path(args.out).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    identity = {
+        "sha256": results.sha256_file(executable),
+        "bytes": executable.stat().st_size,
+    }
+    if args.view_overrides:
+        overrides = {}
+        for pair in args.view_overrides:
+            key, _, value = pair.partition("=")
+            if not _:
+                say(f"run: --override wants key=value, not {pair!r}")
+                return 2
+            overrides[key] = value
+    else:
+        overrides = {}
+    manifests = []
+    for index in range(args.runs):
+        run_dir = out / f"run-{index + 1}"
+        (run_dir / "user").mkdir(parents=True, exist_ok=True)
+        (run_dir / "data").mkdir(parents=True, exist_ok=True)
+        (run_dir / "logs").mkdir(parents=True, exist_ok=True)
+        preferences = (ROOT / "tools" / "bench" / "preferences.conf").read_text(encoding="utf-8")
+        for line in args.preference:
+            preferences += line.rstrip("\n") + "\n"
+        (run_dir / "user" / "preferences.conf").write_text(preferences, encoding="utf-8", newline="\n")
+        view = scene.source
+        if overrides:
+            view = run_dir / "view.bench"
+            view.write_text(
+                scene_catalog.write_view(scene.source.read_text(encoding="utf-8"), overrides),
+                encoding="utf-8",
+                newline="\n",
+            )
+        command = [
+            str(executable),
+            "--game-dir", str(game_dir),
+            "--skip-intro",
+            "--mute",
+            "--bench", str(view),
+            "--preferences-file", str(run_dir / "user" / "preferences.conf"),
+            "--data-dir", str(run_dir / "data"),
+            "--log-dir", str(run_dir / "logs"),
+            "--hardware-acceleration=full",
+            "--resolution", args.resolution,
+        ]
+        environment = dict(os.environ)
+        if args.headless:
+            environment["SDL_VIDEO_DRIVER"] = "dummy"
+            environment["SDL_AUDIO_DRIVER"] = "dummy"
+        backend = "sdl-dummy" if args.headless else "sdl-window"
+        started = results.utc_now()
+        clock = time.monotonic()
+        say(f"run {index + 1}/{args.runs}: {scene.id} on {backend} ...")
+        timed_out = False
+        try:
+            completed = subprocess.run(
+                command,
+                cwd=run_dir,
+                env=environment,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=args.timeout,
+            )
+            exit_code = completed.returncode
+            stdout = completed.stdout
+            stderr = completed.stderr
+        except subprocess.TimeoutExpired as expired:
+            timed_out = True
+            exit_code = -1
+            stdout = (expired.stdout or "").decode("utf-8", "replace") if isinstance(expired.stdout, bytes) else (expired.stdout or "")
+            stderr = (expired.stderr or "").decode("utf-8", "replace") if isinstance(expired.stderr, bytes) else (expired.stderr or "")
+        duration = time.monotonic() - clock
+        (run_dir / "stdout.txt").write_text(stdout + stderr, encoding="utf-8", newline="\n")
+        logs = sorted((run_dir / "logs").glob("*.log"))
+        log_text = logs[-1].read_text(encoding="utf-8", errors="replace") if logs else ""
+        if logs:
+            shutil.copyfile(logs[-1], run_dir / "log.txt")
+        (run_dir / "bench.txt").write_text(_bench_lines(stdout), encoding="utf-8", newline="\n")
+        parsed = results.parse_bench(stdout)
+        if parsed["result"] is None and log_text:
+            parsed = results.parse_bench(log_text)
+        ok, reason = results.measured(parsed)
+        if timed_out:
+            ok, reason = False, f"the run exceeded {args.timeout} s"
+        elif exit_code != 0 and ok:
+            ok, reason = False, f"the game exited with {exit_code}"
+        manifest = results.RunManifest(
+            run_id=f"{started.replace(':', '').replace('-', '')}-{scene.id}-{index + 1}",
+            lane="host",
+            scene=scene.id,
+            label=args.label,
+            commit=commit,
+            binary=str(executable),
+            binary_sha256=identity["sha256"],
+            binary_bytes=identity["bytes"],
+            command=command,
+            environment={
+                key: value
+                for key, value in environment.items()
+                if key.startswith(("SDL_", "OA_"))
+            },
+            started_at=started,
+            duration_seconds=duration,
+            exit_code=exit_code,
+            backend=backend,
+            resolution=args.resolution,
+            game_dir=str(game_dir),
+            measured=ok,
+            reason=reason,
+            bench=parsed,
+            stdout=str(run_dir / "stdout.txt"),
+            log=str(run_dir / "log.txt") if logs else "",
+            notes=[f"view {view}", f"headless {args.headless}"],
+        )
+        results.atomic_write_json(run_dir / "manifest.json", manifest.to_json())
+        manifests.append(manifest)
+        if manifest.measured:
+            say(f"  measured: {manifest.bench['result']['fps']:.2f} FPS, "
+                f"1% low {manifest.bench['result']['low1_fps']:.2f}, "
+                f"{manifest.bench['result']['frames']} frames")
+        else:
+            say(f"  NOT measured: {manifest.reason}")
+    summary = {
+        "schema": "oa-harness.summary/1",
+        "scene": scene.id,
+        "lane": "host",
+        "label": args.label,
+        "commit": commit,
+        "binary_sha256": identity["sha256"],
+        "runs": [manifest.run_id for manifest in manifests],
+        "measured": sum(1 for manifest in manifests if manifest.measured),
+        "manifests": [str(run_dir / "manifest.json") for run_dir in (out / f"run-{i + 1}" for i in range(args.runs))],
+    }
+    results.atomic_write_json(out / "summary.json", summary)
+    say(f"run: {summary['measured']}/{len(manifests)} runs measured; results in {out}")
+    return 0 if summary["measured"] == len(manifests) else 1
+
+
+def _run_device(args, scene: scene_catalog.Scene) -> int:
+    adb = find_adb()
+    if not adb:
+        say("run: adb was not found")
+        return 2
+    devices = subprocess.run([adb, "devices"], capture_output=True, text=True, timeout=60).stdout
+    attached = [line.split()[0] for line in devices.splitlines()[1:] if line.strip().endswith("device")]
+    serial = args.serial or (attached[0] if attached else None)
+    if not serial or serial not in attached:
+        say(f"run: no authorized device (attached: {attached or 'none'})")
+        return 2
+    say(
+        "run: the device lane needs the app's scripted benchmark entry (allowlisted scene\n"
+        "     names through a debug-only intent extra), which this build does not have yet.\n"
+        "     See TALogs/workspace/PROGRESS.md, milestone H4. The device is reachable as\n"
+        f"     {serial}; nothing was installed or changed."
+    )
+    return 3
+
+
+def command_run(args) -> int:
+    try:
+        scene = scene_catalog.find(ROOT, args.scene)
+    except ValueError as error:
+        say(f"run: {error}")
+        return 2
+    if scene.kind != "bench":
+        say(f"run: {scene.id} is a {scene.kind} scene; the suite lane lands with H1's CI job")
+        return 3
+    if args.lane == "host":
+        return _run_host(args, scene)
+    return _run_device(args, scene)
+
+
+# ------------------------------------------------------------------ compare
+
+
+def command_compare(args) -> int:
+    baseline = results.RunManifest.from_json(results.read_json(Path(args.baseline)))
+    candidate = results.RunManifest.from_json(results.read_json(Path(args.candidate)))
+    report = results.compare(baseline, candidate)
+    if args.out:
+        results.atomic_write_json(Path(args.out), report)
+    if args.json:
+        _print_json(report)
+        return 0 if report["comparable"] else 1
+    say(f"{report['baseline']} -> {report['candidate']} ({report['scene']})")
+    if not report["comparable"]:
+        for problem in report["problems"]:
+            say(f"NOT AN A/B: {problem}")
+    for name, values in report["metrics"].items():
+        if name.startswith(("measure.frame.", "stage.", "result.fps", "result.low1_fps", "counts.")):
+            percent = "" if values["percent"] is None else f" ({values['percent']:+.1f}%)"
+            say(f"  {name:34} {values['baseline']:12.2f} -> {values['candidate']:12.2f}{percent}")
+    return 0 if report["comparable"] else 1
+
+
+# ------------------------------------------------------------------- report
+
+
+def command_report(args) -> int:
+    root = Path(args.runs).resolve()
+    manifests = sorted(root.rglob("manifest.json"))
+    if not manifests:
+        say(f"report: no manifest.json under {root}")
+        return 2
+    rows = []
+    for path in manifests:
+        manifest = results.RunManifest.from_json(results.read_json(path))
+        fps = manifest.bench.get("result", {}).get("fps") if manifest.bench.get("result") else None
+        rows.append(
+            f"| {manifest.label or '-'} | {manifest.lane} | {manifest.scene} | "
+            f"{manifest.commit[:8]} | {manifest.backend} | "
+            f"{'yes' if manifest.measured else 'no'} | "
+            f"{f'{fps:.2f}' if fps is not None else '-'} | {path.parent.name} |"
+        )
+    markdown = "\n".join(
+        [
+            f"# Harness runs under {root}",
+            "",
+            f"{len(rows)} runs, written {results.utc_now()}.",
+            "",
+            "| label | lane | scene | build | backend | measured | FPS | folder |",
+            "| --- | --- | --- | --- | --- | --- | ---: | --- |",
+            *rows,
+            "",
+        ]
+    )
+    if args.out:
+        Path(args.out).write_text(markdown, encoding="utf-8", newline="\n")
+        say(f"report: {len(rows)} runs -> {args.out}")
+    else:
+        say(markdown)
+    return 0
+
+
+# --------------------------------------------------------------------- main
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="harness.py",
+        description="Hybrid headless harness for TotalAnnihilationAndroid: repeatable host, "
+        "device, emulator and ARM64 workloads with saved evidence.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    doctor = sub.add_parser("doctor", help="what this machine can run")
+    doctor.add_argument("--game-dir", default="")
+    doctor.add_argument("--serial", default=None)
+    doctor.add_argument("--json", action="store_true")
+    doctor.set_defaults(function=command_doctor)
+
+    listing = sub.add_parser("list-scenes", help="the scenes the repository defines")
+    listing.add_argument("--json", action="store_true")
+    listing.set_defaults(function=command_list_scenes)
+
+    prepare = sub.add_parser("prepare", help="record or download a build, never build")
+    prepare.add_argument("--exe", default="")
+    prepare.add_argument("--executable", default="open-annihilation.exe")
+    prepare.add_argument("--commit", default="")
+    prepare.add_argument("--download", type=int, default=0, help="a GitHub Actions run id")
+    prepare.add_argument("--artifact", default="")
+    prepare.add_argument("--repo", default="shietgrupe-cpu13/TotalAnnihilationAndroid")
+    prepare.add_argument("--out", required=True)
+    prepare.set_defaults(function=command_prepare)
+
+    run = sub.add_parser("run", help="play a scene on a lane")
+    run.add_argument("--lane", choices=("host", "device"), required=True)
+    run.add_argument("--scene", required=True)
+    run.add_argument("--exe", default="")
+    run.add_argument("--commit", default="")
+    run.add_argument("--game-dir", default="")
+    run.add_argument("--serial", default=None)
+    run.add_argument("--label", default="")
+    run.add_argument("--runs", type=int, default=1)
+    run.add_argument("--resolution", default="1280x720")
+    run.add_argument("--preference", action="append", default=[], help="one more preferences line")
+    run.add_argument(
+        "--override",
+        dest="view_overrides",
+        action="append",
+        default=[],
+        help="key=value for the view file, e.g. measure_seconds=20",
+    )
+    run.add_argument("--windowed", dest="headless", action="store_false", help="a real window and GPU")
+    run.set_defaults(headless=True)
+    run.add_argument("--timeout", type=float, default=1800)
+    run.add_argument("--out", required=True)
+    run.set_defaults(function=command_run)
+
+    compare = sub.add_parser("compare", help="baseline against candidate")
+    compare.add_argument("--baseline", required=True)
+    compare.add_argument("--candidate", required=True)
+    compare.add_argument("--out", default="")
+    compare.add_argument("--json", action="store_true")
+    compare.set_defaults(function=command_compare)
+
+    report = sub.add_parser("report", help="Markdown of the runs under a directory")
+    report.add_argument("--runs", required=True)
+    report.add_argument("--out", default="")
+    report.set_defaults(function=command_report)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.function(args)
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

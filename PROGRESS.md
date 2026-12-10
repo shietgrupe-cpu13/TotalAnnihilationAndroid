@@ -2048,3 +2048,22 @@ first, then 60 where the device allows — with no fabricated numbers.
   and the in-engine screen coexist on first run is a follow-up.
 - `docs/android/PORT_STATUS.md` predates this work and overstates what was
   missing; refresh it after the first verified device run.
+
+
+## Harness checkpoint (2026-12-10)
+
+- CI-first harness architecture adopted: GitHub Actions runs every build,
+  test and benchmark; the PC only orchestrates, retrieves artifacts and
+  talks to the phone over ADB; the Poco X7 Pro remains the only mobile FPS
+  authority. A parallel local MSVC build ran out of compiler heap on the
+  16 GB machine, so local compilation is abandoned.
+- `tools/harness/` added: `harness.py` (doctor, list-scenes, prepare,
+  run, compare, report), `results.py` (schema `oa-harness.run/1`, bench
+  line parser, exact-digest A/B comparison), `scenes.py` (bench views and
+  suites), and stdlib unit tests (10 passing).
+- Workflows: `harness-check.yml` (cheap per-commit unit tests),
+  `harness-build.yml` (reusable ccache native build + artifact),
+  `harness-perf.yml` (on-demand `perf-*` tag: CardFrame processor
+  benchmark, doctor, help). `nightly` stays on TA26.
+- Next: CardFrame capture/replay fixtures (H2), debug-only scripted
+  device benchmark entry and ADB orchestrator (H4).
