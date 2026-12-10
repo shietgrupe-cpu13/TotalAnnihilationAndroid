@@ -463,6 +463,8 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         match = re.search(r'name="game_dir_path">([^<]+)<', remembered or "")
         game_dir = match.group(1) if match else "/sdcard/Download/Games/Total Annihilation"
     staging = f"/sdcard/Download/oa-harness/{out.name}"
+    # A rerun of the same result folder must not read the old run's log.
+    _adb(adb, serial, "shell", "rm", "-rf", f"{staging}/logs", f"{staging}/data")
     _adb(adb, serial, "shell", "mkdir", "-p", f"{staging}/logs", f"{staging}/data")
     view = out / "view.bench"
     overrides = {}
@@ -516,14 +518,22 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     deadline = clock + args.timeout
     finished = False
     while time.monotonic() < deadline:
-        if not _running(adb, serial, package):
+        # The bench's own end marker, not the process: the app stays alive
+        # after the bench prints DONE, so waiting on its exit never returns.
+        written = _adb(adb, serial, "shell", f"cat {staging}/logs/*.log 2>/dev/null").stdout or ""
+        if "bench: DONE" in written or "bench: FAILED" in written:
             finished = True
+            break
+        if not _running(adb, serial, package):
             break
         time.sleep(5)
     duration = time.monotonic() - clock
+    # The session this harness started is stopped once its bench ended (or
+    # ran too long); a player's session is never touched because the run
+    # refuses to start while one is live.
+    _adb(adb, serial, "shell", "am", "force-stop", package)
     if not finished:
-        say(f"run: still running after {args.timeout:.0f} s; stopping the app")
-        _adb(adb, serial, "shell", "am", "force-stop", package)
+        say(f"run: the bench did not finish within {args.timeout:.0f} s")
     logs = out / "logs"
     _pull(adb, serial, f"{staging}/logs", logs)
     diagnostics = out / "diagnostics"
