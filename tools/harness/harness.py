@@ -425,6 +425,14 @@ def _pull(adb: str, serial: str, remote: str, local: Path) -> bool:
     return completed.returncode == 0
 
 
+def _running(adb: str, serial: str, package: str) -> bool:
+    """Whether any process of the app runs: the game lives in ``:game``."""
+    for name in (package, f"{package}:game"):
+        if _adb(adb, serial, "shell", "pidof", name).stdout.strip():
+            return True
+    return False
+
+
 def _run_device(args, scene: scene_catalog.Scene) -> int:
     adb = find_adb()
     if not adb:
@@ -482,7 +490,7 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
-    if _adb(adb, serial, "shell", "pidof", package).stdout.strip():
+    if _running(adb, serial, package):
         say(f"run: {package} is already running; the harness does not kill a live session. "
             "Close the game on the phone and run again.")
         return 1
@@ -490,12 +498,11 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     clock = time.monotonic()
     # adb shell joins its arguments into one remote command line, so each
     # part is quoted for the device shell: the game folder has a space.
-    # run-as runs am as the app's own uid, which may start its unexported
-    # activity; the shell uid may not.
+    # The debug overlay exports MainActivity, so the shell may start it.
     launch_command = " ".join(
         shlex.quote(part)
         for part in [
-            "run-as", package, "am", "start", "-W", "-n", f"{package}/.MainActivity",
+            "am", "start", "-W", "-n", f"{package}/.MainActivity",
             "--es", "net.coreprime.totalannihilationandroid.extra.GAME_DIR", game_dir,
             "--es", "net.coreprime.totalannihilationandroid.extra.ARGS_FILE", f"{staging}/args.txt",
         ]
@@ -509,7 +516,7 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     deadline = clock + args.timeout
     finished = False
     while time.monotonic() < deadline:
-        if not _adb(adb, serial, "shell", "pidof", package).stdout.strip():
+        if not _running(adb, serial, package):
             finished = True
             break
         time.sleep(5)
