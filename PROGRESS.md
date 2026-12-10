@@ -909,6 +909,26 @@ states its source commit, CI run, and SHA-256.
   sharing lowers the old vertex-count proxy). Counter now TA26, next
   TA27. FPS gates UNVERIFIED; await TA26 TALogs (mid over water, far,
   near base) to measure the water vertex work.
+- Checkpoint 2026-12-09 ~21:10 Manila: **TA26 is the regression
+  baseline** - `50350f73`, run 48360229034, versionCode 60, SHA-256
+  `D4974522FC002278393A35348AF9B248DE9C331FBE13FD23C41AED4FB11770D9`;
+  the rolling `nightly` stays on it until device validation passes.
+- Checkpoint 2026-12-09 ~21:40 Manila: TA27 is a diagnostics/testing
+  build (`de9bfb4e`, run 48365393931, versionCode 61, SHA-256
+  `A9EE34D4B932D6560FB6FF792CC652CAEE0CF5114325BC0BCFC84697F24C9861`,
+  same certificate), published as a prerelease only; `nightly` was
+  not touched. Frame accounting from the TA26 far CSV (~77 ms
+  frame): tick 0.55, draw 27.9, present 40.5, upload 2.5, ~2 pacing
+  sleep; swap 0.72 and pfinish 1.4, so no GPU wait, and paced=120 at
+  13 FPS means no FPS cap is engaging. pdraw 34.8 is CPU draw
+  submission spanning the Full build + stage + executor. TA27 logs
+  `idle_ms` and `pgap_ms` so that decomposition is explicit, and the
+  water surface reports corners found (`stwcf`), reused (`stwcr`)
+  and vertices appended (`stwv`). Of the asked scopes, TA27 delivers
+  the accounting and the water work split; exact sprite batching,
+  the model strip replay, spatial culling and deterministic
+  benchmarks stay queued for TA28+ with device data. Counter now
+  TA27 (testing), next TA28.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
