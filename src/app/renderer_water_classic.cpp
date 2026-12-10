@@ -535,6 +535,23 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                 left_known = false;
                 continue;
             }
+            // A cell of the visibility grid holds the whole water cell: one
+            // look at its middle then stands for every corner, and a cell
+            // that is not visible draws nothing at all.
+            if (in.visible && in.visible_cell > 0.0F) {
+                const float edge = in.visible_cell;
+                const float x1 = x + float(across * spacing);
+                const float y0 = z - sea * 0.5F;
+                const float y1 = y0 + float(across * spacing);
+                if (std::floor(x / edge) == std::floor(x1 / edge) &&
+                    std::floor(y0 / edge) == std::floor(y1 / edge) &&
+                    !in.visible((x + x1) * 0.5F, (y0 + y1) * 0.5F)) {
+                    left_known = false;
+                    if (in.work)
+                        ++in.work->cells_skipped;
+                    continue;
+                }
+            }
             // The foam's colour at the cell's corners, over the picture
             // where the water's plane shows it, blended across the cell.
             std::array<std::array<float, 3>, 4> cell_colour{
@@ -572,6 +589,8 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                         if (!corner.shown) {
                             corner.alpha = 0;
                             corner.colour = {};
+                            if (in.work)
+                                ++in.work->corners_not_shown;
                         } else {
                             const float corner_depth = smooth_depth(in, px, pz);
                             const float fetch =

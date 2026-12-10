@@ -245,6 +245,10 @@ int label_width(void* context, std::string_view text) {
 /// @param full_stage_model_body_total_ns accumulated unit-body time within the model stage
 /// @param full_stage_model_shadow_total_ns accumulated shadow time within the model stage
 /// @param full_model_batches accumulated model-stage batches
+/// @param full_model_polygons model polygons emitted
+/// @param full_model_strip_quads model quads drawn as strips
+/// @param full_model_lod_models unit draws on reduced body geometry
+/// @param full_model_full_models unit draws on the original geometry
 /// @param full_stage_water_total_ns accumulated water time within the Full emit
 /// @param full_stage_water_surface_total_ns accumulated water-surface time within the Full emit
 /// @param full_stage_water_objects_total_ns accumulated water-objects time within the Full emit
@@ -252,6 +256,8 @@ int label_width(void* context, std::string_view text) {
 ///        were found
 /// @param full_water_corners_reused surface corners taken from a neighbouring cell
 /// @param full_water_vertices vertices the surface pass appended
+/// @param full_water_corners_not_shown surface corners outside sight
+/// @param full_water_cells_skipped surface cells left before their corner loop
 /// @param enhanced_mode whether Enhanced Mode is on for this match
 /// @param lighter_far_units whether Lighter far units is on
 /// @param asked_renderer the asked renderer as its enum value (0 Software, 1 Hardware 2D, 2 Legacy 3D, 3 Full 3D)
@@ -296,12 +302,18 @@ void log_frame_stats_second(
     uint64_t full_stage_model_body_total_ns,
     uint64_t full_stage_model_shadow_total_ns,
     uint64_t full_model_batches,
+    uint64_t full_model_polygons,
+    uint64_t full_model_strip_quads,
+    uint64_t full_model_lod_models,
+    uint64_t full_model_full_models,
     uint64_t full_stage_water_total_ns,
     uint64_t full_stage_water_surface_total_ns,
     uint64_t full_stage_water_objects_total_ns,
     uint64_t full_water_corners_found,
     uint64_t full_water_corners_reused,
     uint64_t full_water_vertices,
+    uint64_t full_water_corners_not_shown,
+    uint64_t full_water_cells_skipped,
     uint64_t terrain_cache_hits,
     uint64_t terrain_cache_misses,
     uint64_t terrain_cache_copied_bytes,
@@ -381,6 +393,12 @@ void log_frame_stats_second(
     static uint64_t previous_water_corners_found = 0;
     static uint64_t previous_water_corners_reused = 0;
     static uint64_t previous_water_vertices = 0;
+    static uint64_t previous_water_corners_not_shown = 0;
+    static uint64_t previous_water_cells_skipped = 0;
+    static uint64_t previous_model_polygons = 0;
+    static uint64_t previous_model_strip_quads = 0;
+    static uint64_t previous_model_lod_models = 0;
+    static uint64_t previous_model_full_models = 0;
     static uint64_t previous_terrain_cache_hits = 0;
     static uint64_t previous_terrain_cache_misses = 0;
     static uint64_t previous_terrain_cache_copied_bytes = 0;
@@ -483,6 +501,18 @@ void log_frame_stats_second(
     const uint64_t water_corner_reused_count =
         counter_delta(full_water_corners_reused, previous_water_corners_reused);
     const uint64_t water_vertex_count = counter_delta(full_water_vertices, previous_water_vertices);
+    const uint64_t water_not_shown_count =
+        counter_delta(full_water_corners_not_shown, previous_water_corners_not_shown);
+    const uint64_t water_cells_skipped_count =
+        counter_delta(full_water_cells_skipped, previous_water_cells_skipped);
+    const uint64_t model_polygon_count =
+        counter_delta(full_model_polygons, previous_model_polygons);
+    const uint64_t model_strip_count =
+        counter_delta(full_model_strip_quads, previous_model_strip_quads);
+    const uint64_t model_lod_count =
+        counter_delta(full_model_lod_models, previous_model_lod_models);
+    const uint64_t model_full_count =
+        counter_delta(full_model_full_models, previous_model_full_models);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
         ? executor_draw_calls - previous_executor_calls
@@ -539,12 +569,18 @@ void log_frame_stats_second(
               << " stmodb_ms=" << full_stage_model_body_ms
               << " stmods_ms=" << full_stage_model_shadow_ms
               << " smbatch=" << model_batch_count
+              << " smpoly=" << model_polygon_count
+              << " smstrip=" << model_strip_count
+              << " smbld=" << model_lod_count
+              << " smfull=" << model_full_count
               << " stwt_ms=" << full_stage_water_ms
               << " stwts_ms=" << full_stage_water_surface_ms
               << " stwto_ms=" << full_stage_water_objects_ms
               << " stwcf=" << water_corner_found_count
               << " stwcr=" << water_corner_reused_count
               << " stwv=" << water_vertex_count
+              << " stwcn=" << water_not_shown_count
+              << " stwsk=" << water_cells_skipped_count
               << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
               << " rend=" << asked_renderer << " rscale=" << render_scale_percent
               << " ecalls=" << executor_calls_per_frame
@@ -622,12 +658,18 @@ void Runtime::begin_loop_frame() {
             phase_total(phase_times_.full_stage_model_body),
             phase_total(phase_times_.full_stage_model_shadow),
             phase_total(phase_times_.full_model_batches),
+            phase_total(phase_times_.full_model_polygons),
+            phase_total(phase_times_.full_model_strip_quads),
+            phase_total(phase_times_.full_model_lod_models),
+            phase_total(phase_times_.full_model_full_models),
             phase_total(phase_times_.full_stage_water),
             phase_total(phase_times_.full_stage_water_surface),
             phase_total(phase_times_.full_stage_water_objects),
             phase_total(phase_times_.full_water_corners_found),
             phase_total(phase_times_.full_water_corners_reused),
             phase_total(phase_times_.full_water_vertices),
+            phase_total(phase_times_.full_water_corners_not_shown),
+            phase_total(phase_times_.full_water_cells_skipped),
             full_ ? full_->terrain_cache_hits : uint64_t{0},
             full_ ? full_->terrain_cache_misses : uint64_t{0},
             full_ ? full_->terrain_cache_copied_bytes : uint64_t{0},

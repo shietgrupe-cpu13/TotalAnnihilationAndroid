@@ -491,7 +491,15 @@ struct Runtime::FullPresentation {
     /// and emission.
     uint64_t water_corners_found{};
     uint64_t water_corners_reused{};
+    uint64_t water_corners_not_shown{};
     uint64_t water_vertices{};
+    uint64_t water_cells_skipped{};
+    /// What the model stage emitted: polygons, quads drawn as strips, and
+    /// unit draws on reduced or original body geometry.
+    uint64_t model_polygons{};
+    uint64_t model_strip_quads{};
+    uint64_t model_lod_models{};
+    uint64_t model_full_models{};
     /// The terrain segment cache's key: everything the terrain appends
     /// read for one frame in the moved-target branch (map, atlas, view,
     /// plan passes, target, scissor). A repeated key (static camera)

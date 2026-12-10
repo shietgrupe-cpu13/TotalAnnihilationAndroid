@@ -34,6 +34,9 @@ struct Inputs {
     std::size_t reflected_vertices{};
     /// True only for currently visible projected map pixels.
     std::function<bool(float, float)> visible;
+    /// The edge, in map pixels, of the square cells `visible` is constant
+    /// within (the fog's cells); 0 when it may change at any point.
+    float visible_cell{};
     /// The part of the map's picture the game shows, map pixels across and
     /// down from its top left (Runtime::shown_map_size): the foam, rings,
     /// splashes and reflections end at its edges, as the terrain does.
@@ -45,7 +48,11 @@ struct Inputs {
     struct SurfaceWork {
         uint64_t corners_found{};
         uint64_t corners_reused{};
+        uint64_t corners_not_shown{};
         uint64_t vertices{};
+        /// Cells left before their corner loop because the whole cell lies in
+        /// one visibility cell that is not visible.
+        uint64_t cells_skipped{};
     };
     SurfaceWork* work{};
 };

@@ -2020,7 +2020,13 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         full.stage_water_objects_ns = 0;
         full.water_corners_found = 0;
         full.water_corners_reused = 0;
+        full.water_corners_not_shown = 0;
         full.water_vertices = 0;
+        full.water_cells_skipped = 0;
+        full.model_polygons = 0;
+        full.model_strip_quads = 0;
+        full.model_lod_models = 0;
+        full.model_full_models = 0;
         // Emits the stages into the frame through a view: straight to the
         // window at the battlefield's corner, or into the world target at
         // its draw scale. Each draw of the list to the stage of its kind, the
@@ -2110,6 +2116,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             };
             const auto water_bit = uint16_t(water_own | water_rules.shared_mapped);
             const bool water_mapping = water_rules.mapping;
+            water.visible_cell = float(present::world_renderer::fog_cell_pixels);
             water.visible = [&](float x, float y) {
                 constexpr float edge = present::world_renderer::fog_cell_pixels;
                 const int column = int(std::floor(x / edge));
@@ -2208,7 +2215,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     full.stage_water_surface_ns += surface_ns;
                     full.water_corners_found += water_work.corners_found;
                     full.water_corners_reused += water_work.corners_reused;
+                    full.water_corners_not_shown += water_work.corners_not_shown;
                     full.water_vertices += water_work.vertices;
+                    full.water_cells_skipped += water_work.cells_skipped;
                 };
                 if (water_surface_drawn) {
                     for (const WorldDraw& draw : list_draws)
@@ -2266,6 +2275,10 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 );
             full.stage_upload_ns += nanoseconds_since(upload_t0);
             bench_timers::body_counts = full.models.body_lod_counts();
+            full.model_polygons += full.models.counts().polygons;
+            full.model_strip_quads += full.models.counts().strip_quads;
+            full.model_lod_models += full.models.body_lod_counts().body_lod_models;
+            full.model_full_models += full.models.body_lod_counts().full_mesh_models;
             full.stage_ns += nanoseconds_since(stage_start);
         };
         // The Classic dither's page, made and filled the first time it is
@@ -3079,6 +3092,17 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         phase_times_.full_water_corners_reused +=
             static_cast<int64_t>(full.water_corners_reused);
         phase_times_.full_water_vertices += static_cast<int64_t>(full.water_vertices);
+        phase_times_.full_water_corners_not_shown +=
+            static_cast<int64_t>(full.water_corners_not_shown);
+        phase_times_.full_water_cells_skipped +=
+            static_cast<int64_t>(full.water_cells_skipped);
+        phase_times_.full_model_polygons += static_cast<int64_t>(full.model_polygons);
+        phase_times_.full_model_strip_quads +=
+            static_cast<int64_t>(full.model_strip_quads);
+        phase_times_.full_model_lod_models +=
+            static_cast<int64_t>(full.model_lod_models);
+        phase_times_.full_model_full_models +=
+            static_cast<int64_t>(full.model_full_models);
         phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
         phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);

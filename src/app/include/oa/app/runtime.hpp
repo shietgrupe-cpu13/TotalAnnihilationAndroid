@@ -24606,6 +24606,12 @@ class Runtime final : public menu::Host,
         int64_t full_water_corners_found = 0;  // surface: corners found
         int64_t full_water_corners_reused = 0; // surface: corners taken from a neighbour
         int64_t full_water_vertices = 0;       // surface: vertices appended
+        int64_t full_water_corners_not_shown = 0; // surface: corners outside sight
+        int64_t full_water_cells_skipped = 0;  // surface: unseen cells left early
+        int64_t full_model_polygons = 0;       // model stage: polygons emitted
+        int64_t full_model_strip_quads = 0;    // model stage: quads drawn as strips
+        int64_t full_model_lod_models = 0;     // unit draws on reduced body geometry
+        int64_t full_model_full_models = 0;    // unit draws on the original geometry
         int64_t full_exec = 0;      // Full present: the card executor's call
         int64_t full_effects = 0;   // Full present: the effects pass
     };
