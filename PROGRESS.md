@@ -929,6 +929,29 @@ states its source commit, CI run, and SHA-256.
   the model strip replay, spatial culling and deterministic
   benchmarks stay queued for TA28+ with device data. Counter now
   TA27 (testing), next TA28.
+- Checkpoint 2026-12-10 ~02:55 Manila: TA27 TALogs analyzed (build
+  61, session 02:32 UTC, Poco X7 Pro): `idle_ms` is 0 in every
+  bucket, swap 0.6-1.2 ms and pgap 2-4 ms, so the frame is fully
+  accounted for by tick+draw+present+upload with no hidden GPU wait
+  and no FPS cap. Water surface at mid: 18.24 ms with 79,696 corners
+  found, 75,884 reused (44% of visits) and **0 vertices emitted** -
+  the pass paid for a foam band that drew nothing. Model stage at
+  near 18.0 ms for only 86 draw calls a frame (bodies 17.3). Far 9.8
+  FPS with 883 batches/frame.
+- Checkpoint 2026-12-10 ~03:20 Manila: TA28 implemented, host-tested
+  and published as a TESTING release only (`159a69d2`, run
+  48467075300, versionCode 62, SHA-256
+  `BA88CD8F325B766EB151BEB565C1AC0BECC2734E64163359CDC96319C897BF8B`,
+  same certificate); `nightly` stays on TA26. (1) Water surface logs
+  corners outside sight (`stwcn`) and cells left before the corner
+  loop (`stwsk`). (2) Exact FPS fix: a 16-pixel water cell wholly
+  inside one 32-pixel visibility cell is tested with one lookup at
+  its middle; unseen, the whole corner/foam loop is skipped (the
+  callback is constant within a fog cell by construction;
+  `oa-app-water-classic-test` passes). (3) Model stage logs `smpoly`,
+  `smstrip`, `smbld` and `smfull` to decide whether the near cost is
+  strip volume or mesh detail. Counter now TA28 (testing), next
+  TA29.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
