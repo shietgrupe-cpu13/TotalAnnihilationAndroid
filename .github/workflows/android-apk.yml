@@ -114,12 +114,27 @@ jobs:
           echo '--- ccache stats AFTER build (delta vs BEFORE = this run) ---'
           ccache --show-stats
       # The debug overlay exports MainActivity so the harness can start it
-      # over ADB; the release manifest must keep it closed.
+      # over ADB; the main manifest must keep it closed, so a release APK
+      # (which merges only main) cannot be started this way.
       - name: Release manifest keeps the harness entry closed
-        working-directory: platforms/android
         run: |
-          gradle --no-daemon :app:processReleaseMainManifest
-          python -c "import glob,sys,xml.etree.ElementTree as ET; ns='{http://schemas.android.com/apk/res/android}'; paths=glob.glob('app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml', recursive=True); sys.exit('no merged release manifest') if not paths else None; root=ET.parse(paths[0]).getroot(); acts=[a for a in root.iter('activity') if a.get(ns+'name')=='net.coreprime.totalannihilationandroid.MainActivity']; sys.exit('MainActivity missing from the release manifest') if not acts else None; exported=acts[0].get(ns+'exported'); sys.exit('MainActivity is exported in release') if exported=='true' else print('release MainActivity exported =', exported)"
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          ns = "{http://schemas.android.com/apk/res/android}"
+          def exported(path):
+              root = ET.parse(path).getroot()
+              for activity in root.iter("activity"):
+                  if activity.get(ns + "name") == ".MainActivity":
+                      return activity.get(ns + "exported")
+              return None
+          main = exported("platforms/android/app/src/main/AndroidManifest.xml")
+          debug = exported("platforms/android/app/src/debug/AndroidManifest.xml")
+          if main != "false":
+              raise SystemExit(f"main MainActivity exported={main}")
+          if debug != "true":
+              raise SystemExit(f"debug overlay MainActivity exported={debug}")
+          print("main exported=false, debug overlay exported=true")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: total-annihilation-android-arm64-debug
