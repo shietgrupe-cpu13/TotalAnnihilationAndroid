@@ -2007,7 +2007,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         // The stage's polygon and strip counts are lifetime totals: the
         // frame's share is the difference from here to the end of emission,
         // not the totals added again every frame.
-        const ModelStageCounts model_counts_before = full.models.counts();
+        const auto model_counts_before = full.models.counts();
         full.sprites = {};
         full.frame_vertices = {};
         full.stage_ns = 0;
@@ -2279,7 +2279,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 );
             full.stage_upload_ns += nanoseconds_since(upload_t0);
             bench_timers::body_counts = full.models.body_lod_counts();
-            const ModelStageCounts& model_counts = full.models.counts();
+            const auto& model_counts = full.models.counts();
             const auto model_delta = [](uint64_t after, uint64_t before) {
                 return after >= before ? after - before : after;
             };
