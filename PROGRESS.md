@@ -952,6 +952,31 @@ states its source commit, CI run, and SHA-256.
   `smstrip`, `smbld` and `smfull` to decide whether the near cost is
   strip volume or mesh detail. Counter now TA28 (testing), next
   TA29.
+- Checkpoint 2026-12-10 ~05:35 Manila: TA28 TALogs analyzed (build
+  62, newest Full session 05:21 UTC, 128 rows, Poco X7 Pro). Far 8.8
+  FPS (ecalls 825, stspr 15.4, stmod 6.8); mid 9.7 FPS (stwt 19.5 =
+  surface 17.3 + objects 1.9); near 23.7 FPS (stmod 20.6 = bodies
+  19.9 + shadows 0.5, ecalls 116). Water at mid: 53,214 corners found,
+  49,426 reused, **53,214 not shown** (every newly found corner was
+  outside sight), 8,509 cells skipped and 0 vertices emitted for 17.3
+  ms. Model counters were inflated (smpoly in the millions):
+  lifetime totals were added every frame, a cumulative-of-cumulative
+  defect; `smbld=0` is policy (body_detail needs light=1, the logs
+  say light=0), not a counter bug. idle_ms 0-2.1, swap 0.6-0.9.
+- Checkpoint 2026-12-10 ~06:05 Manila: TA29 implemented, tested and
+  published as a TESTING release only (`4b5eca29`, run 48483131219,
+  versionCode 64, SHA-256
+  `6B1E2ECB6AF3FA5012B7CDF06183F1B60B9528745F190C7C2E04A1C9FD4D57D4`,
+  same certificate); `nightly` stays on TA26. Roadmap P0-A: model
+  polygon/strip counts are the frame's delta of the lifetime
+  counters. Roadmap P0-B: the water surface rejects a cell only when
+  every visibility cell it can touch is unseen (each touched cell
+  sampled once at its middle), so boundary cells are covered too; a
+  new test proves the identical picture and the empty unseen view.
+  `oa-app-water-classic-test` passes. Counter now TA29 (testing),
+  next TA30, which attributes `draw_ms` (rebuild_surface) with the
+  existing bench_timers stages and decides whether the software
+  surface duplicates the Full card stage.
 - Checkpoint 2026-12-08 ~22:50 Manila: TA16 implemented:
   two-finger twist orbits the live camera in normal play when
   a turned-view renderer is asked (`orbit_live_view` +
