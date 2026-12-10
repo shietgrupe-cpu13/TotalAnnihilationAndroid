@@ -13,6 +13,7 @@
 #include "match_models.hpp"
 #include "model_shadow_metadata.hpp"
 #include "preplanning_visibility_bounds.hpp"
+#include "rgba_copy.hpp"
 #include "engine_settings_state.hpp"
 #include "renderer_effects.hpp"
 #include "graphics_report.hpp"
@@ -2140,10 +2141,7 @@ bool Runtime::render_live_match_surface() {
                 live.drawn = {true, live.camera, live.view, place, zoom, view_hold_};
                 live.out_of_room = false;
                 Span copying(Stage::rgb_copy);
-                for (std::size_t pixel = 0; pixel < match_world_cpu_.rgb.size() / 3; ++pixel)
-                    std::copy_n(
-                        live.rgba.data() + pixel * 4, 3, match_world_cpu_.rgb.data() + pixel * 3
-                    );
+                copy_rgba_to_rgb(live.rgba, match_world_cpu_.rgb);
                 copying.stop();
                 if (!parts.gpu.lights_drawn) {
                     const Span effects(Stage::effects);

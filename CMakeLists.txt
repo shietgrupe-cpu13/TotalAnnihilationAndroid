@@ -884,6 +884,13 @@ if(OA_BUILD_PLATFORM)
     target_link_libraries(oa-app-water-classic-test PRIVATE oa-app-water-classic oa-test-support oa-options)
     add_test(NAME app-water-classic COMMAND oa-app-water-classic-test)
     set_tests_properties(app-water-classic PROPERTIES TIMEOUT 60)
+    # copy_rgba_to_rgb (src/app/rgba_copy.hpp): the picture the card reads
+    # back, RGBA to the match layer's RGB, the same bytes as the per-pixel
+    # copy for every length and tail, and nothing written past them.
+    add_executable(oa-app-rgba-copy-test src/app/rgba_copy_test.cpp)
+    target_link_libraries(oa-app-rgba-copy-test PRIVATE oa-test-support oa-options)
+    add_test(NAME app-rgba-copy COMMAND oa-app-rgba-copy-test)
+    set_tests_properties(app-rgba-copy PROPERTIES TIMEOUT 60)
   endif()
   add_library(oa-app-full-models src/app/runtime_full_models.cpp)
   add_library(oa::app::full_models ALIAS oa-app-full-models)
