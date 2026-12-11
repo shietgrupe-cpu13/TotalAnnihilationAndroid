@@ -1716,6 +1716,7 @@ bool Runtime::render_live_match_surface() {
             inputs.pool = draw_pool_.get();
             if constexpr (!Parts::legacy) {
                 inputs.merge_planar_tiles = options_.merge_planar_tiles;
+                inputs.cache_ground_cells = options_.cache_ground_cells;
                 parts.gpu.pool = draw_pool_.get();
             }
             // The card draws the models it can from their types' models where

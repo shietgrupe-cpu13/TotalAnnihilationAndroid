@@ -542,6 +542,9 @@ struct Options {
     // Experimental and off by default: a whole level tile is listed as one
     // square at every distance, not only far out.
     bool merge_planar_tiles = false;
+    // Experimental and off by default: a ground cell is listed from the
+    // triangles it listed before while the ground's source is unchanged.
+    bool cache_ground_cells = false;
     bool mute = false;
     bool check_navigation = false;
     // The part of the navigation check to run: a group name after

@@ -2312,17 +2312,23 @@ struct GroundDraw {
     FogCells cells{};
     float margin{};
     bool merge_planar_tiles{};
+    /// The kept cells of the ground, or null to list every cell.
+    GroundCellCache* kept_cells{};
 };
 
 /// @param source what the ground is drawn from
 /// @param merge_planar_tiles merge a whole level tile at every distance
+/// @param kept_cells the kept ground cells, or null
 /// @return what a ground drawn from source is drawn from
-GroundDraw ground_draw(const GroundSource& source, bool merge_planar_tiles) {
+GroundDraw ground_draw(
+    const GroundSource& source, bool merge_planar_tiles, GroundCellCache* kept_cells = nullptr
+) {
     return {
         source,
         {source.fog, source.sight_width, source.sight_height, source.mapping, source.dithered},
         screen_ground_margin + source.picture_margin,
-        merge_planar_tiles
+        merge_planar_tiles,
+        kept_cells
     };
 }
 
@@ -2624,6 +2630,52 @@ void draw_ground_rows(
             }
             if (square_off_screen(x, y, cell_edge))
                 continue;
+            // A cell listed before, unchanged, is listed again from what it
+            // kept: the picture's cull is the same test, and its triangles are
+            // the same but for their tile's place in this band.
+            GroundCellShard* shard = nullptr;
+            if (draw.kept_cells != nullptr) {
+                const auto row = static_cast<std::size_t>(y / tile_edge);
+                if (row < draw.kept_cells->rows.size())
+                    shard = &draw.kept_cells->rows[row];
+            }
+            const uint64_t cell_key =
+                (static_cast<uint64_t>(static_cast<uint32_t>(y)) << 32) | static_cast<uint32_t>(x);
+            if (shard != nullptr) {
+                const auto kept = shard->cells.find(cell_key);
+                if (kept != shard->cells.end()) {
+                    ++shard->hits;
+                    if constexpr (requires(Tiles& listed) { listed.replay(GroundCell{}); }) {
+                        for (const auto& piece : kept->second)
+                            tiles.replay(piece);
+                    }
+                    continue;
+                }
+            }
+
+            // Keeps the cell as it is listed, unless listing it throws.
+            struct KeepCell {
+                Tiles& tiles;
+                GroundCellShard& shard;
+                uint64_t key;
+                int unwinding{std::uncaught_exceptions()};
+
+                KeepCell(Tiles& listed, GroundCellShard& row, uint64_t cell)
+                    : tiles(listed), shard(row), key(cell) {
+                    if constexpr (requires(Tiles& t) { t.begin_cell(); })
+                        tiles.begin_cell();
+                }
+
+                ~KeepCell() {
+                    if constexpr (requires(Tiles& t) { t.end_cell(shard, key); })
+                        if (std::uncaught_exceptions() == unwinding)
+                            tiles.end_cell(shard, key);
+                }
+            };
+
+            std::optional<KeepCell> keep;
+            if (shard != nullptr)
+                keep.emplace(tiles, *shard, cell_key);
             const std::array corners{
                 vertex(0, 0),
                 vertex(cell_edge, 0),
@@ -2897,6 +2949,44 @@ class BandTiles {
         if (vertices.size() + triangle.size() > maximum_vertices)
             throw BandFull();
         vertices.insert(vertices.end(), triangle.begin(), triangle.end());
+        if (recording_)
+            cell_.push_back(triangle);
+    }
+
+    /// Starts keeping the triangles the next cell lists.
+    void begin_cell() {
+        cell_.clear();
+        recording_ = true;
+    }
+
+    /// Keeps the cell's triangles in its tile row's shard, if it listed any.
+    ///
+    /// @param shard the row's kept cells
+    /// @param key the cell
+    void end_cell(GroundCellShard& shard, uint64_t key) {
+        recording_ = false;
+        if (cell_.empty())
+            return;
+        // A row grown past what a picture's row needs gives its room back
+        // rather than holding the whole map.
+        constexpr std::size_t maximum_cells = 4096;
+        if (shard.cells.size() >= maximum_cells)
+            shard.cells.clear();
+        shard.cells[key] = std::move(cell_);
+        cell_.clear();
+    }
+
+    /// Lists a kept triangle again: its tile's place in this band is looked
+    /// up anew, as it may differ from the band that kept it.
+    ///
+    /// @param kept the triangle
+    void replay(const GroundCell& kept) {
+        auto listed = kept.triangle;
+        const auto place =
+            tile(static_cast<int32_t>(listed[0].u), static_cast<int32_t>(listed[0].terrain_x));
+        for (auto& vertex : listed)
+            vertex.terrain_size = static_cast<float>(place);
+        triangle(listed);
     }
 
   private:
@@ -2905,6 +2995,8 @@ class BandTiles {
     GroundBand& band_;
     uint64_t last_key_{};
     uint32_t last_place_{};
+    std::vector<std::array<Vertex, 3>> cell_{}; ///< the triangles the cell lists
+    bool recording_{};
 };
 
 /// Splits the rows of a ground's crop into its bands (GroundBand): a row of
@@ -3278,8 +3370,12 @@ std::vector<std::pair<uint64_t, AtlasRect>> draw_ground(
         PackingTiles tiles(in, scene, plan, draw, vertices);
         std::vector<std::array<float, 2>> samples;
         std::vector<bool> merged_columns;
+        // The fallback lists the rows as they are, to give up where that
+        // gives up: it takes no kept cells.
+        GroundDraw uncached = draw;
+        uncached.kept_cells = nullptr;
         draw_ground_rows(
-            draw, draw.source.crop[1], draw.source.crop[3], samples, merged_columns, tiles
+            uncached, draw.source.crop[1], draw.source.crop[3], samples, merged_columns, tiles
         );
         return {tiles.tiles().begin(), tiles.tiles().end()};
     }
@@ -3638,6 +3734,35 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     remember_ground_points(scene, scene.ground_vertices, scene.ground_revision);
 }
 
+/// Empties the kept ground cells.
+///
+/// @param[in,out] scene the kept cells
+void clear_ground_cells(Scene& scene) {
+    for (auto& row : scene.ground_cells.rows)
+        row.cells.clear();
+}
+
+/// Makes a kept cell row for every tile row the crop draws, and drops the
+/// rows far from it, so the rows kept follow the picture.
+///
+/// @param[in,out] scene the kept cells
+/// @param crop the ground's crop
+void prepare_ground_cells(Scene& scene, const TerrainCrop& crop) {
+    auto& rows = scene.ground_cells.rows;
+    const auto wanted = static_cast<std::size_t>(crop.bottom / tile_edge + 1);
+    if (rows.size() < wanted)
+        rows.resize(wanted);
+    // Rows of the picture and the few past it are kept; a row left far behind
+    // gives its cells back.
+    constexpr int32_t kept_rows_beyond = 4;
+    const int32_t first = crop.top / tile_edge;
+    const int32_t last = crop.bottom / tile_edge;
+    for (int32_t row = 0; row < static_cast<int32_t>(rows.size()); ++row) {
+        if (row < first - kept_rows_beyond || row > last + kept_rows_beyond)
+            rows[static_cast<std::size_t>(row)].cells.clear();
+    }
+}
+
 /// Emits the frame's ground (draw_ground), or takes a kept ground: the kept
 /// ground again when it was drawn from the same, covers the frame's picture
 /// and its tiles keep their squares, or the ground drawn ahead of a moving
@@ -3679,6 +3804,7 @@ bool terrain(
         // any ground drawn ahead is drawn afresh.
         scene.ground_kept = false;
         scene.ground_ahead.active = false;
+        clear_ground_cells(scene);
         drop_terrain_materials(scene, std::numeric_limits<uint64_t>::max());
         scene.terrain_palette = *in.palette;
         const auto entries = present::palette_from_bytes(*in.palette);
@@ -3700,6 +3826,12 @@ bool terrain(
     auto& source = scene.ground_source;
     const auto crop = terrain_crop(in);
     const bool same_source = note_ground_source(source, in, scene, step);
+    // The kept cells hold the triangles of one source: a changed source,
+    // however small, lists every cell again.
+    if (!same_source)
+        clear_ground_cells(scene);
+    if (in.cache_ground_cells)
+        prepare_ground_cells(scene, crop);
     const bool same_picture = ground_covers(source, in, crop, plan.holding);
     // A moving camera's ground reaches beyond the picture for the frames
     // after it.
@@ -3772,7 +3904,14 @@ bool terrain(
         !(in.ground_holds_contained_views && plan.holding)) {
         scene.listed_ground_revision = 0;
         draw_ground(
-            in, scene, plan, ground_draw(source, in.merge_planar_tiles), scene.vertices, moving
+            in,
+            scene,
+            plan,
+            ground_draw(
+                source, in.merge_planar_tiles, in.cache_ground_cells ? &scene.ground_cells : nullptr
+            ),
+            scene.vertices,
+            moving
         );
         scene.terrain_vertex_count = scene.vertices.size();
         return false;
@@ -3781,7 +3920,9 @@ bool terrain(
         in,
         scene,
         plan,
-        ground_draw(source, in.merge_planar_tiles),
+        ground_draw(
+            source, in.merge_planar_tiles, in.cache_ground_cells ? &scene.ground_cells : nullptr
+        ),
         scene.ground_vertices,
         moving,
         first_of_move

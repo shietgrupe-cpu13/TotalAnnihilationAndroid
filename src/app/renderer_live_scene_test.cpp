@@ -1425,6 +1425,80 @@ void planar_tile_ground() {
     OA_CHECK(listed(hilly_merged, true) == hilly_vertices);
 }
 
+/// A ground listed from kept cells is the ground listed afresh: the same
+/// vertices in the same order, frame after frame as the picture moves, and
+/// again after an edit, which empties the kept cells.
+void cached_cell_ground() {
+    constexpr uint32_t tiles = 8;
+    constexpr uint32_t width = 160, height = 120;
+    const auto make = [&](Fixture& fixture, bool cache) {
+        auto& map = fixture.map;
+        map.tile_width = map.tile_height = tiles;
+        map.attribute_width = map.attribute_height = tiles * 2;
+        map.tile_indices.assign(tiles * tiles, 0);
+        map.attributes.assign(map.attribute_width * map.attribute_height, {});
+        for (uint32_t row = 0; row < map.attribute_height; ++row)
+            for (uint32_t column = 0; column < map.attribute_width; ++column)
+                map.attributes[row * map.attribute_width + column].height =
+                    static_cast<uint8_t>((column * 7 + row * 3) % 23);
+        auto& in = fixture.inputs;
+        in.sight.mapping = in.sight.line_of_sight = false;
+        in.right = in.bottom = static_cast<int32_t>(tiles) * tile_edge;
+        in.clip_width = width;
+        in.clip_height = height;
+        in.clip_projection = {1, 0, -1, 100, 0.5F, -1, 0.5F, -250, 0, 1, 0, 0};
+        in.cache_ground_cells = cache;
+    };
+    using Vertex = oa::app::renderer_live_gpu::Vertex;
+    const auto list = [](Fixture& fixture) {
+        OA_CHECK(live::build(fixture.inputs, fixture.scene, fixture.error));
+        OA_CHECK(fixture.error.empty());
+    };
+    const auto same = [](const Fixture& a, const Fixture& b) {
+        const auto& left = a.scene;
+        const auto& right = b.scene;
+        const auto same_bytes = [](const auto& one, const auto& other) {
+            return one.size() == other.size() &&
+                   (one.empty() ||
+                    std::memcmp(one.data(), other.data(), one.size() * sizeof(Vertex)) == 0);
+        };
+        return left.ground_kept == right.ground_kept &&
+               left.terrain_vertex_count == right.terrain_vertex_count &&
+               left.ground_tiles == right.ground_tiles &&
+               same_bytes(left.vertices, right.vertices) &&
+               same_bytes(left.ground_vertices, right.ground_vertices);
+    };
+    Fixture plain, cached;
+    make(plain, false);
+    make(cached, true);
+    list(plain);
+    list(cached);
+    OA_CHECK(same(plain, cached));
+    // The picture moves: the cells are in the crop whatever its edge, and
+    // the cached cells are listed again.
+    for (int frame = 1; frame <= 10; ++frame) {
+        for (Fixture* fixture : {&plain, &cached}) {
+            auto& picture = fixture->inputs.clip_projection;
+            picture[3] += 3 * frame;
+            picture[7] -= 2 * frame;
+            picture[0] = 1 + 0.01F * frame;
+        }
+        list(plain);
+        list(cached);
+        OA_CHECK(same(plain, cached));
+    }
+    uint64_t hits = 0;
+    for (const auto& row : cached.scene.ground_cells.rows)
+        hits += row.hits;
+    OA_CHECK(hits > 0);
+    // An edit empties the kept cells: the ground is listed again, alike.
+    for (Fixture* fixture : {&plain, &cached})
+        fixture->map.attributes[3].height += 5;
+    list(plain);
+    list(cached);
+    OA_CHECK(same(plain, cached));
+}
+
 void contained_camera_ground() {
     constexpr uint32_t tiles = 32;
     constexpr uint32_t width = 200, height = 150;
@@ -12034,6 +12108,7 @@ int main() {
     ground_kept_while_moving();
     contained_camera_ground();
     planar_tile_ground();
+    cached_cell_ground();
     band_places();
     smooth_fog_boundary();
     terrain_zoom_detail();

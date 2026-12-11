@@ -233,6 +233,27 @@ struct GroundBand {
     uint64_t nanoseconds{};             ///< for the bench: the time drawing it took
 };
 
+/// One ground cell's listed triangles, kept to list it again unchanged.
+struct GroundCell {
+    /// A triangle as listed; its tile is its first vertex's u (the tile's x)
+    /// and terrain_x (its y).
+    std::array<renderer_live_gpu::Vertex, 3> triangle{};
+};
+
+/// The ground cells one tile row has listed, by cell, kept from frame to
+/// frame. A band of the ground draws one tile row at step 1, so no two bands
+/// share a row and the bands need no lock.
+struct GroundCellShard {
+    std::unordered_map<uint64_t, std::vector<GroundCell>> cells{};
+    uint64_t hits{}; ///< cells listed again from what they kept
+};
+
+/// The ground cells listed before, by tile row, for listing them again while
+/// the ground's source is unchanged. Only rows near the picture are kept.
+struct GroundCellCache {
+    std::vector<GroundCellShard> rows{};
+};
+
 /// A structure's plot, the ground levelled under it: the map rectangle it
 /// covers, in map pixels across and world rows down, and the height the
 /// ground lies at inside it.
@@ -771,6 +792,8 @@ struct Scene {
     bool ground_kept{};
     /// The bands of a ground drawn within the frame, reused from frame to frame.
     std::vector<GroundBand> ground_bands{};
+    /// The ground cells listed before, by tile row (GroundCellCache).
+    GroundCellCache ground_cells{};
     /// The ground drawn ahead of a moving camera, to take over from the
     /// kept ground before its margin runs out.
     GroundAhead ground_ahead{};
@@ -918,6 +941,9 @@ struct Inputs {
     /// far out: the same ground, from two triangles where a tile is level
     /// and its fog even, instead of a cell at a time.
     bool merge_planar_tiles{};
+    /// List each ground cell from the triangles it listed before, while the
+    /// ground's source is unchanged, instead of drawing it again.
+    bool cache_ground_cells{};
     /// List the ground the standing cards read on the drawing threads
     /// before the passes start, instead of in the first card band that
     /// reads it, beside the models.
