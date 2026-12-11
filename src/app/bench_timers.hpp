@@ -155,6 +155,8 @@ struct Totals {
     double atlas_rows_uploaded{};    ///< atlas rows sent to the card
     double whole_atlas_uploads{};    ///< uploads of every row of the atlas
     double ground_revisions{};       ///< frames whose kept ground changed
+    double ground_held{};            ///< frames whose kept ground was the last frame's
+    double ground_contained{};       ///< frames the contained-view test accepted
 };
 
 /// Returns what the timers summed between two readings of their totals.
@@ -183,6 +185,8 @@ struct Totals {
     growth.atlas_rows_uploaded = now.atlas_rows_uploaded - before.atlas_rows_uploaded;
     growth.whole_atlas_uploads = now.whole_atlas_uploads - before.whole_atlas_uploads;
     growth.ground_revisions = now.ground_revisions - before.ground_revisions;
+    growth.ground_held = now.ground_held - before.ground_held;
+    growth.ground_contained = now.ground_contained - before.ground_contained;
     growth.ground_index_builds = now.ground_index_builds - before.ground_index_builds;
     growth.ground_index_hits = now.ground_index_hits - before.ground_index_hits;
     growth.ground_index_triangles = now.ground_index_triangles - before.ground_index_triangles;
@@ -213,6 +217,8 @@ inline void add_totals(Totals& sum, const Totals& more) noexcept {
     sum.atlas_rows_uploaded += more.atlas_rows_uploaded;
     sum.whole_atlas_uploads += more.whole_atlas_uploads;
     sum.ground_revisions += more.ground_revisions;
+    sum.ground_held += more.ground_held;
+    sum.ground_contained += more.ground_contained;
     sum.ground_index_builds += more.ground_index_builds;
     sum.ground_index_hits += more.ground_index_hits;
     sum.ground_index_triangles += more.ground_index_triangles;
@@ -490,6 +496,8 @@ inline void note_scene(const SceneCounts& scene, uint64_t ground_revision) noexc
     if (ground_revision != timers.ground_revision) {
         timers.totals.ground_revisions += 1;
         timers.ground_revision = ground_revision;
+    } else if (ground_revision != 0) {
+        timers.totals.ground_held += 1;
     }
 }
 

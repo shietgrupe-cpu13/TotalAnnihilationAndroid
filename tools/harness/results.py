@@ -88,6 +88,9 @@ _PATH = re.compile(
     r"fallback (?P<fallback>\d+)"
 )
 _GROUND = re.compile(r"^bench: GROUND revisions (?P<revisions>[\d.]+) in (?P<frames>\d+) frames")
+_GROUNDHOLD = re.compile(
+    r"^bench: GROUNDHOLD held (?P<held>[\d.]+) contained (?P<contained>[\d.]+) in (?P<frames>\d+) frames"
+)
 _COUNTS = re.compile(
     r"^bench: COUNTS units (?P<units>\d+) \(player0 (?P<player0>\d+), others (?P<others>\d+)\) "
     r"drawn (?P<drawn>\d+) vertices (?P<vertices>[\d.]+) terrain (?P<terrain>[\d.]+) "
@@ -182,6 +185,10 @@ def parse_bench(text: str) -> dict:
                 "revisions": _number(match["revisions"]),
                 "frames": int(match["frames"]),
             }
+        elif match := _GROUNDHOLD.match(line):
+            ground = parsed.setdefault("ground", {})
+            ground["held"] = _number(match["held"])
+            ground["contained"] = _number(match["contained"])
         elif line.startswith("bench: STAGE "):
             name, _, value = line[len("bench: STAGE ") :].rpartition(" ")
             parsed["stages"][name.strip()] = _number(value)

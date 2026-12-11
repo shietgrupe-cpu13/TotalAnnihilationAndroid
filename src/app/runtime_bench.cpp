@@ -1314,6 +1314,12 @@ void Runtime::play_bench() {
         scene.card_models
     );
     std::printf("bench: GROUND revisions %.0f in %zu frames\n", totals.ground_revisions, frames);
+    std::printf(
+        "bench: GROUNDHOLD held %.0f contained %.0f in %zu frames\n",
+        totals.ground_held,
+        totals.ground_contained,
+        frames
+    );
     if (view.frame_log && match_) {
         // Cold metadata makes the actual mesh reference auditable without
         // adding geometry work or output inside a measured frame.

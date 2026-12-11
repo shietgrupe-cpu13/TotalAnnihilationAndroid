@@ -2228,8 +2228,10 @@ bool ground_covers(
     if (in.ground_holds_contained_views && holding && (crop.left - source.crop[0]) % edge == 0 &&
         (crop.top - source.crop[1]) % edge == 0 && source.crop[0] <= crop.left &&
         source.crop[1] <= crop.top && source.crop[2] >= crop.right &&
-        source.crop[3] >= crop.bottom && ground_contains_picture(source, in.clip_projection))
+        source.crop[3] >= crop.bottom && ground_contains_picture(source, in.clip_projection)) {
+        bench_timers::timers.totals.ground_contained += bench_timers::timers.on ? 1 : 0;
         return true;
+    }
     if (source.picture_margin == 0)
         return source.clip_projection == in.clip_projection &&
                source.crop == std::array{crop.left, crop.top, crop.right, crop.bottom};
