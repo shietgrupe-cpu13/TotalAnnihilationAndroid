@@ -152,6 +152,25 @@ void invalid_input() {
     OA_CHECK(scene.frame() == Result::failed);
 }
 
+/// Check a frame's vertices in bands on a pool: a bad vertex in the first or
+/// the last band is found, as it is on one thread.
+void banded_vertex_check() {
+    Scene scene;
+    oa::platform::job_pool::Pool pool{2};
+    scene.context.pool = &pool;
+    // More vertices than two bands hold, so the check is split.
+    constexpr std::size_t many = 3 * 40000;
+    scene.vertices.assign(many, Vertex{});
+    scene.vertices.back().x = std::numeric_limits<float>::quiet_NaN();
+    OA_CHECK(scene.frame() == Result::failed);
+    scene.vertices.back().x = 0;
+    scene.vertices[many / 2].u = 2;
+    OA_CHECK(scene.frame() == Result::failed);
+    // The same vertices checked on the calling thread fail alike.
+    scene.context.pool = nullptr;
+    OA_CHECK(scene.frame() == Result::failed);
+}
+
 /// Preserve unchanged atlas rows and fall back to full uploads when the cached base is absent.
 void atlas_row_updates() {
     Context partial_context;
@@ -6097,6 +6116,7 @@ void sampling_fits_the_asked_level() {
 /// Run validation on every platform and skip real rendering only when no device is available.
 int main() {
     invalid_input();
+    banded_vertex_check();
     model_origin_validation();
     root_prefix_packet_validation();
     marker_packet_validation();

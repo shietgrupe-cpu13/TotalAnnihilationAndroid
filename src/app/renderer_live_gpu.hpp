@@ -21,6 +21,10 @@
 struct SDL_GPUDevice;
 struct SDL_GPUTexture;
 
+namespace oa::platform::job_pool {
+class Pool;
+}
+
 namespace oa::app::renderer_live_gpu {
 
 /// Hold a world-space vertex, atlas coordinates and interpolated attenuation and emission.
@@ -115,6 +119,10 @@ struct Context {
     /// such as the one the game's window presents through; the context
     /// never destroys it. Set before the first frame; null opens one.
     SDL_GPUDevice* shared_device{};
+    /// The threads a frame's vertices are checked on, or null to check them
+    /// on the calling thread. The answer is the same on any number of
+    /// threads; the check reads only the vertices.
+    oa::platform::job_pool::Pool* pool{};
     /// Whether render() leaves its picture on the card, for compose_overlay()
     /// and whatever presents it, in place of reading it back and waiting for
     /// the card to draw it. A frame whose lights the card cannot add is read

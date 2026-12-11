@@ -8,6 +8,7 @@
 #include "renderer_water_appearance.hpp"
 #include "root_prefix_geometry.hpp"
 #include "oa/platform/render_probe/graphics_cards.hpp"
+#include "oa/platform/job_pool.hpp"
 #include "oa/present/game_text.hpp"
 #include "oa/present/gpu_world/card_rotation.hpp"
 #include "oa/present/photo/photo_tiles.hpp"
@@ -2107,6 +2108,64 @@ vertices_valid(std::span<const Vertex> vertices, uint32_t texture_width, uint32_
     return all_valid;
 }
 
+/// A frame's vertices split into bands for the pool, and where each band
+/// leaves its answer.
+struct VertexCheck {
+    std::span<const Vertex> vertices;
+    uint32_t texture_width{};
+    uint32_t texture_height{};
+    uint32_t band_vertices{};
+    uint32_t* results{};
+};
+
+/// Checks one band of a frame's vertices (VertexCheck): its share of the
+/// vertices, from its first.
+///
+/// @param context the VertexCheck
+/// @param band the band
+void check_vertices(void* context, uint32_t band) {
+    const auto& check = *static_cast<const VertexCheck*>(context);
+    const std::size_t first = static_cast<std::size_t>(band) * check.band_vertices;
+    const std::size_t end = std::min(check.vertices.size(), first + check.band_vertices);
+    check.results[band] = vertices_valid(
+        check.vertices.subspan(first, end - first), check.texture_width, check.texture_height
+    );
+}
+
+/// Checks a frame's vertices as vertices_valid does, in bands on the pool's
+/// threads where it has more than one: each band reads only its own
+/// vertices, and the answers are combined, so the frame is valid on any
+/// number of threads exactly when it is on one.
+///
+/// @param pool the threads to check on, or null for the calling thread
+/// @param vertices the vertices
+/// @param texture_width the atlas's width
+/// @param texture_height its height
+/// @return 1 when every one can be drawn, else 0
+uint32_t valid_vertices(
+    oa::platform::job_pool::Pool* pool,
+    std::span<const Vertex> vertices,
+    uint32_t texture_width,
+    uint32_t texture_height
+) {
+    // A band is a few megabytes of vertices, short of the point where
+    // splitting them further costs more in starting bands than it saves.
+    constexpr uint32_t band_vertices = 32768;
+    if (pool == nullptr || pool->threads() < 2 ||
+        vertices.size() < std::size_t{band_vertices} * 2) {
+        return vertices_valid(vertices, texture_width, texture_height);
+    }
+    const uint32_t bands =
+        static_cast<uint32_t>((vertices.size() + band_vertices - 1) / band_vertices);
+    std::vector<uint32_t> results(bands, 0);
+    VertexCheck check{vertices, texture_width, texture_height, band_vertices, results.data()};
+    pool->run(bands, &check_vertices, &check);
+    uint32_t all_valid = 1;
+    for (const uint32_t band_valid : results)
+        all_valid &= band_valid;
+    return all_valid;
+}
+
 /// Validates every compact corner and its shared ordinary marker attributes.
 bool valid_markers(const ModelDraws& draws, std::size_t ground, std::size_t vertices) {
     if (draws.markers.size() > (max_vertices - vertices) / vertices_per_triangle / 2)
@@ -2696,8 +2755,11 @@ Result render(
     uint32_t next_slice_valid = 1;
     {
         bench_timers::Span checking(bench_timers::Stage::gpu_validate_vertices);
-        frame_valid = vertices_valid(
-            vertices.subspan(ground_held ? ground_count : 0), texture_width, texture_height
+        frame_valid = valid_vertices(
+            context.pool,
+            vertices.subspan(ground_held ? ground_count : 0),
+            texture_width,
+            texture_height
         );
         // The share of the next kept ground sent this frame, checked as it goes:
         // in order from its first vertex, or from the first again for a new one.
@@ -2710,7 +2772,8 @@ Result render(
                          state.next_ground_atlas_height != texture_height;
             if (ground->next_first == (next_fresh ? 0 : state.next_ground_sent)) {
                 next_slice = ground->next.subspan(ground->next_first, ground->next_count);
-                next_slice_valid = vertices_valid(next_slice, texture_width, texture_height);
+                next_slice_valid =
+                    valid_vertices(context.pool, next_slice, texture_width, texture_height);
             }
         }
     }
