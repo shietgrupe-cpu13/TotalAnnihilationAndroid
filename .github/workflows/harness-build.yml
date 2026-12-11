@@ -54,6 +54,8 @@ jobs:
         run: python tools/bootstrap_sdl.py
       - name: Build pinned FreeType and text fonts
         run: python tools/bootstrap_text_fonts.py
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       - name: Configure
         run: >-
           cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ inputs.build_type }}

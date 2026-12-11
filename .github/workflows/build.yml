@@ -55,6 +55,8 @@ jobs:
         run: vcpkg install zlib:x64-windows
       - name: Build pinned SDL
         run: python tools/bootstrap_sdl.py
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       # FreeType and the fonts text outside the game's fonts is drawn
       # with, pinned (tools/bootstrap_text_fonts.py).
       - name: Build pinned FreeType and text fonts
@@ -126,6 +128,8 @@ jobs:
         run: vcpkg install zlib:x64-windows
       - name: Build SDL 3.2.0
         run: python tools/bootstrap_sdl.py --version 3.2.0
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       # FreeType and the fonts text outside the game's fonts is drawn
       # with, pinned (tools/bootstrap_text_fonts.py).
       - name: Build pinned FreeType and text fonts
@@ -197,6 +201,8 @@ jobs:
           PY
       - name: Build pinned SDL
         run: python tools/bootstrap_sdl.py
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       # FreeType and the fonts text outside the game's fonts is drawn
       # with, pinned (tools/bootstrap_text_fonts.py).
       - name: Build pinned FreeType and text fonts
@@ -234,6 +240,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - name: Build pinned SDL
         run: python tools/bootstrap_sdl.py
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       # FreeType and the fonts text outside the game's fonts is drawn
       # with, pinned (tools/bootstrap_text_fonts.py).
       - name: Build pinned FreeType and text fonts
@@ -265,6 +273,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - name: Build pinned SDL
         run: python tools/bootstrap_sdl.py
+      - name: Build pinned AccessKit C bindings
+        run: python tools/bootstrap_accesskit.py
       # FreeType and the fonts text outside the game's fonts is drawn
       # with, pinned (tools/bootstrap_text_fonts.py).
       - name: Build pinned FreeType and text fonts
