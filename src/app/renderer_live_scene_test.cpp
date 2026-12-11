@@ -1375,6 +1375,31 @@ void ground_kept_while_moving() {
 
 /// An inward zoom shares the exact terrain already covering its picture;
 /// the ordinary path still redraws, and settling releases the wider ground.
+/// A band's tile places keep every key, find them after growing, give an
+/// existing key its place again, and forget them all when cleared.
+void band_places() {
+    live::BandPlaces places;
+    constexpr uint64_t keys = 1000;
+    for (uint32_t round = 0; round < 3; ++round) {
+        for (uint64_t key = 0; key < keys; ++key) {
+            const auto [place, added] = places.emplace(key * 3, static_cast<uint32_t>(key));
+            OA_CHECK(added);
+            OA_CHECK(place == key);
+        }
+        for (uint64_t key = 0; key < keys; ++key) {
+            const auto found = places.find(key * 3);
+            OA_CHECK(found != nullptr);
+            OA_CHECK(*found == key);
+        }
+        OA_CHECK(places.find(keys * 3) == nullptr);
+        const auto [place, added] = places.emplace(7 * 3, 12345);
+        OA_CHECK(!added);
+        OA_CHECK(place == 7);
+        places.clear();
+        OA_CHECK(places.find(0) == nullptr);
+    }
+}
+
 void contained_camera_ground() {
     constexpr uint32_t tiles = 32;
     constexpr uint32_t width = 200, height = 150;
@@ -11983,6 +12008,7 @@ int main() {
     terrain_beyond_picture();
     ground_kept_while_moving();
     contained_camera_ground();
+    band_places();
     smooth_fog_boundary();
     terrain_zoom_detail();
     particle_zoom_detail();

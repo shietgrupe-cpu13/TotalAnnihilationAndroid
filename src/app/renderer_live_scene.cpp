@@ -2860,20 +2860,19 @@ class BandTiles {
         // The cells of a row meet the same tile one after another.
         if (key == last_key_ && !band_.tiles.empty())
             return last_place_;
-        const auto [entry, added] =
-            band_.places.try_emplace(key, static_cast<uint32_t>(band_.tiles.size()));
+        const auto [place, added] =
+            band_.places.emplace(key, static_cast<uint32_t>(band_.tiles.size()));
         if (added) {
             if (static_cast<std::size_t>(tile) * formats::tnt::layout::tile_bytes +
                     formats::tnt::layout::tile_bytes >
                 source.tile_art_bytes) {
-                band_.places.erase(entry);
                 throw std::runtime_error("experimental terrain tile is out of bounds");
             }
             band_.tiles.push_back(key);
         }
         last_key_ = key;
-        last_place_ = entry->second;
-        return entry->second;
+        last_place_ = place;
+        return place;
     }
 
     /// Notes a vertex's place in its tile, to be placed in its square.

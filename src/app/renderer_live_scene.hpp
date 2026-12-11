@@ -13,6 +13,7 @@
 #include "oa/formats/tnt.hpp"
 #include "oa/platform/job_pool.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -127,6 +128,88 @@ struct GroundSource {
     [[nodiscard]] bool operator==(const GroundSource&) const = default;
 };
 
+/// The place of each tile key in a band's tile list: an open-addressed table
+/// of the keys, kept from frame to frame, so a redrawn band allocates nothing
+/// and its lookups stay in cache.
+struct BandPlaces {
+    std::vector<uint64_t> keys{};   ///< each key plus one; zero is empty
+    std::vector<uint32_t> places{}; ///< the place of the key at the same index
+    std::size_t count{};
+
+    /// Empties the table, keeping its room.
+    void clear() noexcept {
+        std::fill(keys.begin(), keys.end(), 0);
+        count = 0;
+    }
+
+    /// @param key a tile key
+    /// @return the place of the key, or none
+    [[nodiscard]] const uint32_t* find(uint64_t key) const noexcept {
+        if (keys.empty())
+            return nullptr;
+        const uint64_t stored = key + 1;
+        const std::size_t mask = keys.size() - 1;
+        for (std::size_t index = slot(stored, mask); keys[index] != 0; index = (index + 1) & mask)
+            if (keys[index] == stored)
+                return &places[index];
+        return nullptr;
+    }
+
+    /// Adds a key unless it is there.
+    /// @param key a tile key
+    /// @param place the place to give it
+    /// @return its place, and whether it was added
+    std::pair<uint32_t, bool> emplace(uint64_t key, uint32_t place) {
+        if ((count + 1) * 2 > keys.size())
+            grow();
+        const uint64_t stored = key + 1;
+        const std::size_t mask = keys.size() - 1;
+        std::size_t index = slot(stored, mask);
+        while (keys[index] != 0) {
+            if (keys[index] == stored)
+                return {places[index], false};
+            index = (index + 1) & mask;
+        }
+        keys[index] = stored;
+        places[index] = place;
+        ++count;
+        return {place, true};
+    }
+
+  private:
+
+    /// @return the first index a key may take in a table of the given size
+    static std::size_t slot(uint64_t stored, std::size_t mask) noexcept {
+        stored ^= stored >> 33;
+        stored *= 0xff51afd7ed558ccdULL;
+        stored ^= stored >> 33;
+        return static_cast<std::size_t>(stored) & mask;
+    }
+
+    /// Doubles the table and puts its keys back.
+    void grow() {
+        const std::size_t size = keys.empty() ? 16 : keys.size() * 2;
+        std::vector<uint64_t> old_keys{};
+        std::vector<uint32_t> old_places{};
+        old_keys.swap(keys);
+        old_places.swap(places);
+        keys.assign(size, 0);
+        places.assign(size, 0);
+        count = 0;
+        const std::size_t mask = size - 1;
+        for (std::size_t entry = 0; entry < old_keys.size(); ++entry) {
+            if (old_keys[entry] == 0)
+                continue;
+            std::size_t index = slot(old_keys[entry], mask);
+            while (keys[index] != 0)
+                index = (index + 1) & mask;
+            keys[index] = old_keys[entry];
+            places[index] = old_places[entry];
+            ++count;
+        }
+    }
+};
+
 /// One band of a frame's ground, rows of it drawn apart from the others on
 /// a drawing thread, into a list of its own: a row of tiles, or a row of
 /// the squares drawn far out. Until its tiles are packed and the band is
@@ -140,8 +223,8 @@ struct GroundBand {
     std::vector<renderer_live_gpu::Vertex> vertices{};
     /// The tile keys the band draws, each once, in the order it first draws them.
     std::vector<uint64_t> tiles{};
-    std::unordered_map<uint64_t, uint32_t> places{}; ///< each key's place in tiles
-    std::vector<AtlasRect> squares{};                ///< each tile's square, once packed
+    BandPlaces places{};              ///< each key's place in tiles
+    std::vector<AtlasRect> squares{}; ///< each tile's square, once packed
     /// The band's height samples and their fog, reused from frame to frame.
     std::vector<std::array<float, 2>> samples{};
     std::vector<bool> merged_columns{}; ///< the columns of tiles drawn whole
