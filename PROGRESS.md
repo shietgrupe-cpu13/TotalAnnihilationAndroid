@@ -2117,3 +2117,19 @@ first, then 60 where the device allows — with no fabricated numbers.
 - Still next: the E5-B per-tile chunk cache for persistent world-space
   terrain geometry, and the same generation-cache treatment for models,
   foundations and sprites.
+
+### Batch 2 device result (be109490, 2026-12-11)
+
+Same APK, matched turning runs with --gpu-presentation on the Poco X7 Pro:
+
+- **Validation on the drawing threads: confirmed.** validate 68.9 -> 20.7 ms,
+  gpu_total 94.2 -> 47.2 ms, frame p50 723.7 -> 676.1 ms, 1.38 -> 1.47 FPS.
+  It is exact-equivalent, so it is kept unconditionally.
+- **Terrain stage split:** terrain 155.6 ms = terrain_bands 427.3 ms of
+  thread time (~2.75x parallel), pack 6.1, place 11.3, fills 4.9. The bands'
+  listing is the cost; packing and placing are small.
+- **Planar tile merge at every distance: no win in this scene.** With the
+  flag on, vertices fell 1049493 -> 988569 (-5.8%, so it does merge) but
+  terrain_bands moved only -0.9% (noise) and p50 -1.9% (noise). The device
+  manifests carry no image digest, so no digest verdict is claimed. It stays
+  off by default and is not worth another build.
