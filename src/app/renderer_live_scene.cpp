@@ -2950,7 +2950,7 @@ class BandTiles {
             throw BandFull();
         vertices.insert(vertices.end(), triangle.begin(), triangle.end());
         if (recording_)
-            cell_.push_back(triangle);
+            cell_.push_back(GroundCell{triangle});
     }
 
     /// Starts keeping the triangles the next cell lists.
@@ -2995,7 +2995,7 @@ class BandTiles {
     GroundBand& band_;
     uint64_t last_key_{};
     uint32_t last_place_{};
-    std::vector<std::array<Vertex, 3>> cell_{}; ///< the triangles the cell lists
+    std::vector<GroundCell> cell_{}; ///< the triangles the cell lists
     bool recording_{};
 };
 
