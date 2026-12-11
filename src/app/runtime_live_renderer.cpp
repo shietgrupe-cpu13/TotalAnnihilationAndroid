@@ -1873,6 +1873,29 @@ bool Runtime::render_live_match_surface() {
                   render_run_->host->presenting_on_card() &&
                   sdl_.renderer == render_run_->host->renderer()) ||
                  turned_overlay_checked_);
+            // Diagnostic: which condition makes a turned frame read its picture
+            // back, printed once a session. Removed once the answer is known.
+            if (!parts.gpu.keep_on_card) {
+                static bool logged_readback = false;
+                if (!logged_readback) {
+                    logged_readback = true;
+                    std::cout << graphics_log_prefix << "readback: presenting_frame "
+                              << presenting_frame_ << " match_use_layers " << match_use_layers_
+                              << " director " << (director_ != nullptr) << " headless_check "
+                              << options_.headless_check << " render_run "
+                              << (render_run_ != nullptr) << " host "
+                              << (render_run_ && render_run_->host != nullptr)
+                              << " presenting_on_card "
+                              << (render_run_ && render_run_->host &&
+                                  render_run_->host->presenting_on_card())
+                              << " renderer_matches "
+                              << (render_run_ && render_run_->host &&
+                                  sdl_.renderer == render_run_->host->renderer())
+                              << " photo_capture " << photo_capture_live_
+                              << " turned_overlay_checked " << turned_overlay_checked_ << '\n'
+                              << std::flush;
+                }
+            }
             // A look needs the picture in memory. A frozen frame whose camera
             // and look are unchanged keeps the card's picture and presents the
             // filtered copy. A held picture is that copy, not a new read-back.
