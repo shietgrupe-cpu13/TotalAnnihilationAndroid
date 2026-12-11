@@ -2683,26 +2683,31 @@ Result render(
                              held.ground_atlas_width == texture_width &&
                              held.ground_atlas_height == texture_height;
     bench_timers::Span validating(bench_timers::Stage::gpu_validate);
-    const uint32_t frame_valid = vertices_valid(
-        vertices.subspan(ground_held ? ground_count : 0), texture_width, texture_height
-    );
-    // The share of the next kept ground sent this frame, checked as it goes:
-    // in order from its first vertex, or from the first again for a new one.
-    // It counts as sent once the frame's upload holds it.
+    uint32_t frame_valid = 0;
     std::span<const Vertex> next_slice;
     bool next_fresh = false;
     uint32_t next_slice_valid = 1;
-    if (ground && ground->next_revision != 0 && ground->next_count != 0 &&
-        ground->next_first + ground->next_count <= ground->next.size() &&
-        ground->next.size() % vertices_per_triangle == 0) {
-        next_fresh = state.next_ground_revision != ground->next_revision ||
-                     state.next_ground_atlas_width != texture_width ||
-                     state.next_ground_atlas_height != texture_height;
-        if (ground->next_first == (next_fresh ? 0 : state.next_ground_sent)) {
-            next_slice = ground->next.subspan(ground->next_first, ground->next_count);
-            next_slice_valid = vertices_valid(next_slice, texture_width, texture_height);
+    {
+        bench_timers::Span checking(bench_timers::Stage::gpu_validate_vertices);
+        frame_valid = vertices_valid(
+            vertices.subspan(ground_held ? ground_count : 0), texture_width, texture_height
+        );
+        // The share of the next kept ground sent this frame, checked as it goes:
+        // in order from its first vertex, or from the first again for a new one.
+        // It counts as sent once the frame's upload holds it.
+        if (ground && ground->next_revision != 0 && ground->next_count != 0 &&
+            ground->next_first + ground->next_count <= ground->next.size() &&
+            ground->next.size() % vertices_per_triangle == 0) {
+            next_fresh = state.next_ground_revision != ground->next_revision ||
+                         state.next_ground_atlas_width != texture_width ||
+                         state.next_ground_atlas_height != texture_height;
+            if (ground->next_first == (next_fresh ? 0 : state.next_ground_sent)) {
+                next_slice = ground->next.subspan(ground->next_first, ground->next_count);
+                next_slice_valid = vertices_valid(next_slice, texture_width, texture_height);
+            }
         }
     }
+    bench_timers::Span validating_models(bench_timers::Stage::gpu_validate_models);
     // The model draws, where there are any, and only where the card may
     // draw them.
     const bool modelled =
@@ -2727,6 +2732,7 @@ Result render(
         return Result::failed;
     }
     const bool card_uploads = modelled || marked;
+    validating_models.stop();
     validating.stop();
     if (frame_valid == 0) {
         error = "Invalid live GPU vertex coordinates";

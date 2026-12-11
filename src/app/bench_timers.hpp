@@ -41,6 +41,8 @@ enum class Stage : uint8_t {
     water,             ///< the translucent units, the water and the rest
     gpu_total,         ///< the graphics card's frame, from check to download
     gpu_validate,      ///< the check of the frame's vertices
+    gpu_validate_vertices, ///< the check of the frame's and the next ground's vertices
+    gpu_validate_models,   ///< the check of the model and marker draws
     gpu_upload,        ///< the copy into the upload buffer
     gpu_wait,          ///< the submission and the wait for the card
     gpu_download,      ///< the copy of the picture back
@@ -108,6 +110,8 @@ inline constexpr std::array<StageName, stage_count> stage_names{
      {"water+rest", true},
      {"gpu_total", false},
      {"validate", true},
+     {"validate_vertices", true},
+     {"validate_models", true},
      {"upload_copy", true},
      {"submit+wait", true},
      {"download_copy", true},
