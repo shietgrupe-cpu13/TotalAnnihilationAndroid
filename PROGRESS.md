@@ -2133,3 +2133,22 @@ Same APK, matched turning runs with --gpu-presentation on the Poco X7 Pro:
   terrain_bands moved only -0.9% (noise) and p50 -1.9% (noise). The device
   manifests carry no image digest, so no digest verdict is claimed. It stays
   off by default and is not worth another build.
+
+## Optimization batch 3: persistent ground cells (2026-12-11)
+
+- **E5-B cell cache (`7e8a7cfc`, fixed in `98d8e432`).** At step 1 the cell grid
+  is anchored on the map, so a cell's listed triangles depend only on heights,
+  fog and tile coordinates. Each cell keeps what it listed, sharded by tile row
+  (one band per row, so no locks), and a later frame replays it through the same
+  picture cull with its tile's place looked up anew. Kept cells are emptied
+  whenever note_ground_source reports a change (heights, fog, step, atlas size)
+  or the palette changes; rows far from the picture release their room.
+  `--cache-ground-cells`, now on by default.
+- **Device result (98d8e432, turning, --gpu-presentation):** terrain
+  153.0 -> 98.9 ms, terrain_bands 421.2 -> 172.5 ms of thread time, p50
+  666.4 -> 607.1 ms, 1.49 -> 1.67 FPS. The listed vertices are byte-identical
+  (unit test cached_cell_ground across ten moving pictures and an edit).
+- **Parallel validation (16d48006):** validate 68.9 -> 20.7 ms earlier, kept.
+- **--draw-threads=6 did not finish within 600 s** in two runs on the same
+  APK; the engine's own thread choice stays and more threads are not pursued
+  without a cause.
