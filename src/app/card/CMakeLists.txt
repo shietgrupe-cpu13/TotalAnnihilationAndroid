@@ -3,7 +3,7 @@
 
 # The card command list (card.hpp): what one frame asks the graphics card
 # to draw, as plain data with no SDL, with its check and the quad builder.
-add_library(oa-app-card src/frame.cpp)
+add_library(oa-app-card src/frame.cpp src/capture.cpp)
 add_library(oa::app::card ALIAS oa-app-card)
 target_include_directories(oa-app-card PUBLIC include)
 target_compile_features(oa-app-card PUBLIC cxx_std_20)
@@ -39,5 +39,13 @@ if(OA_BUILD_PLATFORM)
     add_test(NAME app-card-frame COMMAND oa-app-card-frame-test)
     set_tests_properties(app-card-frame PROPERTIES TIMEOUT 180
       ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+    # The versioned capture (capture.hpp): a frame and its resource manifest
+    # round-trip byte for byte, the same frame writes the same bytes, and a
+    # capture with the wrong magic or version, cut short, corrupted, over the
+    # limits or holding a frame the card refuses is refused, never half read.
+    add_executable(oa-app-card-capture-test tests/card_capture_test.cpp)
+    target_link_libraries(oa-app-card-capture-test PRIVATE oa-app-card oa-test-support oa-options)
+    add_test(NAME app-card-capture COMMAND oa-app-card-capture-test)
+    set_tests_properties(app-card-capture PROPERTIES TIMEOUT 60)
   endif()
 endif()
