@@ -432,6 +432,7 @@ Network play's own checks, the last rows, are in every build.
 | Option | What it does |
 |---|---|
 | `--headless-check` | Runs without a window or sound: reads the game data and checks the main menu, or plays the run the other options set up. |
+| `--gpu-presentation` | Experimental: lets the window present the turned view through the graphics card even when it started on an OpenGL ES renderer, so the picture is not read back. The GLES2 renderer is made again if the card's renderer cannot take the window. Off by default. |
 | `--frames N` | Ends the run after N frames of the main menu's loop. |
 | `--snapshot PATH.ppm` | Writes a picture of what a headless run ends on, such as the main menu, to `PATH`; a check writes its own pictures beside it. |
 | `--display-modes MODES` | A made-up monitor for a check on SDL's dummy video driver: `WIDTHxHEIGHT[@RATE][/DENSITY]` modes, separated by commas, or `none`. |

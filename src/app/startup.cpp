@@ -1143,6 +1143,7 @@ constexpr FlagOption kFlagOptions[] = {
     {"--skip-intro", &Options::skip_intro},
     {"--first-run", &Options::first_run},
     {"--headless-check", &Options::headless_check},
+    {"--gpu-presentation", &Options::gpu_presentation},
     {"--benchmark-check", &Options::benchmark_check},
     {"--mute", &Options::mute},
     {"--check-match-dialogs", &Options::check_match_dialogs},

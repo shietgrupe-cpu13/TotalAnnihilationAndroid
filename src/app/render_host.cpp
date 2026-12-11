@@ -1111,7 +1111,7 @@ SDL_GPUDevice* RendererHost::card_device() {
     if (card_device_ != nullptr)
         return card_device_;
     if (window_ == nullptr || renderer_ == nullptr || SDL_GetVersion() < SDL_VERSIONNUM(3, 4, 0) ||
-        !card_presentation_driver(facts_.renderer)) {
+        (!card_presentation_driver(facts_.renderer) && !gpu_presentation_allowed_)) {
         card_device_refused_ = true;
         return nullptr;
     }

@@ -531,6 +531,10 @@ struct Options {
     bool give_orders = false;
     bool skip_intro = false;
     bool headless_check = false;
+    // Tries to present the turned view through the graphics card even when the
+    // window started on an OpenGL renderer, so the picture is not read back.
+    // Experimental and off by default: the GLES2 path stays the fallback.
+    bool gpu_presentation = false;
     bool mute = false;
     bool check_navigation = false;
     // The part of the navigation check to run: a group name after

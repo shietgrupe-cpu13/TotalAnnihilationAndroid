@@ -489,6 +489,8 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         "--log-dir", f"{staging}/logs",
         "--hardware-acceleration=full",
     ]
+    if args.gpu_presentation:
+        engine_arguments.append("--gpu-presentation")
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
@@ -717,6 +719,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--windowed", dest="headless", action="store_false", help="a real window and GPU")
     run.set_defaults(headless=True)
+    run.add_argument(
+        "--gpu-presentation",
+        action="store_true",
+        help="experimental: present the turned view through the card even from GLES2",
+    )
     run.add_argument("--timeout", type=float, default=1800)
     run.add_argument("--out", required=True)
     run.set_defaults(function=command_run)

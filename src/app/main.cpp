@@ -573,6 +573,10 @@ struct HostDisplay {
         report_window_size(window, desktop, steam_game_mode);
         set_window_icon(window);
         renderer_host.create(window, start_faults(options));
+        // The experimental presentation path: asked for on the command line,
+        // the window tries the card's GPU renderer even from GLES2 and falls
+        // back if it cannot take it; off, the walked renderer stays.
+        renderer_host.allow_gpu_presentation(options.gpu_presentation);
         // A check's OA_PIXEL_DENSITY grows the drawing surface now, after the
         // size is chosen and before the first frame, so the setup and the
         // menu lay out from the points the window opened at.
