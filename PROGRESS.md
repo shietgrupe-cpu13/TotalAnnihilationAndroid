@@ -2088,3 +2088,32 @@ first, then 60 where the device allows — with no fabricated numbers.
   Portable build is still red (Configure, plus pre-existing SPDX failures);
   the log service is unreachable from the PC, so it is an open blocker. The
   Android ARM64 APK lane remains green and is the verified path.
+
+
+## Optimization batch 2: terrain and validation (2026-12-11)
+
+- **BandPlaces retained (feabffb5).** Matched turning runs on the Poco X7
+  Pro with --gpu-presentation: baseline 792067cf 1.37 FPS / p50 724 ms /
+  terrain 161.4 ms / validate 69.6 ms; feabffb5 1.40 / 708 ms / 153.1 / 67.1
+  and a repeat 1.38 / 724 ms / 153.8 / 68.9. Frame metrics swing +-2-5%
+  between identical runs, so no frame-level claim; the terrain stage is
+  consistently ~5% lower and nothing regressed.
+- **Validation on the drawing threads (16d48006).** vertices_valid is a
+  pure AND of independent per-vertex predicates, so it now runs in
+  32768-vertex bands on the job pool through Context::pool (the draw
+  pool), with the exact same answer on any thread count and the old
+  serial path for short spans. Expected to remove tens of ms from the
+  serial validate stage.
+- **Planar tiles at every distance (2b15525d, experimental).** The
+  listing already merged a level tile into one quad far out; with
+  --merge-planar-tiles it does so at close range too (off by default
+  until a device run shows the picture identical). A unit test covers a
+  level fixture (fewer vertices, same tiles) and a tile with relief.
+- **Terrain stage timers (a4424925).** terrain_bands, terrain_pack,
+  terrain_place and terrain_fills now split the 153 ms terrain stage so
+  the next device run says where it goes; they only measure.
+- One APK holds all three; matched device runs with the merge off and on
+  compare the exact picture digest and the new sub-stages.
+- Still next: the E5-B per-tile chunk cache for persistent world-space
+  terrain geometry, and the same generation-cache treatment for models,
+  foundations and sprites.
