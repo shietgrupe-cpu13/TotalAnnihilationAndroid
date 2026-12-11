@@ -630,9 +630,8 @@ void test_moved_plan() {
     for (const uint32_t factor : {1U, 2U, 4U, 8U}) {
         for (const float zoom : {0.05F, 0.1F, 0.16F, 0.3F, 0.5F, 0.9F}) {
             const auto plan = ft::plan_moved_terrain_draw(zoom, factor);
-            const auto plain = ft::plan_terrain_draw(
-                std::min(zoom * static_cast<float>(factor), 1.0F), false
-            );
+            const auto plain =
+                ft::plan_terrain_draw(std::min(zoom * static_cast<float>(factor), 1.0F), false);
             OA_CHECK(plan.pass_count == plain.pass_count);
             for (uint32_t index = 0; index < plan.pass_count && index < 2; ++index) {
                 OA_CHECK(plan.passes[index].level == plain.passes[index].level);

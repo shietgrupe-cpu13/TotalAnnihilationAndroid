@@ -704,8 +704,7 @@ void Runtime::upload_rgb24_tiles(
     );
     if (&texture == &match_world_tex_) {
         last_upload_bands_changed_ = uploaded_bands;
-        last_upload_bands_total_ =
-            platform::job_pool::bands_of_rows(source.height, xrgb_band_rows);
+        last_upload_bands_total_ = platform::job_pool::bands_of_rows(source.height, xrgb_band_rows);
     }
 }
 
@@ -1013,6 +1012,7 @@ void Runtime::present_match_layers() {
     last_upload_bands_total_ = 0;
     last_present_magnified_ = false;
     last_present_zoom_x100_ = static_cast<uint32_t>(match_zoom() * 100.0F);
+
     // A photo asked for as photo mode opened is taken once this present has
     // shown a photo-mode frame. The destructor runs on every return, and
     // not while a present error is leaving.

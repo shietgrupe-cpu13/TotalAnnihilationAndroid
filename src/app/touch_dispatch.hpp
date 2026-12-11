@@ -64,9 +64,9 @@ struct TouchSettingsSeen {
     /// One-finger drag on the battlefield.
     oa::ui::engine_settings::TouchDrag drag{oa::ui::engine_settings::TouchDrag::automatic};
     uint32_t hold_ms{oa::ui::engine_settings::default_touch_hold_ms}; ///< hold delay
-    bool one_action{};  ///< QUEUE, ADD and x5 turn off after one action
-    bool haptics{true}; ///< haptics are played
-    bool left_handed{}; ///< the controls are mirrored
+    bool one_action{};      ///< QUEUE, ADD and x5 turn off after one action
+    bool haptics{true};     ///< haptics are played
+    bool left_handed{};     ///< the controls are mirrored
     bool unlocked_camera{}; ///< the turned view's angles are unlocked (twist gate)
 };
 

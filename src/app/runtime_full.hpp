@@ -344,7 +344,7 @@ struct SpriteCellCache {
 /// What the sprite stage reads.
 struct SpriteStageInputs {
     const WorldDrawList* list{}; ///< the frame's draws, in order
-    SpriteCellCache* cells{};     ///< the cells kept between frames, or null
+    SpriteCellCache* cells{};    ///< the cells kept between frames, or null
     SceneView view{};
     SightView sight{};
     /// The greyed pass a feature's opaque frame takes pixel by pixel where

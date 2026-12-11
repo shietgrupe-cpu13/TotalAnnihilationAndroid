@@ -722,9 +722,10 @@ gestures::Thresholds TouchDispatchAccess::thresholds(const Runtime& runtime, boo
     if (runtime.photo_mode()) {
         result.one_finger_drag = gestures::OneFingerDrag::scroll;
         result.twist_degrees = 8.0F;
-    } else if (seen.unlocked_camera &&
-               (runtime.asked_renderer() == settings::Renderer::legacy_3d ||
-                runtime.asked_renderer() == settings::Renderer::full_3d)) {
+    } else if (
+        seen.unlocked_camera && (runtime.asked_renderer() == settings::Renderer::legacy_3d ||
+                                 runtime.asked_renderer() == settings::Renderer::full_3d)
+    ) {
         result.twist_degrees = 8.0F;
     }
     return result;

@@ -24,8 +24,8 @@ inline constexpr uint16_t capture_version = 1;
 /// What one page handle of a captured frame stood for.
 struct CapturePage {
     PageHandle handle{};
-    uint32_t edge{};   ///< the edge of level 0, in texels
-    uint8_t levels{};  ///< the levels the page holds, level 0 included
+    uint32_t edge{};  ///< the edge of level 0, in texels
+    uint8_t levels{}; ///< the levels the page holds, level 0 included
 };
 
 /// What one render target handle of a captured frame stood for.

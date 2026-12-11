@@ -550,8 +550,8 @@ struct SpriteFrame::Impl {
                     inputs.cells->evictions = evictions;
                     cell_cache.reset();
                 }
-                table = drawn == gpu::DrawMode::greyed ? &inputs.cells->greyed
-                                                      : &inputs.cells->opaque;
+                table =
+                    drawn == gpu::DrawMode::greyed ? &inputs.cells->greyed : &inputs.cells->opaque;
             } else {
                 if (evictions != cell_cache_evictions) {
                     cell_cells.clear();
@@ -561,8 +561,7 @@ struct SpriteFrame::Impl {
                 }
                 table = drawn == gpu::DrawMode::greyed ? &cell_greyed : &cell_cells;
             }
-            if (cell_cache.has_value() && cell_cache_key == key &&
-                cell_cache_mode == drawn)
+            if (cell_cache.has_value() && cell_cache_key == key && cell_cache_mode == drawn)
                 return cell_cache;
             cell_cache.reset();
             if (const auto held = table->find(key); held != table->end()) {

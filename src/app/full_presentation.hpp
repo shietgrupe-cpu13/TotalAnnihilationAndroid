@@ -461,8 +461,8 @@ struct Runtime::FullPresentation {
     uint32_t drawn_world_quads{}; ///< the painters' quads
     uint32_t drawn_batches{};
     bool drawn_through_target{};
-    uint64_t build_ns{};   ///< the time the terrain, the fog and the painters' quads took to build
-    uint64_t stage_ns{};   ///< the time the sprite and model stages took to build and upload
+    uint64_t build_ns{}; ///< the time the terrain, the fog and the painters' quads took to build
+    uint64_t stage_ns{}; ///< the time the sprite and model stages took to build and upload
     /// Sub-timers inside build_ns / stage_ns for the Android frame-stats
     /// diagnostics: which append group owns the build time, and which
     /// stage step owns the stage time.
@@ -500,6 +500,7 @@ struct Runtime::FullPresentation {
     uint64_t model_strip_quads{};
     uint64_t model_lod_models{};
     uint64_t model_full_models{};
+
     /// The terrain segment cache's key: everything the terrain appends
     /// read for one frame in the moved-target branch (map, atlas, view,
     /// plan passes, target, scissor). A repeated key (static camera)
@@ -525,6 +526,7 @@ struct Runtime::FullPresentation {
         std::array<uint64_t, 2> passes{};
         friend bool operator==(const TerrainCacheKey&, const TerrainCacheKey&) = default;
     };
+
     TerrainCacheKey terrain_last_key{};
     bool terrain_last_key_valid{};
     TerrainCacheKey terrain_cache_key{};

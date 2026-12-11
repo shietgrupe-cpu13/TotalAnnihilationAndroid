@@ -943,8 +943,8 @@ class RendererHost {
     /// The device the turned 3D view draws on and the window may present
     /// through (card_device); null until asked for.
     SDL_GPUDevice* card_device_{};
-    bool card_device_refused_{}; ///< SDL made no card device, or none can be made here
-    bool presenting_on_card_{};  ///< the renderer is SDL's GPU renderer on card_device_
+    bool card_device_refused_{};  ///< SDL made no card device, or none can be made here
+    bool presenting_on_card_{};   ///< the renderer is SDL's GPU renderer on card_device_
     bool card_device_borrowed_{}; ///< card_device_ is the renderer's own, not ours to destroy
     /// The name Full 3D's records of its 3D device go under (full_3d_device);
     /// empty until asked for.

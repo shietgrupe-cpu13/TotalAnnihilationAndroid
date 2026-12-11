@@ -83,8 +83,7 @@ inline constexpr uint8_t far_level = 1;
 /// @param zoom window pixels per map pixel, below one
 /// @param target_factor texture texels per layout pixel of the target
 /// @return the plan, its passes LINEAR as the moved target draws them
-[[nodiscard]] TerrainDrawPlan
-plan_moved_terrain_draw(float zoom, uint32_t target_factor) noexcept;
+[[nodiscard]] TerrainDrawPlan plan_moved_terrain_draw(float zoom, uint32_t target_factor) noexcept;
 
 /// Where a view of the map lands in a target and at what scale.
 struct TerrainView {

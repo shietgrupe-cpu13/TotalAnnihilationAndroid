@@ -26,42 +26,42 @@ namespace oa::app::bench_timers {
 /// A part of the match frame the timers measure. The order is the order of
 /// the bench's STAGE lines.
 enum class Stage : uint8_t {
-    frame,             ///< render_match_surface, the whole match frame
-    live_total,        ///< render_live_match_surface, the turned view
-    scene_build,       ///< the turned view's scene, built on the processor
-    survey,            ///< the terrain's survey and plan
-    terrain,           ///< the terrain's tiles and triangles
-    ground_sprites,    ///< the effect cards laid on the ground
-    shadows,           ///< the units' shadows
-    foundations,       ///< the buildings' foundations
-    models,            ///< the units' and features' models
-    projectiles,       ///< the projectiles
-    sprites,           ///< the effect cards standing up
-    particles,         ///< the particles
-    water,             ///< the translucent units, the water and the rest
-    gpu_total,         ///< the graphics card's frame, from check to download
-    gpu_validate,      ///< the check of the frame's vertices
+    frame,                 ///< render_match_surface, the whole match frame
+    live_total,            ///< render_live_match_surface, the turned view
+    scene_build,           ///< the turned view's scene, built on the processor
+    survey,                ///< the terrain's survey and plan
+    terrain,               ///< the terrain's tiles and triangles
+    ground_sprites,        ///< the effect cards laid on the ground
+    shadows,               ///< the units' shadows
+    foundations,           ///< the buildings' foundations
+    models,                ///< the units' and features' models
+    projectiles,           ///< the projectiles
+    sprites,               ///< the effect cards standing up
+    particles,             ///< the particles
+    water,                 ///< the translucent units, the water and the rest
+    gpu_total,             ///< the graphics card's frame, from check to download
+    gpu_validate,          ///< the check of the frame's vertices
     gpu_validate_vertices, ///< the check of the frame's and the next ground's vertices
     gpu_validate_models,   ///< the check of the model and marker draws
-    gpu_upload,        ///< the copy into the upload buffer
-    gpu_wait,          ///< the submission and the wait for the card
-    gpu_download,      ///< the copy of the picture back
-    rgb_copy,          ///< the picture's pixels into the match's layer
-    picking,           ///< the pick's triangles, rebuilt while the card draws
-    effects,           ///< the lights and the heat over the turned view, the processor's part
-    overlays,          ///< draw_live_overlays
-    match_setup,       ///< draw_match_surface before the interface
-    match_hud,         ///< compose_match_hud
-    match_plan,        ///< the frame's draw list
-    match_post,        ///< the fog and the bars
-    match_live,        ///< draw_match_surface's call of the turned view
-    match_after,       ///< what lies over the battlefield: megamap, text
-    selection,         ///< draw_live_selection
-    unit_overlays,     ///< draw_live_unit_overlays
-    on_screen_units,   ///< rebuild_on_screen_units
-    cursor_pick,       ///< the pointer's pick of the unit under it
-    effect_visibility, ///< the depth the effects test their lights against, on the processor
-    card_overlay,      ///< the overlay of a turned frame on the card, sent for the card to add
+    gpu_upload,            ///< the copy into the upload buffer
+    gpu_wait,              ///< the submission and the wait for the card
+    gpu_download,          ///< the copy of the picture back
+    rgb_copy,              ///< the picture's pixels into the match's layer
+    picking,               ///< the pick's triangles, rebuilt while the card draws
+    effects,               ///< the lights and the heat over the turned view, the processor's part
+    overlays,              ///< draw_live_overlays
+    match_setup,           ///< draw_match_surface before the interface
+    match_hud,             ///< compose_match_hud
+    match_plan,            ///< the frame's draw list
+    match_post,            ///< the fog and the bars
+    match_live,            ///< draw_match_surface's call of the turned view
+    match_after,           ///< what lies over the battlefield: megamap, text
+    selection,             ///< draw_live_selection
+    unit_overlays,         ///< draw_live_unit_overlays
+    on_screen_units,       ///< rebuild_on_screen_units
+    cursor_pick,           ///< the pointer's pick of the unit under it
+    effect_visibility,     ///< the depth the effects test their lights against, on the processor
+    card_overlay,          ///< the overlay of a turned frame on the card, sent for the card to add
     count
 };
 

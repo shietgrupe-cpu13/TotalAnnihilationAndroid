@@ -758,17 +758,17 @@ uint32_t TiledTexture::upload_rgb24_bands(
     const uint32_t bands = platform::job_pool::bands_of_rows(height, xrgb_band_rows);
     if (!made() || rgb == nullptr || width != grid_.width || height != grid_.height)
         return 0;
-    const auto convert = format_ == SDL_PIXELFORMAT_RGB565 ? convert_rgb24_rgb565_rect
-                                                            : convert_rgb24_xrgb_rect;
+    const auto convert =
+        format_ == SDL_PIXELFORMAT_RGB565 ? convert_rgb24_rgb565_rect : convert_rgb24_xrgb_rect;
     const bool packed = rgb_pitch == static_cast<std::size_t>(width) * 3U;
     // The kept picture stands for what the tiles hold when it is the
     // picture last uploaded whole or by bands, at this size, through the
     // same gamma.
     const bool follows = uploaded_valid_ && packed && uploaded_width_ == width &&
-        uploaded_height_ == height &&
-        uploaded_rgb_.size() == static_cast<std::size_t>(height) * rgb_pitch &&
-        uploaded_gamma_.has_value() == (gamma != nullptr) &&
-        (gamma == nullptr || *uploaded_gamma_ == *gamma);
+                         uploaded_height_ == height &&
+                         uploaded_rgb_.size() == static_cast<std::size_t>(height) * rgb_pitch &&
+                         uploaded_gamma_.has_value() == (gamma != nullptr) &&
+                         (gamma == nullptr || *uploaded_gamma_ == *gamma);
     if (!follows) {
         upload([&](const SDL_Rect& part, uint8_t* pixels, int pitch) {
             convert(
@@ -815,9 +815,8 @@ uint32_t TiledTexture::upload_rgb24_bands(
             uint32_t end = band + 1;
             while (end < bands && uploaded_changed_[end] != 0)
                 ++end;
-            const int32_t first_row = std::max(
-                static_cast<int32_t>(band * xrgb_band_rows), static_cast<int32_t>(held.y)
-            );
+            const int32_t first_row =
+                std::max(static_cast<int32_t>(band * xrgb_band_rows), static_cast<int32_t>(held.y));
             const int32_t end_row = std::min(
                 static_cast<int32_t>(std::min(height, end * xrgb_band_rows)),
                 static_cast<int32_t>(held.y + held.h)
@@ -859,12 +858,11 @@ uint32_t TiledTexture::upload_rgb24_bands(
         uint32_t end = band + 1;
         while (end < bands && uploaded_changed_[end] != 0)
             ++end;
-        const std::size_t first =
-            static_cast<std::size_t>(band * xrgb_band_rows) * rgb_pitch;
+        const std::size_t first = static_cast<std::size_t>(band * xrgb_band_rows) * rgb_pitch;
         const std::size_t bytes = static_cast<std::size_t>(
                                       std::min(height, end * xrgb_band_rows) - band * xrgb_band_rows
                                   ) *
-            rgb_pitch;
+                                  rgb_pitch;
         std::memcpy(uploaded_rgb_.data() + first, rgb + first, bytes);
         band = end;
     }

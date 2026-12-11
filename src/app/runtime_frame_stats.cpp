@@ -339,13 +339,13 @@ void log_frame_stats_second(
     using MeasureSpread = frame_pacing::MeasureSpread;
     const auto mean_ms = [](const MeasureSpread& spread) {
         return spread.count == 0
-            ? 0.0
-            : static_cast<double>(spread.total_ns) / spread.count /
-                  static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
+                   ? 0.0
+                   : static_cast<double>(spread.total_ns) / spread.count /
+                         static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
     };
     const auto max_ms = [](const MeasureSpread& spread) {
         return static_cast<double>(spread.most_ns) /
-            static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
+               static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
     };
     static uint64_t first_ns = 0;
     if (first_ns == 0)
@@ -357,10 +357,10 @@ void log_frame_stats_second(
     const auto& draw = shown[static_cast<size_t>(frame_pacing::FrameMeasure::draw)];
     const auto& present = shown[static_cast<size_t>(frame_pacing::FrameMeasure::present)];
     const double fps = window.shown_span_ns == 0
-        ? 0.0
-        : static_cast<double>(frame.count) *
-              static_cast<double>(frame_pacing::kNanosecondsPerSecond) /
-              static_cast<double>(window.shown_span_ns);
+                           ? 0.0
+                           : static_cast<double>(frame.count) *
+                                 static_cast<double>(frame_pacing::kNanosecondsPerSecond) /
+                                 static_cast<double>(window.shown_span_ns);
     // The phases are accumulated over the run, so this second's share is
     // the delta since the last line, per shown frame. The first line has
     // no delta to take.
@@ -418,7 +418,7 @@ void log_frame_stats_second(
         double ms = 0.0;
         if (previous_phases_known && frame.count != 0 && total_ns >= previous_ns)
             ms = static_cast<double>(total_ns - previous_ns) / frame.count /
-                static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
+                 static_cast<double>(frame_pacing::kNanosecondsPerMillisecond);
         previous_ns = total_ns;
         return ms;
     };
@@ -431,13 +431,11 @@ void log_frame_stats_second(
         phase_delta_ms(present_worlddraw_total_ns, previous_present_worlddraw_ns);
     const double present_finish_ms =
         phase_delta_ms(present_finish_total_ns, previous_present_finish_ns);
-    const double present_swap_ms =
-        phase_delta_ms(present_swap_total_ns, previous_present_swap_ns);
+    const double present_swap_ms = phase_delta_ms(present_swap_total_ns, previous_present_swap_ns);
     const double full_build_ms = phase_delta_ms(full_build_total_ns, previous_full_build_ns);
     const double full_stage_ms = phase_delta_ms(full_stage_total_ns, previous_full_stage_ns);
     const double full_exec_ms = phase_delta_ms(full_exec_total_ns, previous_full_exec_ns);
-    const double full_effects_ms =
-        phase_delta_ms(full_effects_total_ns, previous_full_effects_ns);
+    const double full_effects_ms = phase_delta_ms(full_effects_total_ns, previous_full_effects_ns);
     const double full_build_terrain_ms =
         phase_delta_ms(full_build_terrain_total_ns, previous_full_build_terrain_ns);
     const double full_build_fog_ms =
@@ -471,12 +469,10 @@ void log_frame_stats_second(
     // What the frame spends outside the measured work: pacing sleep, and the
     // part of present not in its draws, finish or swap.
     const double idle_ms = std::max(
-        0.0,
-        mean_ms(frame) - mean_ms(tick) - mean_ms(draw) - mean_ms(present) - upload_ms
+        0.0, mean_ms(frame) - mean_ms(tick) - mean_ms(draw) - mean_ms(present) - upload_ms
     );
-    const double present_gap_ms = std::max(
-        0.0, mean_ms(present) - present_draws_ms - present_finish_ms - present_swap_ms
-    );
+    const double present_gap_ms =
+        std::max(0.0, mean_ms(present) - present_draws_ms - present_finish_ms - present_swap_ms);
     const auto counter_delta = [&](uint64_t total, uint64_t& previous) {
         const uint64_t delta = previous_phases_known && total >= previous ? total - previous : 0;
         previous = total;
@@ -495,7 +491,8 @@ void log_frame_stats_second(
     const uint64_t sprite_fog_batch_count =
         counter_delta(sprite_fog_batches, previous_sprite_fog_batches);
     const uint64_t sprite_batch_count = counter_delta(sprite_batches, previous_sprite_batches);
-    const uint64_t model_batch_count = counter_delta(full_model_batches, previous_full_model_batches);
+    const uint64_t model_batch_count =
+        counter_delta(full_model_batches, previous_full_model_batches);
     const uint64_t water_corner_found_count =
         counter_delta(full_water_corners_found, previous_water_corners_found);
     const uint64_t water_corner_reused_count =
@@ -515,12 +512,12 @@ void log_frame_stats_second(
         counter_delta(full_model_full_models, previous_model_full_models);
     const uint64_t executor_calls =
         previous_phases_known && executor_draw_calls >= previous_executor_calls
-        ? executor_draw_calls - previous_executor_calls
-        : 0;
+            ? executor_draw_calls - previous_executor_calls
+            : 0;
     const uint64_t executor_switches =
         previous_phases_known && executor_target_switches >= previous_executor_switches
-        ? executor_target_switches - previous_executor_switches
-        : 0;
+            ? executor_target_switches - previous_executor_switches
+            : 0;
     const uint64_t executor_triangle_count =
         counter_delta(executor_triangles, previous_executor_triangles);
     const uint64_t executor_merged_count =
@@ -539,57 +536,40 @@ void log_frame_stats_second(
     previous_executor_switches = executor_target_switches;
     previous_phases_known = true;
     std::cout << graphics_log_prefix << "frame stats t_ms="
-              << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond << " fps="
-              << std::fixed << std::setprecision(1) << fps << std::setprecision(2)
-              << " frame_ms=" << mean_ms(frame) << '/' << max_ms(frame)
-              << " idle_ms=" << idle_ms
+              << (now_ns - first_ns) / frame_pacing::kNanosecondsPerMillisecond
+              << " fps=" << std::fixed << std::setprecision(1) << fps << std::setprecision(2)
+              << " frame_ms=" << mean_ms(frame) << '/' << max_ms(frame) << " idle_ms=" << idle_ms
               << " work_ms=" << mean_ms(work) << '/' << max_ms(work) << " tick_ms=" << mean_ms(tick)
               << '/' << max_ms(tick) << " draw_ms=" << mean_ms(draw) << '/' << max_ms(draw)
               << " present_ms=" << mean_ms(present) << '/' << max_ms(present)
               << " upload_ms=" << upload_ms << " present_phase_ms=" << present_phase_ms
               << " pdraw_ms=" << present_draws_ms << " wdraw_ms=" << present_worlddraw_ms
-              << " pfinish_ms=" << present_finish_ms
-              << " swap_ms=" << present_swap_ms
-              << " pgap_ms=" << present_gap_ms
-              << " fbuild_ms=" << full_build_ms << " fstage_ms=" << full_stage_ms
-              << " fexec_ms=" << full_exec_ms << " ffx_ms=" << full_effects_ms
-              << " fbterr_ms=" << full_build_terrain_ms << " fbfog_ms=" << full_build_fog_ms
-              << " fbmov_ms=" << full_build_moved_ms << " fbworld_ms=" << full_build_world_ms
-              << " fbc_hit=" << terrain_cache_hit_count
-              << " fbc_miss=" << terrain_cache_miss_count
-              << " fbc_kb=" << terrain_cache_copied_kib
-              << " ssmiss=" << sprite_page_miss_count
-              << " ssfogp=" << sprite_fog_piece_count
-              << " ssfogb=" << sprite_fog_batch_count
-              << " ssbatch=" << sprite_batch_count
+              << " pfinish_ms=" << present_finish_ms << " swap_ms=" << present_swap_ms
+              << " pgap_ms=" << present_gap_ms << " fbuild_ms=" << full_build_ms
+              << " fstage_ms=" << full_stage_ms << " fexec_ms=" << full_exec_ms
+              << " ffx_ms=" << full_effects_ms << " fbterr_ms=" << full_build_terrain_ms
+              << " fbfog_ms=" << full_build_fog_ms << " fbmov_ms=" << full_build_moved_ms
+              << " fbworld_ms=" << full_build_world_ms << " fbc_hit=" << terrain_cache_hit_count
+              << " fbc_miss=" << terrain_cache_miss_count << " fbc_kb=" << terrain_cache_copied_kib
+              << " ssmiss=" << sprite_page_miss_count << " ssfogp=" << sprite_fog_piece_count
+              << " ssfogb=" << sprite_fog_batch_count << " ssbatch=" << sprite_batch_count
               << " stprep_ms=" << full_stage_prep_ms << " stemit_ms=" << full_stage_emit_ms
-              << " stupl_ms=" << full_stage_upload_ms
-              << " fbart_ms=" << full_build_art_ms << " stspr_ms=" << full_stage_sprite_ms
-              << " stmod_ms=" << full_stage_model_ms
+              << " stupl_ms=" << full_stage_upload_ms << " fbart_ms=" << full_build_art_ms
+              << " stspr_ms=" << full_stage_sprite_ms << " stmod_ms=" << full_stage_model_ms
               << " stmodb_ms=" << full_stage_model_body_ms
-              << " stmods_ms=" << full_stage_model_shadow_ms
-              << " smbatch=" << model_batch_count
-              << " smpoly=" << model_polygon_count
-              << " smstrip=" << model_strip_count
-              << " smbld=" << model_lod_count
-              << " smfull=" << model_full_count
-              << " stwt_ms=" << full_stage_water_ms
-              << " stwts_ms=" << full_stage_water_surface_ms
+              << " stmods_ms=" << full_stage_model_shadow_ms << " smbatch=" << model_batch_count
+              << " smpoly=" << model_polygon_count << " smstrip=" << model_strip_count
+              << " smbld=" << model_lod_count << " smfull=" << model_full_count
+              << " stwt_ms=" << full_stage_water_ms << " stwts_ms=" << full_stage_water_surface_ms
               << " stwto_ms=" << full_stage_water_objects_ms
-              << " stwcf=" << water_corner_found_count
-              << " stwcr=" << water_corner_reused_count
-              << " stwv=" << water_vertex_count
-              << " stwcn=" << water_not_shown_count
-              << " stwsk=" << water_cells_skipped_count
-              << " enh=" << (enhanced_mode ? 1 : 0) << " light=" << (lighter_far_units ? 1 : 0)
-              << " rend=" << asked_renderer << " rscale=" << render_scale_percent
-              << " ecalls=" << executor_calls_per_frame
-              << " eswitch=" << executor_switches_per_frame
-              << " etris=" << executor_triangle_count
-              << " emerge=" << executor_merged_count
-              << " eclip=" << executor_clip_count
-              << " eblend=" << executor_blend_count
-              << " esamp=" << executor_sampling_count
+              << " stwcf=" << water_corner_found_count << " stwcr=" << water_corner_reused_count
+              << " stwv=" << water_vertex_count << " stwcn=" << water_not_shown_count
+              << " stwsk=" << water_cells_skipped_count << " enh=" << (enhanced_mode ? 1 : 0)
+              << " light=" << (lighter_far_units ? 1 : 0) << " rend=" << asked_renderer
+              << " rscale=" << render_scale_percent << " ecalls=" << executor_calls_per_frame
+              << " eswitch=" << executor_switches_per_frame << " etris=" << executor_triangle_count
+              << " emerge=" << executor_merged_count << " eclip=" << executor_clip_count
+              << " eblend=" << executor_blend_count << " esamp=" << executor_sampling_count
               << " up_bands=" << upload_bands_changed << '/' << upload_bands_total
               << " mag=" << (magnified ? 1 : 0) << " zoom100=" << zoom_x100
               << " units_drawn=" << notes.units_drawn << " nano=" << nano_particles

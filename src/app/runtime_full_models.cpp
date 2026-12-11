@@ -2609,9 +2609,9 @@ bool Emitter::place_texture(const Sprite& sprite, bool flat, bool bright, Placed
     }
     const uint64_t frame_id = frame_number(&sprite) * variants + (flat ? flat_variant : 0);
     const bool placed_ok =
-        bright ? place_frame(bright_pages_, impl_.bright_slots, frame_id, &sprite, flat, nullptr,
-                             out)
-               : place_frame(pages_, impl_.slots, frame_id, &sprite, flat, nullptr, out);
+        bright
+            ? place_frame(bright_pages_, impl_.bright_slots, frame_id, &sprite, flat, nullptr, out)
+            : place_frame(pages_, impl_.slots, frame_id, &sprite, flat, nullptr, out);
     s_.texture_cache_sprite = &sprite;
     s_.texture_cache_flat = flat;
     s_.texture_cache_bright = bright;

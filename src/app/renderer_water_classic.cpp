@@ -300,8 +300,7 @@ art_motion(const Inputs& in, double left, double top, double right, double botto
         if (attr_width <= 0 || attr_height <= 0 ||
             in.map->attributes.size() < std::size_t(attr_width) * std::size_t(attr_height))
             return motion;
-        const double margin =
-            double(spacing) + cell + std::abs(double(in.map->sea_level)) * 0.5;
+        const double margin = double(spacing) + cell + std::abs(double(in.map->sea_level)) * 0.5;
         const int32_t first_column =
             std::clamp(int32_t(std::floor((left - margin) / cell)), 0, attr_width - 1);
         const int32_t last_column =
@@ -313,8 +312,9 @@ art_motion(const Inputs& in, double left, double top, double right, double botto
         bool sea_in_rect = false;
         for (int32_t row = first_row; row <= last_row && !sea_in_rect; ++row)
             for (int32_t column = first_column; column <= last_column; ++column)
-                if (in.map->attributes[std::size_t(row) * std::size_t(attr_width) +
-                                       std::size_t(column)]
+                if (in.map
+                        ->attributes
+                            [std::size_t(row) * std::size_t(attr_width) + std::size_t(column)]
                         .height < in.map->sea_level) {
                     sea_in_rect = true;
                     break;
@@ -453,6 +453,7 @@ void surface(card::CardFrame& frame, const Inputs& in) {
         std::vector<card::Index> left_vertex;
         std::vector<card::Index> corner_vertices;
     };
+
     static thread_local Scratch scratch;
     auto& corners = scratch.corners;
     corners.resize(std::size_t(across + 1) * std::size_t(across + 1));
@@ -550,11 +551,9 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                 const int32_t last_row = int32_t(std::floor(y1 / edge));
                 bool any_visible = false;
                 for (int32_t row_at = first_row; row_at <= last_row && !any_visible; ++row_at)
-                    for (int32_t column_at = first_column; column_at <= last_column;
-                         ++column_at)
+                    for (int32_t column_at = first_column; column_at <= last_column; ++column_at)
                         if (in.visible(
-                                (float(column_at) + 0.5F) * edge,
-                                (float(row_at) + 0.5F) * edge
+                                (float(column_at) + 0.5F) * edge, (float(row_at) + 0.5F) * edge
                             )) {
                             any_visible = true;
                             break;
@@ -609,17 +608,18 @@ void surface(card::CardFrame& frame, const Inputs& in) {
                             const float corner_depth = smooth_depth(in, px, pz);
                             const float fetch =
                                 in.water_surface ? in.water_surface->smooth_fetch(px, pz) : 0.25F;
-                            corner.alpha = renderer_water_surface::foam_alpha(
-                                               renderer_water_surface::foam_cover(
-                                                   corner_depth,
-                                                   corner_depth > 0 ? wave_depth(in, px, pz)
-                                                                    : corner_depth,
-                                                   float(in.seconds)
-                                               ),
-                                               in.coast,
-                                               fetch,
-                                               in.wind.strength
-                                           ) * detail(in);
+                            corner.alpha =
+                                renderer_water_surface::foam_alpha(
+                                    renderer_water_surface::foam_cover(
+                                        corner_depth,
+                                        corner_depth > 0 ? wave_depth(in, px, pz) : corner_depth,
+                                        float(in.seconds)
+                                    ),
+                                    in.coast,
+                                    fetch,
+                                    in.wind.strength
+                                ) *
+                                detail(in);
                             const float tx = float(along) / float(across);
                             const float tz = float(down) / float(across);
                             for (std::size_t channel = 0; channel < corner.colour.size();

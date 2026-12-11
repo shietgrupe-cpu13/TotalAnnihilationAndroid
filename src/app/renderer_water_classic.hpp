@@ -42,6 +42,7 @@ struct Inputs {
     /// splashes and reflections end at its edges, as the terrain does.
     /// Either zero leaves them to the view's edges alone.
     std::array<float, 2> shown{};
+
     /// Where the surface pass adds the work it did, when the caller keeps
     /// it: corners found and corners taken from a neighbour, and vertices
     /// appended. Null adds nothing.
@@ -54,6 +55,7 @@ struct Inputs {
         /// they touch is not visible.
         uint64_t cells_skipped{};
     };
+
     SurfaceWork* work{};
 };
 

@@ -143,13 +143,19 @@ SDL_GPUDevice* create_gpu_device(uint32_t shader_formats) {
         // names for them, and the retry then keeps the properties it had.
 #if SDL_VERSION_ATLEAST(3, 4, 0)
         std::ignore = SDL_SetBooleanProperty(
-            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false
+        );
         std::ignore = SDL_SetBooleanProperty(
-            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
-        std::ignore = SDL_SetBooleanProperty(properties,
-            SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false
+        );
         std::ignore = SDL_SetBooleanProperty(
-            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+            properties,
+            SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,
+            false
+        );
+        std::ignore = SDL_SetBooleanProperty(
+            properties, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false
+        );
 #endif
         device = SDL_CreateGPUDeviceWithProperties(properties);
         std::cout << "open-annihilation: graphics: gpu device retry with optional features "

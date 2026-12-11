@@ -243,8 +243,17 @@ void test_ultrawide() {
     // misfires on the vector's growth here and the build treats its warning
     // as an error.
     const std::vector<Size> window{
-        {640, 480},   {800, 600},   {1024, 768},  {1280, 1024}, {1600, 900},  {1600, 1200},
-        {1680, 1050}, {1920, 1080}, {2560, 1080}, {2560, 1440}, {3440, 1440},
+        {640, 480},
+        {800, 600},
+        {1024, 768},
+        {1280, 1024},
+        {1600, 900},
+        {1600, 1200},
+        {1680, 1050},
+        {1920, 1080},
+        {2560, 1080},
+        {2560, 1440},
+        {3440, 1440},
     };
     OA_CHECK(dm::offered_sizes(report, Use::window) == window);
     OA_CHECK(dm::mode_for(report, {3440, 1440}) == std::optional<std::size_t>{0});

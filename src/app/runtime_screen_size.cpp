@@ -28,9 +28,9 @@ SDL_Point Runtime::scaled_frame_size() const {
     // TA11 TALogs). 100% renders at the window's own size.
     if (sdl_.window == nullptr)
         return {};
-    const int percent =
-        engine_settings_ ? settings::render_scale_percent(engine_settings_->current.render_scale)
-                         : 100;
+    const int percent = engine_settings_
+                            ? settings::render_scale_percent(engine_settings_->current.render_scale)
+                            : 100;
     if (percent >= 100)
         return {};
     const float scale = static_cast<float>(percent) / 100.0F;

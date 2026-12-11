@@ -271,8 +271,8 @@ void rename_exclusively(const fs::path& from, const fs::path& to, std::error_cod
     const auto rename_at2 = reinterpret_cast<RenameAt2>(dlsym(RTLD_DEFAULT, "renameat2"));
     if (rename_at2 != nullptr)
         result = rename_at2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE);
-    const bool unsupported = rename_at2 == nullptr ||
-                             (result != 0 && (errno == EINVAL || errno == ENOSYS));
+    const bool unsupported =
+        rename_at2 == nullptr || (result != 0 && (errno == EINVAL || errno == ENOSYS));
 #elif defined(__linux__) && defined(RENAME_NOREPLACE)
     result = ::renameat2(AT_FDCWD, from.c_str(), AT_FDCWD, to.c_str(), RENAME_NOREPLACE);
     const bool unsupported = result != 0 && (errno == EINVAL || errno == ENOSYS);

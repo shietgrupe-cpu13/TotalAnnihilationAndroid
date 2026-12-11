@@ -83,14 +83,16 @@ int main() {
     for (std::size_t at = 0; at < read.frame.batches.size(); ++at) {
         const auto& left = read.frame.batches[at];
         const auto& right = original.frame.batches[at];
-        OA_CHECK(left.operation == right.operation && left.page == right.page &&
-                 left.target == right.target && left.source == right.source &&
-                 left.blend == right.blend && left.sampling == right.sampling &&
-                 left.level == right.level && left.scissored == right.scissored &&
-                 left.scissor.x == right.scissor.x && left.scissor.height == right.scissor.height &&
-                 left.first_index == right.first_index && left.index_count == right.index_count &&
-                 left.destination.width == right.destination.width &&
-                 left.shift_x == right.shift_x && left.shift_y == right.shift_y);
+        OA_CHECK(
+            left.operation == right.operation && left.page == right.page &&
+            left.target == right.target && left.source == right.source &&
+            left.blend == right.blend && left.sampling == right.sampling &&
+            left.level == right.level && left.scissored == right.scissored &&
+            left.scissor.x == right.scissor.x && left.scissor.height == right.scissor.height &&
+            left.first_index == right.first_index && left.index_count == right.index_count &&
+            left.destination.width == right.destination.width && left.shift_x == right.shift_x &&
+            left.shift_y == right.shift_y
+        );
     }
     OA_CHECK(read.manifest.pages.size() == 1 && read.manifest.pages[0].edge == 2048);
     OA_CHECK(read.manifest.targets.size() == 1 && read.manifest.targets[0].factor == 2);

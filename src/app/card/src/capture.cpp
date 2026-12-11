@@ -16,7 +16,8 @@ constexpr uint8_t magic[4] = {'O', 'A', 'C', 'F'};
 constexpr uint64_t fnv_offset = 0xcbf29ce484222325ULL;
 constexpr uint64_t fnv_prime = 0x100000001b3ULL;
 /// The least bytes one batch takes: its operation and every field's width.
-constexpr std::size_t least_batch_bytes = 1 + 4 + 4 + 1 + 1 + 1 + 1 + 16 + 4 + 4 + 4 + 16 + 4 + 4 + 16 + 16;
+constexpr std::size_t least_batch_bytes =
+    1 + 4 + 4 + 1 + 1 + 1 + 1 + 16 + 4 + 4 + 4 + 16 + 4 + 4 + 16 + 16;
 
 uint64_t fold(uint64_t digest, const void* data, std::size_t size) noexcept {
     const auto* bytes = static_cast<const uint8_t*>(data);
@@ -28,34 +29,44 @@ uint64_t fold(uint64_t digest, const void* data, std::size_t size) noexcept {
 }
 
 class Writer {
-public:
+  public:
+
     void u8(uint8_t value) { bytes_.push_back(value); }
+
     void u16(uint16_t value) {
         for (int shift = 0; shift < 16; shift += 8)
             bytes_.push_back(static_cast<uint8_t>(value >> shift));
     }
+
     void u32(uint32_t value) {
         for (int shift = 0; shift < 32; shift += 8)
             bytes_.push_back(static_cast<uint8_t>(value >> shift));
     }
+
     void i32(int32_t value) { u32(std::bit_cast<uint32_t>(value)); }
+
     void f32(float value) { u32(std::bit_cast<uint32_t>(value)); }
+
     void u64(uint64_t value) {
         for (int shift = 0; shift < 64; shift += 8)
             bytes_.push_back(static_cast<uint8_t>(value >> shift));
     }
+
     void raw(const void* data, std::size_t size) {
         const auto* bytes = static_cast<const uint8_t*>(data);
         bytes_.insert(bytes_.end(), bytes, bytes + size);
     }
+
     std::vector<uint8_t> take() { return std::move(bytes_); }
 
-private:
+  private:
+
     std::vector<uint8_t> bytes_;
 };
 
 class Reader {
-public:
+  public:
+
     explicit Reader(std::span<const uint8_t> bytes) : bytes_(bytes) {}
 
     bool u8(uint8_t& value) {
@@ -64,6 +75,7 @@ public:
         value = bytes_[at_++];
         return true;
     }
+
     bool u16(uint16_t& value) {
         uint32_t wide{};
         if (!u32(wide) || wide > 0xFFFF)
@@ -71,6 +83,7 @@ public:
         value = static_cast<uint16_t>(wide);
         return true;
     }
+
     bool u32(uint32_t& value) {
         if (left() < 4)
             return false;
@@ -79,6 +92,7 @@ public:
             value |= static_cast<uint32_t>(bytes_[at_++]) << shift;
         return true;
     }
+
     bool i32(int32_t& value) {
         uint32_t raw{};
         if (!u32(raw))
@@ -86,6 +100,7 @@ public:
         value = std::bit_cast<int32_t>(raw);
         return true;
     }
+
     bool f32(float& value) {
         uint32_t raw{};
         if (!u32(raw))
@@ -93,6 +108,7 @@ public:
         value = std::bit_cast<float>(raw);
         return true;
     }
+
     bool u64(uint64_t& value) {
         if (left() < 8)
             return false;
@@ -101,9 +117,11 @@ public:
             value |= static_cast<uint64_t>(bytes_[at_++]) << shift;
         return true;
     }
+
     std::size_t left() const noexcept { return bytes_.size() - at_; }
 
-private:
+  private:
+
     std::span<const uint8_t> bytes_;
     std::size_t at_{};
 };
@@ -133,7 +151,8 @@ void write_batch(Writer& out, const Batch& batch) {
     out.i32(batch.source_part.y);
     out.i32(batch.source_part.width);
     out.i32(batch.source_part.height);
-    for (const float channel : {batch.colour.red, batch.colour.green, batch.colour.blue, batch.colour.alpha})
+    for (const float channel :
+         {batch.colour.red, batch.colour.green, batch.colour.blue, batch.colour.alpha})
         out.f32(channel);
 }
 
@@ -165,7 +184,8 @@ void write_frame(Writer& out, const CardFrame& frame) {
     for (const Vertex& vertex : frame.vertices) {
         out.f32(vertex.x);
         out.f32(vertex.y);
-        for (const float channel : {vertex.colour.red, vertex.colour.green, vertex.colour.blue, vertex.colour.alpha})
+        for (const float channel :
+             {vertex.colour.red, vertex.colour.green, vertex.colour.blue, vertex.colour.alpha})
             out.f32(channel);
         out.f32(vertex.u);
         out.f32(vertex.v);
@@ -202,8 +222,8 @@ std::string check_manifest(const CaptureManifest& manifest) {
     for (const CaptureTarget& target : manifest.targets) {
         if (target.handle.value == 0)
             return "a target entry names the final target, which is not listed";
-        if (target.width == 0 || target.height == 0 ||
-            target.width > largest_target_edge || target.height > largest_target_edge)
+        if (target.width == 0 || target.height == 0 || target.width > largest_target_edge ||
+            target.height > largest_target_edge)
             return "a target is beyond the target limit";
         if (target.factor == 0 || target.factor > largest_supersampling_factor ||
             (target.factor & (target.factor - 1)) != 0)
@@ -280,12 +300,10 @@ std::string read_capture(std::span<const uint8_t> bytes, Capture& capture) {
         return "the capture holds more indices than a frame may";
     if (batch_count > most_frame_batches)
         return "the capture holds more batches than a frame may";
-    const std::size_t needed = header_bytes +
-                              std::size_t{vertex_count} * 8 * sizeof(float) +
-                              std::size_t{index_count} * sizeof(uint32_t) +
-                              std::size_t{batch_count} * least_batch_bytes +
-                              std::size_t{page_count} * 9 +
-                              std::size_t{target_count} * 16 + checksum_bytes;
+    const std::size_t needed =
+        header_bytes + std::size_t{vertex_count} * 8 * sizeof(float) +
+        std::size_t{index_count} * sizeof(uint32_t) + std::size_t{batch_count} * least_batch_bytes +
+        std::size_t{page_count} * 9 + std::size_t{target_count} * 16 + checksum_bytes;
     if (bytes.size() < needed)
         return "the capture is shorter than its counts say";
     Capture read;

@@ -1834,16 +1834,17 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             placement.whole_pixels = where.whole_pixels;
             return placement;
         };
+
         // Diagnostics sub-timer: adds the enclosing scope's elapsed time
         // to an accumulator on destruction, so multi-return lambdas are
         // timed whole. Only feeds the frame-stats breakdown.
         struct SubTimer {
             uint64_t* accumulated;
             std::chrono::steady_clock::time_point start;
-            ~SubTimer() {
-                *accumulated += nanoseconds_since(start);
-            }
+
+            ~SubTimer() { *accumulated += nanoseconds_since(start); }
         };
+
         const auto append_unseen = [&](const ft::TerrainView& where,
                                        std::span<const full_fog::GreyedLevel> levels,
                                        card::TargetHandle target,
@@ -2161,10 +2162,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         // Only finished naval hulls consume model heights for reflections.
                         // Underwater shimmer keeps its own per-corner height calculation.
                         model_inputs.vertex_heights =
-                            water_possible &&
-                                    renderer_water_classic::needs_vertex_heights(
-                                        water, models.draws, draw
-                                    )
+                            water_possible && renderer_water_classic::needs_vertex_heights(
+                                                  water, models.draws, draw
+                                              )
                                 ? &vertex_heights
                                 : nullptr;
                         const auto model_t0 = std::chrono::steady_clock::now();
@@ -2662,9 +2662,7 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 // LINEAR, which the reduction smooths as it would a larger
                 // level. A coarser target must not push the rule past one
                 // and lose the mosaics a minified view reuses.
-                full.plan = ft::plan_moved_terrain_draw(
-                    zoom, full.moved_target_factor
-                );
+                full.plan = ft::plan_moved_terrain_draw(zoom, full.moved_target_factor);
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index)
                     full.plan.passes[index].sampling = card::Sampling::linear;
                 over_target = full.moved_target;
@@ -2712,7 +2710,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             terrain_key.whole_pixels = over_view.whole_pixels;
             terrain_key.pass_count = full.plan.pass_count;
             for (uint32_t index = 0;
-                 index < full.plan.pass_count && index < terrain_key.passes.size(); ++index) {
+                 index < full.plan.pass_count && index < terrain_key.passes.size();
+                 ++index) {
                 const auto& pass = full.plan.passes[index];
                 terrain_key.passes[index] =
                     static_cast<uint64_t>(pass.level) |
@@ -2729,15 +2728,21 @@ bool Runtime::present_full_match_layers(bool dialogs) {
             const uint32_t quads_before = quads;
             bool terrain_hit = false;
             if (full.terrain_cache_valid && full.terrain_cache_key == terrain_key) {
-                frame.batches.insert(frame.batches.end(),
-                                     full.terrain_cache_batches.begin(),
-                                     full.terrain_cache_batches.end());
-                frame.vertices.insert(frame.vertices.end(),
-                                      full.terrain_cache_vertices.begin(),
-                                      full.terrain_cache_vertices.end());
-                frame.indices.insert(frame.indices.end(),
-                                     full.terrain_cache_indices.begin(),
-                                     full.terrain_cache_indices.end());
+                frame.batches.insert(
+                    frame.batches.end(),
+                    full.terrain_cache_batches.begin(),
+                    full.terrain_cache_batches.end()
+                );
+                frame.vertices.insert(
+                    frame.vertices.end(),
+                    full.terrain_cache_vertices.begin(),
+                    full.terrain_cache_vertices.end()
+                );
+                frame.indices.insert(
+                    frame.indices.end(),
+                    full.terrain_cache_indices.begin(),
+                    full.terrain_cache_indices.end()
+                );
                 quads += full.terrain_cache_quads;
                 terrain_hit = true;
                 ++full.terrain_cache_hits;
@@ -2746,8 +2751,9 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     full.terrain_cache_vertices.size() * sizeof(card::Vertex) +
                     full.terrain_cache_indices.size() * sizeof(card::Index);
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index)
-                    levels[index] = {full.plan.passes[index].level,
-                                     full.plan.passes[index].sampling, 1.0F};
+                    levels[index] = {
+                        full.plan.passes[index].level, full.plan.passes[index].sampling, 1.0F
+                    };
             } else {
                 for (uint32_t index = 0; index < full.plan.pass_count; ++index) {
                     const ft::TerrainPass& pass = full.plan.passes[index];
@@ -2756,8 +2762,8 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                     // its mosaic, tile by tile.
                     const std::size_t mosaic = pass.level - ft::first_mosaic_level;
                     const auto terrain_t0 = std::chrono::steady_clock::now();
-                    if (pass.level >= ft::first_mosaic_level &&
-                        mosaic < ft::mosaic_level_count && !full.mosaic_pages[mosaic].empty())
+                    if (pass.level >= ft::first_mosaic_level && mosaic < ft::mosaic_level_count &&
+                        !full.mosaic_pages[mosaic].empty())
                         quads += ft::append_terrain_mosaic(
                             frame,
                             full.mosaics[mosaic],
@@ -2769,7 +2775,12 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                         );
                     else
                         quads += ft::append_terrain_tiles(
-                            frame, full.atlas, full.pages, over_view, pass, over_target,
+                            frame,
+                            full.atlas,
+                            full.pages,
+                            over_view,
+                            pass,
+                            over_target,
                             over_scissor
                         );
                     full.build_terrain_ns += nanoseconds_since(terrain_t0);
@@ -2783,15 +2794,18 @@ bool Runtime::present_full_match_layers(bool dialogs) {
                 ++full.terrain_cache_misses;
                 if (terrain_repeat) {
                     full.terrain_cache_key = terrain_key;
-                    full.terrain_cache_batches.assign(frame.batches.begin() +
-                                                          static_cast<std::ptrdiff_t>(seg_batches),
-                                                      frame.batches.end());
+                    full.terrain_cache_batches.assign(
+                        frame.batches.begin() + static_cast<std::ptrdiff_t>(seg_batches),
+                        frame.batches.end()
+                    );
                     full.terrain_cache_vertices.assign(
                         frame.vertices.begin() + static_cast<std::ptrdiff_t>(seg_vertices),
-                        frame.vertices.end());
+                        frame.vertices.end()
+                    );
                     full.terrain_cache_indices.assign(
                         frame.indices.begin() + static_cast<std::ptrdiff_t>(seg_indices),
-                        frame.indices.end());
+                        frame.indices.end()
+                    );
                     full.terrain_cache_quads = quads - quads_before;
                     full.terrain_cache_valid = true;
                     full.terrain_cache_copied_bytes +=
@@ -3089,32 +3103,22 @@ bool Runtime::present_full_match_layers(bool dialogs) {
         phase_times_.full_stage_upload += static_cast<int64_t>(full.stage_upload_ns);
         phase_times_.full_stage_sprite += static_cast<int64_t>(full.stage_sprite_ns);
         phase_times_.full_stage_model += static_cast<int64_t>(full.stage_model_ns);
-        phase_times_.full_stage_model_body +=
-            static_cast<int64_t>(full.stage_model_body_ns);
-        phase_times_.full_stage_model_shadow +=
-            static_cast<int64_t>(full.stage_model_shadow_ns);
+        phase_times_.full_stage_model_body += static_cast<int64_t>(full.stage_model_body_ns);
+        phase_times_.full_stage_model_shadow += static_cast<int64_t>(full.stage_model_shadow_ns);
         phase_times_.full_model_batches += static_cast<int64_t>(full.model_batches);
         phase_times_.full_stage_water += static_cast<int64_t>(full.stage_water_ns);
-        phase_times_.full_stage_water_surface +=
-            static_cast<int64_t>(full.stage_water_surface_ns);
-        phase_times_.full_stage_water_objects +=
-            static_cast<int64_t>(full.stage_water_objects_ns);
-        phase_times_.full_water_corners_found +=
-            static_cast<int64_t>(full.water_corners_found);
-        phase_times_.full_water_corners_reused +=
-            static_cast<int64_t>(full.water_corners_reused);
+        phase_times_.full_stage_water_surface += static_cast<int64_t>(full.stage_water_surface_ns);
+        phase_times_.full_stage_water_objects += static_cast<int64_t>(full.stage_water_objects_ns);
+        phase_times_.full_water_corners_found += static_cast<int64_t>(full.water_corners_found);
+        phase_times_.full_water_corners_reused += static_cast<int64_t>(full.water_corners_reused);
         phase_times_.full_water_vertices += static_cast<int64_t>(full.water_vertices);
         phase_times_.full_water_corners_not_shown +=
             static_cast<int64_t>(full.water_corners_not_shown);
-        phase_times_.full_water_cells_skipped +=
-            static_cast<int64_t>(full.water_cells_skipped);
+        phase_times_.full_water_cells_skipped += static_cast<int64_t>(full.water_cells_skipped);
         phase_times_.full_model_polygons += static_cast<int64_t>(full.model_polygons);
-        phase_times_.full_model_strip_quads +=
-            static_cast<int64_t>(full.model_strip_quads);
-        phase_times_.full_model_lod_models +=
-            static_cast<int64_t>(full.model_lod_models);
-        phase_times_.full_model_full_models +=
-            static_cast<int64_t>(full.model_full_models);
+        phase_times_.full_model_strip_quads += static_cast<int64_t>(full.model_strip_quads);
+        phase_times_.full_model_lod_models += static_cast<int64_t>(full.model_lod_models);
+        phase_times_.full_model_full_models += static_cast<int64_t>(full.model_full_models);
         phase_times_.full_exec += static_cast<int64_t>(full.execute_ns);
         phase_times_.full_effects += static_cast<int64_t>(full.effects_ns);
         finish_match_layers(frame_format, dialogs, upload_start, present_start);

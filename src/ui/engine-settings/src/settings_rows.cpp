@@ -112,17 +112,37 @@ constexpr std::array<Setting, 7> kEngineLimitsRows{
 /// and what it draws with, the window and its frames, the turned view,
 /// how units are drawn, the light and fog effects, and the water's.
 constexpr std::array<Setting, 31> kGraphicsRows{
-    Setting::graphics_mode_heading, Setting::renderer,           Setting::graphics_card,
-    Setting::anti_aliasing,         Setting::display_heading,    Setting::screen_size,
-    Setting::native_density,        Setting::render_scale,       Setting::max_frame_rate,
+    Setting::graphics_mode_heading,
+    Setting::renderer,
+    Setting::graphics_card,
+    Setting::anti_aliasing,
+    Setting::display_heading,
+    Setting::screen_size,
+    Setting::native_density,
+    Setting::render_scale,
+    Setting::max_frame_rate,
     Setting::vertical_sync,
-    Setting::smooth_motion,         Setting::camera_heading,     Setting::allow_full_3d,
-    Setting::unlocked_camera,       Setting::units_heading,      Setting::zoomed_out_units,
-    Setting::zoomed_out_after,      Setting::lighter_far_units,  Setting::new_unit_shadows,
-    Setting::effects_heading,       Setting::explosion_flash,    Setting::fog_of_war,
-    Setting::weapon_lighting,       Setting::nanolathe_lighting, Setting::wreck_glow,
-    Setting::heat_distortion,       Setting::water_heading,      Setting::water_ripples,
-    Setting::coastal_waves,         Setting::underwater_shimmer, Setting::naval_reflections,
+    Setting::smooth_motion,
+    Setting::camera_heading,
+    Setting::allow_full_3d,
+    Setting::unlocked_camera,
+    Setting::units_heading,
+    Setting::zoomed_out_units,
+    Setting::zoomed_out_after,
+    Setting::lighter_far_units,
+    Setting::new_unit_shadows,
+    Setting::effects_heading,
+    Setting::explosion_flash,
+    Setting::fog_of_war,
+    Setting::weapon_lighting,
+    Setting::nanolathe_lighting,
+    Setting::wreck_glow,
+    Setting::heat_distortion,
+    Setting::water_heading,
+    Setting::water_ripples,
+    Setting::coastal_waves,
+    Setting::underwater_shimmer,
+    Setting::naval_reflections,
 };
 /// User Interface's rows: how the menus scale, the window's frame, the
 /// HUD's scaling, the size Open Annihilation's own screens are drawn at and
@@ -1962,19 +1982,12 @@ std::string render_scale_hint(const SettingsModel& model, std::size_t line) {
     // What the choice renders at, and what the scale costs or saves.
     switch (model.settings->render_scale) {
     case RenderScale::percent100:
-        return line_of(
-            {"Renders at the window's own size. Sharpest; the most pixel work."},
-            line
-        );
+        return line_of({"Renders at the window's own size. Sharpest; the most pixel work."}, line);
     case RenderScale::percent70:
-        return line_of(
-            {"Renders at 70% and scales up. Softest; about half the pixel work."},
-            line
-        );
+        return line_of({"Renders at 70% and scales up. Softest; about half the pixel work."}, line);
     case RenderScale::percent85:
         return line_of(
-            {"Renders at 85% and scales up. Softer; about a quarter less pixel work."},
-            line
+            {"Renders at 85% and scales up. Softer; about a quarter less pixel work."}, line
         );
     }
     return {};

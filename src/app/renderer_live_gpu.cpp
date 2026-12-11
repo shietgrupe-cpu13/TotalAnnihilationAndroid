@@ -2264,47 +2264,54 @@ bool open_device(Context& context, std::string& error) {
             // made this way is used as-is: stages that need a disabled
             // feature fail their own checks and the tier steps down.
             const int driver_count = SDL_GetNumGPUDrivers();
-            std::cout << graphics_log_prefix << "gpu probe: " << driver_count
-                      << " driver(s)";
+            std::cout << graphics_log_prefix << "gpu probe: " << driver_count << " driver(s)";
             for (int i = 0; i < driver_count; ++i)
                 std::cout << " " << (SDL_GetGPUDriver(i) != nullptr ? SDL_GetGPUDriver(i) : "?");
             std::cout << '\n' << std::flush;
             SDL_ClearError();
-            const auto try_disabled = [&](const char* label, bool clip, bool depth,
-                                          bool indirect, bool anisotropy) {
-                const SDL_PropertiesID props = SDL_CreateProperties();
-                if (props == 0)
-                    return static_cast<SDL_GPUDevice*>(nullptr);
-                std::ignore = SDL_SetBooleanProperty(
-                    props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true);
-                std::ignore = SDL_SetBooleanProperty(
-                    props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false);
-                if (driver_count > 0 && SDL_GetGPUDriver(0) != nullptr)
-                    std::ignore = SDL_SetStringProperty(
-                        props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, SDL_GetGPUDriver(0));
-                std::ignore = SDL_SetBooleanProperty(
-                    props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, clip);
-                std::ignore = SDL_SetBooleanProperty(
-                    props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, depth);
-                std::ignore = SDL_SetBooleanProperty(props,
-                    SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,
-                    indirect);
-                std::ignore = SDL_SetBooleanProperty(
-                    props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, anisotropy);
-                SDL_GPUDevice* made = SDL_CreateGPUDeviceWithProperties(props);
-                std::cout << graphics_log_prefix << "gpu probe: " << label << ": "
-                          << (made != nullptr ? "created" : SDL_GetError()) << '\n'
-                          << std::flush;
-                SDL_ClearError();
-                SDL_DestroyProperties(props);
-                return made;
-            };
-            resources.device = try_disabled("all optional features disabled", false, false,
-                                            false, false);
+            const auto try_disabled =
+                [&](const char* label, bool clip, bool depth, bool indirect, bool anisotropy) {
+                    const SDL_PropertiesID props = SDL_CreateProperties();
+                    if (props == 0)
+                        return static_cast<SDL_GPUDevice*>(nullptr);
+                    std::ignore = SDL_SetBooleanProperty(
+                        props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, true
+                    );
+                    std::ignore = SDL_SetBooleanProperty(
+                        props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false
+                    );
+                    if (driver_count > 0 && SDL_GetGPUDriver(0) != nullptr)
+                        std::ignore = SDL_SetStringProperty(
+                            props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, SDL_GetGPUDriver(0)
+                        );
+                    std::ignore = SDL_SetBooleanProperty(
+                        props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, clip
+                    );
+                    std::ignore = SDL_SetBooleanProperty(
+                        props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, depth
+                    );
+                    std::ignore = SDL_SetBooleanProperty(
+                        props,
+                        SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN,
+                        indirect
+                    );
+                    std::ignore = SDL_SetBooleanProperty(
+                        props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, anisotropy
+                    );
+                    SDL_GPUDevice* made = SDL_CreateGPUDeviceWithProperties(props);
+                    std::cout << graphics_log_prefix << "gpu probe: " << label << ": "
+                              << (made != nullptr ? "created" : SDL_GetError()) << '\n'
+                              << std::flush;
+                    SDL_ClearError();
+                    SDL_DestroyProperties(props);
+                    return made;
+                };
+            resources.device =
+                try_disabled("all optional features disabled", false, false, false, false);
             if (resources.device == nullptr)
-                resources.device =
-                    try_disabled("clip distance + depth clamping disabled", false, false,
-                                 true, true);
+                resources.device = try_disabled(
+                    "clip distance + depth clamping disabled", false, false, true, true
+                );
             if (resources.device != nullptr) {
                 std::cout << graphics_log_prefix
                           << "gpu probe: device made with optional Vulkan features disabled\n"
@@ -2314,7 +2321,7 @@ bool open_device(Context& context, std::string& error) {
         }
         if (!resources.device) {
             error = "Live GPU unavailable: " + first_error +
-                "; explicit vulkan device: " + SDL_GetError();
+                    "; explicit vulkan device: " + SDL_GetError();
             std::cout << graphics_log_prefix
                       << "turned-view graphics device could not be made: " << error << '\n'
                       << std::flush;
