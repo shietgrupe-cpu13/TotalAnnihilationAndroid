@@ -491,6 +491,8 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     ]
     if args.gpu_presentation:
         engine_arguments.append("--gpu-presentation")
+    if args.ground_holds_contained_views:
+        engine_arguments.append("--ground-holds-contained-views")
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
@@ -723,6 +725,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--gpu-presentation",
         action="store_true",
         help="experimental: present the turned view through the card even from GLES2",
+    )
+    run.add_argument(
+        "--ground-holds-contained-views",
+        action="store_true",
+        help="experimental: hold the packed ground while the picture stays inside it",
     )
     run.add_argument("--timeout", type=float, default=1800)
     run.add_argument("--out", required=True)

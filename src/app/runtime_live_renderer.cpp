@@ -1704,10 +1704,14 @@ bool Runtime::render_live_match_surface() {
             inputs.tick = match_->simulation().tick;
             inputs.translucent_units = match_->state().game.debug_overlay != 0;
             inputs.new_unit_shadows = engine_settings().new_unit_shadows;
-            // A recording draws each frame at the plan's detail.
-            inputs.tiles_hold_while_moving = director_ == nullptr;
+            // A recording draws each frame at the plan's detail, unless the
+            // contained-view prototype is asked for: then it may hold the
+            // ground while the picture stays inside what it packed.
             const auto drawing = frame_presentation(frame_draws_.units_as_dots);
-            inputs.ground_holds_contained_views = drawing.ground_holds;
+            inputs.tiles_hold_while_moving =
+                director_ == nullptr || options_.ground_holds_contained_views;
+            inputs.ground_holds_contained_views =
+                drawing.ground_holds || options_.ground_holds_contained_views;
             inputs.ground_index_before_passes = drawing.ground_index_before_passes;
             inputs.pool = draw_pool_.get();
             // The card draws the models it can from their types' models where

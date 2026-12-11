@@ -535,6 +535,10 @@ struct Options {
     // window started on an OpenGL renderer, so the picture is not read back.
     // Experimental and off by default: the GLES2 path stays the fallback.
     bool gpu_presentation = false;
+    // Experimental and off by default: a moving camera may keep the ground it
+    // packed while the frame's picture is contained in it, even in a
+    // recording, instead of repacking it every frame (E5 prototype).
+    bool ground_holds_contained_views = false;
     bool mute = false;
     bool check_navigation = false;
     // The part of the navigation check to run: a group name after
