@@ -2067,3 +2067,24 @@ first, then 60 where the device allows — with no fabricated numbers.
   benchmark, doctor, help). `nightly` stays on TA26.
 - Next: CardFrame capture/replay fixtures (H2), debug-only scripted
   device benchmark entry and ADB orchestrator (H4).
+
+
+## Harness milestone (2026-12-11)
+
+- **E1 retained:** the turned frame's RGBA->RGB copy (`rgb_copy`) is now four
+  pixels a step through 32-bit words. Matched far-out run on the Poco X7 Pro:
+  311 -> 16 ms in that stage, frame p50 602 -> 325 ms, 1.61 -> 2.90 FPS,
+  `gpu_total` unchanged. Byte-exact unit test `app-rgba-copy`.
+- **Readback is inherent on Android today:** the one-time diagnostic showed
+  `presenting_on_card 0` because the window presents through SDL's GLES2
+  renderer while the 3D view draws on Vulkan (`driver=opengles2
+  turned_driver=vulkan`). `RendererHost::card_device()` refuses an OpenGL
+  driver by design, so eliminating the readback means presenting the Android
+  window through the GPU renderer first - the next architectural hypothesis.
+- **CardFrame capture/replay** (`b00e33c8`): versioned, checksummed capture of
+  a frame plus its resource manifest, with digests and full validation on load;
+  `app-card-capture` test. No pointer, path or asset is serialized.
+- **CI:** AccessKit is now bootstrapped in every configuring job, but the
+  Portable build is still red (Configure, plus pre-existing SPDX failures);
+  the log service is unreachable from the PC, so it is an open blocker. The
+  Android ARM64 APK lane remains green and is the verified path.
