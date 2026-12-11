@@ -2311,14 +2311,18 @@ struct GroundDraw {
     const GroundSource& source;
     FogCells cells{};
     float margin{};
+    bool merge_planar_tiles{};
 };
 
+/// @param source what the ground is drawn from
+/// @param merge_planar_tiles merge a whole level tile at every distance
 /// @return what a ground drawn from source is drawn from
-GroundDraw ground_draw(const GroundSource& source) {
+GroundDraw ground_draw(const GroundSource& source, bool merge_planar_tiles) {
     return {
         source,
         {source.fog, source.sight_width, source.sight_height, source.mapping, source.dithered},
-        screen_ground_margin + source.picture_margin
+        screen_ground_margin + source.picture_margin,
+        merge_planar_tiles
     };
 }
 
@@ -2554,6 +2558,9 @@ void draw_ground_rows(
         return result;
     };
     const bool distant = source.distant;
+    // A whole level tile is listed as one square at every distance when
+    // asked, and always far out, where a cell is a pixel or two.
+    const bool merge_planar = distant || draw.merge_planar_tiles;
     // Whether the square of ground at x, y, edge pixels a side, lies wholly
     // beyond the picture, by the heights at every height sample in it.
     const auto square_off_screen = [&](int32_t x, int32_t y, int32_t edge) {
@@ -2583,8 +2590,8 @@ void draw_ground_rows(
             };
             // A complete flat or planar tile needs no internal height edges.
             // Keep every original cell wherever relief or fog changes within it.
-            if (distant && x % tile_edge == 0 && y % tile_edge == 0 && x + tile_edge <= right &&
-                y + tile_edge <= bottom) {
+            if (merge_planar && x % tile_edge == 0 && y % tile_edge == 0 &&
+                x + tile_edge <= right && y + tile_edge <= bottom) {
                 // A tile wholly beyond the picture is left out, merged or
                 // not: each of its cells is then left out in turn.
                 if (square_off_screen(x, y, tile_edge))
@@ -3378,7 +3385,7 @@ void plan_ground_ahead(const Inputs& in, Scene& scene, const std::array<float, 1
 /// @param count the bands to draw
 /// @param timing the stage timers measure
 void draw_ground_ahead(const Inputs& in, GroundAhead& ahead, std::size_t count, bool timing) {
-    const auto draw = ground_draw(ahead.source);
+    const auto draw = ground_draw(ahead.source, in.merge_planar_tiles);
     const std::size_t first = ahead.bands_drawn;
     platform::job_pool::run_bands(in.pool, static_cast<uint32_t>(count), [&](uint32_t band) {
         draw_ground_band(draw, ahead.bands[first + band], timing);
@@ -3752,12 +3759,20 @@ bool terrain(
     if (margin == 0 && !(same_source && (drawn_before || camera_still)) &&
         !(in.ground_holds_contained_views && plan.holding)) {
         scene.listed_ground_revision = 0;
-        draw_ground(in, scene, plan, ground_draw(source), scene.vertices, moving);
+        draw_ground(
+            in, scene, plan, ground_draw(source, in.merge_planar_tiles), scene.vertices, moving
+        );
         scene.terrain_vertex_count = scene.vertices.size();
         return false;
     }
     scene.ground_tiles = draw_ground(
-        in, scene, plan, ground_draw(source), scene.ground_vertices, moving, first_of_move
+        in,
+        scene,
+        plan,
+        ground_draw(source, in.merge_planar_tiles),
+        scene.ground_vertices,
+        moving,
+        first_of_move
     );
     scene.ground_kept = true;
     scene.kept_ground_revision = scene.ground_revision;
@@ -10549,7 +10564,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     };
     const auto bands = static_cast<uint32_t>(pass_bands + marker_bands + ahead_bands);
     auto& ahead = scene.ground_ahead;
-    const auto ahead_draw = ground_draw(ahead.source);
+    const auto ahead_draw = ground_draw(ahead.source, in.merge_planar_tiles);
     const std::size_t first_ahead = ahead.bands_drawn;
     const auto marker_control = base::float_precision::save_float_control();
     platform::job_pool::run_bands(in.pool, bands, [&](uint32_t band) {

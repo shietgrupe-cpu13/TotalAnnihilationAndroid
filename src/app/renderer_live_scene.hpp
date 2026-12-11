@@ -914,6 +914,10 @@ struct Inputs {
     /// Retain unchanged ground when its picture contains the new camera's,
     /// including inward zooms that move further than the usual margin.
     bool ground_holds_contained_views{};
+    /// Merge a whole level tile into one square at every distance, not only
+    /// far out: the same ground, from two triangles where a tile is level
+    /// and its fog even, instead of a cell at a time.
+    bool merge_planar_tiles{};
     /// List the ground the standing cards read on the drawing threads
     /// before the passes start, instead of in the first card band that
     /// reads it, beside the models.

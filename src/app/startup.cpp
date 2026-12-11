@@ -1145,6 +1145,7 @@ constexpr FlagOption kFlagOptions[] = {
     {"--headless-check", &Options::headless_check},
     {"--gpu-presentation", &Options::gpu_presentation},
     {"--ground-holds-contained-views", &Options::ground_holds_contained_views},
+    {"--merge-planar-tiles", &Options::merge_planar_tiles},
     {"--benchmark-check", &Options::benchmark_check},
     {"--mute", &Options::mute},
     {"--check-match-dialogs", &Options::check_match_dialogs},

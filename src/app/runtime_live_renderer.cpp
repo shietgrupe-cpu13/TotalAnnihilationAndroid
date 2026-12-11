@@ -1712,8 +1712,10 @@ bool Runtime::render_live_match_surface() {
                 director_ == nullptr || options_.ground_holds_contained_views;
             inputs.ground_holds_contained_views =
                 drawing.ground_holds || options_.ground_holds_contained_views;
+            inputs.merge_planar_tiles = options_.merge_planar_tiles;
             inputs.ground_index_before_passes = drawing.ground_index_before_passes;
             inputs.pool = draw_pool_.get();
+            parts.gpu.pool = draw_pool_.get();
             // The card draws the models it can from their types' models where
             // it adds the lights too: the processor's lights find their
             // surfaces among the frame's own triangles.

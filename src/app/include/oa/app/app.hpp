@@ -539,6 +539,9 @@ struct Options {
     // packed while the frame's picture is contained in it, even in a
     // recording, instead of repacking it every frame (E5 prototype).
     bool ground_holds_contained_views = false;
+    // Experimental and off by default: a whole level tile is listed as one
+    // square at every distance, not only far out.
+    bool merge_planar_tiles = false;
     bool mute = false;
     bool check_navigation = false;
     // The part of the navigation check to run: a group name after

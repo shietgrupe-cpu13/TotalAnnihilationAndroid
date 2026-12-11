@@ -1400,6 +1400,31 @@ void band_places() {
     }
 }
 
+/// A level tile is listed as one square when asked, drawing the same ground
+/// with fewer triangles than a cell at a time; a tile with relief keeps its
+/// cells.
+void planar_tile_ground() {
+    const auto listed = [](Fixture& fixture, bool merge) {
+        fixture.inputs.merge_planar_tiles = merge;
+        fixture.inputs.sight.mapping = fixture.inputs.sight.line_of_sight = false;
+        OA_CHECK(live::build(fixture.inputs, fixture.scene, fixture.error));
+        OA_CHECK(fixture.error.empty());
+        return fixture.scene.terrain_vertex_count;
+    };
+    Fixture cells, merged;
+    const auto cell_vertices = listed(cells, false);
+    const auto merged_vertices = listed(merged, true);
+    OA_CHECK(merged_vertices < cell_vertices);
+    OA_CHECK(merged.scene.ground_tiles.size() == cells.scene.ground_tiles.size());
+    // One corner of the tile higher than the rest: no square is level, so
+    // every cell is kept.
+    Fixture hilly, hilly_merged;
+    hilly.map.attributes[0].height = 9;
+    hilly_merged.map.attributes[0].height = 9;
+    const auto hilly_vertices = listed(hilly, false);
+    OA_CHECK(listed(hilly_merged, true) == hilly_vertices);
+}
+
 void contained_camera_ground() {
     constexpr uint32_t tiles = 32;
     constexpr uint32_t width = 200, height = 150;
@@ -12008,6 +12033,7 @@ int main() {
     terrain_beyond_picture();
     ground_kept_while_moving();
     contained_camera_ground();
+    planar_tile_ground();
     band_places();
     smooth_fog_boundary();
     terrain_zoom_detail();
