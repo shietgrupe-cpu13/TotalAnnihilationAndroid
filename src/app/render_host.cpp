@@ -1083,9 +1083,10 @@ void RendererHost::destroy() noexcept {
 
 void RendererHost::close() noexcept {
     destroy();
-    if (card_device_ != nullptr)
+    if (card_device_ != nullptr && !card_device_borrowed_)
         SDL_DestroyGPUDevice(card_device_);
     card_device_ = nullptr;
+    card_device_borrowed_ = false;
 }
 
 namespace {
@@ -1106,12 +1107,22 @@ bool card_presentation_driver(std::string_view driver) noexcept {
 
 SDL_GPUDevice* RendererHost::card_device() {
 #if SDL_VERSION_ATLEAST(3, 4, 0)
+    // SDL's GPU renderer already owns a device on the window (the start asked
+    // for one): share it instead of making another, and leave it to the
+    // renderer.
+    if (renderer_ != nullptr) {
+        if (SDL_GPUDevice* const presenting = SDL_GetGPURendererDevice(renderer_)) {
+            card_device_ = presenting;
+            card_device_borrowed_ = true;
+            return card_device_;
+        }
+    }
     if (card_device_refused_)
         return nullptr;
     if (card_device_ != nullptr)
         return card_device_;
     if (window_ == nullptr || renderer_ == nullptr || SDL_GetVersion() < SDL_VERSIONNUM(3, 4, 0) ||
-        (!card_presentation_driver(facts_.renderer) && !gpu_presentation_allowed_)) {
+        !card_presentation_driver(facts_.renderer)) {
         card_device_refused_ = true;
         return nullptr;
     }
@@ -1137,6 +1148,14 @@ bool RendererHost::present_on_card(std::string& error) {
     error.clear();
     if (presenting_on_card_)
         return true;
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    // The window's renderer is SDL's GPU renderer already: the card's picture
+    // is what it presents, with no switch and no readback.
+    if (renderer_ != nullptr && SDL_GetGPURendererDevice(renderer_) != nullptr) {
+        presenting_on_card_ = true;
+        return true;
+    }
+#endif
 #if SDL_VERSION_ATLEAST(3, 4, 0)
     SDL_GPUDevice* const device = card_device();
     if (device == nullptr) {

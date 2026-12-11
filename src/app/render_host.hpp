@@ -532,14 +532,6 @@ class RendererHost {
     /// Throws std::runtime_error when the driver cannot be made again.
     void present_walked();
 
-    /// Lets card_device() try SDL's GPU device for a window that started on
-    /// an OpenGL renderer, which it otherwise refuses. Experimental: the
-    /// walked renderer is made again if the GPU renderer cannot take the
-    /// window, so GLES2 stays the fallback.
-    ///
-    /// @param allowed true to try
-    void allow_gpu_presentation(bool allowed) noexcept { gpu_presentation_allowed_ = allowed; }
-
     /// Says whether the window presents through the card's device.
     ///
     /// @return true between present_on_card and present_walked
@@ -953,7 +945,7 @@ class RendererHost {
     SDL_GPUDevice* card_device_{};
     bool card_device_refused_{}; ///< SDL made no card device, or none can be made here
     bool presenting_on_card_{};  ///< the renderer is SDL's GPU renderer on card_device_
-    bool gpu_presentation_allowed_{}; ///< try the card even from an OpenGL window
+    bool card_device_borrowed_{}; ///< card_device_ is the renderer's own, not ours to destroy
     /// The name Full 3D's records of its 3D device go under (full_3d_device);
     /// empty until asked for.
     std::string full_3d_device_{};

@@ -572,11 +572,15 @@ struct HostDisplay {
         }
         report_window_size(window, desktop, steam_game_mode);
         set_window_icon(window);
+        // The experimental presentation path: asked for, SDL's GPU renderer is
+        // preferred for the window, so the turned view presents on the card
+        // with no readback. SDL falls back to its walked driver if it cannot
+        // be made; the hint is cleared at once so later windows are untouched.
+        if (options.gpu_presentation)
+            SDL_SetHint(SDL_HINT_RENDER_DRIVER, "gpu");
         renderer_host.create(window, start_faults(options));
-        // The experimental presentation path: asked for on the command line,
-        // the window tries the card's GPU renderer even from GLES2 and falls
-        // back if it cannot take it; off, the walked renderer stays.
-        renderer_host.allow_gpu_presentation(options.gpu_presentation);
+        if (options.gpu_presentation)
+            SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
         // A check's OA_PIXEL_DENSITY grows the drawing surface now, after the
         // size is chosen and before the first frame, so the setup and the
         // menu lay out from the points the window opened at.
