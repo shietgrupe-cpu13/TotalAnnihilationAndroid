@@ -498,7 +498,7 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     if args.cache_ground_cells:
         engine_arguments.append("--cache-ground-cells")
     if args.draw_threads:
-        engine_arguments.append(f"--draw-threads={args.draw_threads}")
+        engine_arguments.extend(["--draw-threads", str(args.draw_threads)])
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
