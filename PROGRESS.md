@@ -2152,3 +2152,12 @@ Same APK, matched turning runs with --gpu-presentation on the Poco X7 Pro:
 - **--draw-threads=6 did not finish within 600 s** in two runs on the same
   APK; the engine's own thread choice stays and more threads are not pursued
   without a cause.
+
+### Thread-count finding (2026-12-12)
+--draw-threads is unmeasured: the first runs were invalid for two reasons.
+(1) The harness sent --draw-threads=6 as one token; the engine reads the value
+from the next argument, so the app exited at startup with no log (the "crash").
+Fixed in 17ef7e41. (2) Later runs were frozen by the Android cached-app
+freezer (every thread in do_freezer_trap) because the phone slept; the pool
+code itself was read end to end and has no thread-count dependency or lost
+wakeup. The engine's own choice (4 threads) is what the batch results use.
