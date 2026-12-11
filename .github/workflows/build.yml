@@ -100,6 +100,20 @@ jobs:
       # data are not registered and the game-data tests skip.
       - name: Synthetic conformance and platform smoke tests
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure --no-tests=error
+      # The log service is not always reachable from the reader's machine, so
+      # a failed configure or test keeps its own evidence as an artifact.
+      - name: Failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-${{ matrix.os }}-${{ matrix.build_type }}
+          path: |
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            build/CMakeCache.txt
+            build/CMakeError.log
+            build/Testing/Temporary/LastTest.log
+            build/Testing/Temporary/LastTestsFailed.log
+          if-no-files-found: ignore
 
   # The engine against SDL 3.2.0, the oldest release the build accepts
   # (find_package(SDL3 3.2)), which tools/bootstrap_sdl.py pins beside the
@@ -151,6 +165,17 @@ jobs:
         run: cmake --build build --config Debug --parallel 4
       - name: Tests that need no game data
         run: ctest --test-dir build -C Debug --output-on-failure --no-tests=error
+      - name: Failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-sdl-3-2-${{ matrix.os }}
+          path: |
+            build/CMakeFiles/CMakeConfigureLog.yaml
+            build/CMakeCache.txt
+            build/Testing/Temporary/LastTest.log
+            build/Testing/Temporary/LastTestsFailed.log
+          if-no-files-found: ignore
 
   # The demo's tests (ctest label demo) over the free Total Annihilation demo
   # (1997), the only game data CI may download: the 3.1c installation the
