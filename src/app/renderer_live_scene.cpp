@@ -3030,6 +3030,7 @@ constexpr std::size_t terrain_fill_band_tiles = 32;
 /// @param[in,out] scene the atlas
 /// @param[in,out] fills the tiles, emptied
 void write_terrain_fills(const Inputs& in, Scene& scene, std::vector<TerrainFill>& fills) {
+    const bench_timers::Span writing(bench_timers::Stage::terrain_fills);
     std::erase_if(fills, [&](const TerrainFill& fill) {
         const auto held = scene.terrain_materials.find(fill.key);
         return held == scene.terrain_materials.end() || !(held->second.rectangle == fill.rect);
@@ -3173,53 +3174,60 @@ std::vector<std::pair<uint64_t, AtlasRect>> pack_ground_tiles(
     // The tiles' texels are written once every tile is packed, on the
     // drawing threads, and before an exception leaves the atlas.
     std::vector<TerrainFill> fills;
-    try {
-        for (const uint64_t key : order)
-            pack_ground_tile(in, scene, plan, key, moving_room, scene.terrain_passes, &fills);
-        // Tiles that gave their squares back after they were packed are
-        // packed again, at the size a moving camera packs them.
-        for (std::size_t index = 0; room && index < room->unpacked.size(); ++index)
-            if (!scene.terrain_materials.contains(room->unpacked[index]))
-                pack_ground_tile(
-                    in,
-                    scene,
-                    plan,
-                    room->unpacked[index],
-                    moving_room,
-                    scene.terrain_passes,
-                    &fills
-                );
-        if (room && (leave_room || room->dropped_unseen == scene.terrain_passes ||
-                     !room->unpacked.empty())) {
-            const uint32_t edge = std::max(plan.larger / 2, smallest_terrain_square);
-            const auto spare = [&] {
-                std::size_t count = spare_terrain_squares(scene, edge).size();
-                for (uint32_t larger = edge * 2; larger <= full_terrain_square; larger *= 2)
-                    count += spare_terrain_squares(scene, larger).size() * (larger / edge) *
-                             (larger / edge);
-                const std::size_t quarters = full_terrain_square / edge;
-                return count +
-                       terrain_row_squares(scene, room->material_rows) * quarters * quarters;
-            };
-            while (spare() < order.size() / ahead_room_share && unpack_larger_tile(scene, *room))
-                pack_ground_tile(
-                    in,
-                    scene,
-                    plan,
-                    room->unpacked.back(),
-                    moving_room,
-                    scene.terrain_passes,
-                    &fills
-                );
+    {
+        const bench_timers::Span packing(bench_timers::Stage::terrain_pack);
+        try {
+            for (const uint64_t key : order)
+                pack_ground_tile(in, scene, plan, key, moving_room, scene.terrain_passes, &fills);
+            // Tiles that gave their squares back after they were packed are
+            // packed again, at the size a moving camera packs them.
+            for (std::size_t index = 0; room && index < room->unpacked.size(); ++index)
+                if (!scene.terrain_materials.contains(room->unpacked[index]))
+                    pack_ground_tile(
+                        in,
+                        scene,
+                        plan,
+                        room->unpacked[index],
+                        moving_room,
+                        scene.terrain_passes,
+                        &fills
+                    );
+            if (room && (leave_room || room->dropped_unseen == scene.terrain_passes ||
+                         !room->unpacked.empty())) {
+                const uint32_t edge = std::max(plan.larger / 2, smallest_terrain_square);
+                const auto spare = [&] {
+                    std::size_t count = spare_terrain_squares(scene, edge).size();
+                    for (uint32_t larger = edge * 2; larger <= full_terrain_square; larger *= 2)
+                        count += spare_terrain_squares(scene, larger).size() * (larger / edge) *
+                                 (larger / edge);
+                    const std::size_t quarters = full_terrain_square / edge;
+                    return count +
+                           terrain_row_squares(scene, room->material_rows) * quarters * quarters;
+                };
+                while (spare() < order.size() / ahead_room_share &&
+                       unpack_larger_tile(scene, *room))
+                    pack_ground_tile(
+                        in,
+                        scene,
+                        plan,
+                        room->unpacked.back(),
+                        moving_room,
+                        scene.terrain_passes,
+                        &fills
+                    );
+            }
+        } catch (...) {
+            write_terrain_fills(in, scene, fills);
+            throw;
         }
-    } catch (...) {
-        write_terrain_fills(in, scene, fills);
-        throw;
     }
     write_terrain_fills(in, scene, fills);
     for (const uint64_t key : order)
         squares[key] = scene.terrain_materials.at(key).rectangle;
-    place_ground_bands(in, scene, bands, squares, vertices);
+    {
+        const bench_timers::Span placing(bench_timers::Stage::terrain_place);
+        place_ground_bands(in, scene, bands, squares, vertices);
+    }
     return {squares.begin(), squares.end()};
 }
 
@@ -3253,8 +3261,12 @@ std::vector<std::pair<uint64_t, AtlasRect>> draw_ground(
     auto& bands = scene.ground_bands;
     plan_ground_bands(draw.source, bands);
     platform::job_pool::run_bands(in.pool, static_cast<uint32_t>(bands.size()), [&](uint32_t band) {
-        draw_ground_band(draw, bands[band], false);
+        draw_ground_band(draw, bands[band], true);
     });
+    uint64_t listed_nanoseconds = 0;
+    for (const auto& band : bands)
+        listed_nanoseconds += band.nanoseconds;
+    bench_timers::add_nanoseconds(bench_timers::Stage::terrain_bands, listed_nanoseconds);
     std::size_t listed = 0;
     bool whole = true;
     for (const auto& band : bands) {

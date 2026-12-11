@@ -31,6 +31,10 @@ enum class Stage : uint8_t {
     scene_build,           ///< the turned view's scene, built on the processor
     survey,                ///< the terrain's survey and plan
     terrain,               ///< the terrain's tiles and triangles
+    terrain_bands,         ///< its bands listed, summed over the drawing threads
+    terrain_pack,          ///< its tiles packed into the atlas
+    terrain_place,         ///< its vertices placed in their tiles' squares
+    terrain_fills,         ///< its packed tiles' texels written
     ground_sprites,        ///< the effect cards laid on the ground
     shadows,               ///< the units' shadows
     foundations,           ///< the buildings' foundations
@@ -100,6 +104,10 @@ inline constexpr std::array<StageName, stage_count> stage_names{
      {"scene_build", false},
      {"survey+plan", true},
      {"terrain", true},
+     {"terrain_bands", true},
+     {"terrain_pack", true},
+     {"terrain_place", true},
+     {"terrain_fills", true},
      {"ground_sprites", true},
      {"unit_shadows", true},
      {"foundations", true},
