@@ -497,6 +497,8 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         engine_arguments.append("--merge-planar-tiles")
     if args.cache_ground_cells:
         engine_arguments.append("--cache-ground-cells")
+    if args.draw_threads:
+        engine_arguments.append(f"--draw-threads={args.draw_threads}")
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
@@ -744,6 +746,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--cache-ground-cells",
         action="store_true",
         help="experimental: list a ground cell from its earlier triangles while the source is unchanged",
+    )
+    run.add_argument(
+        "--draw-threads",
+        type=int,
+        default=0,
+        help="engine --draw-threads: drawing threads, 0 for the engine's own choice",
     )
     run.add_argument("--timeout", type=float, default=1800)
     run.add_argument("--out", required=True)
