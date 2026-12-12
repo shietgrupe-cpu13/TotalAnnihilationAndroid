@@ -9242,14 +9242,20 @@ bool prepare_frame_effects(const Inputs& in, Scene& scene, bool find_surface_que
     if (sprites.size() > maximum_effect_draws)
         return false;
     rectangles.resize(sprites.size());
-    std::vector<bool> lights(sprites.size());
+    // The flags and scratch maps are kept from frame to frame, bounded by
+    // the draws they hold, rather than listed anew.
+    static thread_local std::vector<bool> lights;
+    lights.assign(sprites.size(), false);
     for (const auto& draw : in.draws->draws)
         if (draw.kind == WorldDrawKind::lit_sprite && draw.index < lights.size())
             lights[draw.index] = true;
     const auto crop = sprite_crop(in);
-    std::unordered_map<const formats::gaf::RenderedFrame*, std::array<PreparedEffectMaterial, 2>>
-        prepared;
-    std::unordered_map<uint64_t, std::optional<AtlasRect>> digests;
+    static thread_local std::
+        unordered_map<const formats::gaf::RenderedFrame*, std::array<PreparedEffectMaterial, 2>>
+            prepared;
+    static thread_local std::unordered_map<uint64_t, std::optional<AtlasRect>> digests;
+    prepared.clear();
+    digests.clear();
     auto& frame = passes.frame;
     uint32_t wanted_x = frame.next_x;
     uint32_t wanted_y = frame.next_y;
