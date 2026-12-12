@@ -2227,3 +2227,7 @@ as indicative. The engine keeps its own default (4); 6 is available with
   for Debug (510afd9c). MSVC's C4267 on the index's starts totals was
   fixed (38bbc9df), and the Maven mirror fixed three APK runs lost to
   HTTP 429 (449404b7).
+- **Defaults confirmed on the phone (3ce0e566, turning):** fps 2.12, p50
+  519.5, terrain 102.4, foundations 102.7 (cut 65.2), sprites 50.2 - the
+  cut cache and the index fixes hold as defaults. Batch start to end:
+  1.37 -> 2.12 fps, p50 724 -> 520 ms, on the same scene and settings.
