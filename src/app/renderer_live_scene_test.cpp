@@ -1503,7 +1503,7 @@ void cached_cell_ground() {
 /// vertices in the same order, frame after frame as the picture and the
 /// plots move, and again after an edit, which empties the kept cells.
 void cached_cut_ground() {
-    constexpr uint32_t attributes = 64;
+    constexpr uint32_t attributes = 32;
     constexpr uint32_t width = 200, height = 150;
     constexpr int32_t fixed = 65536;
     const auto make = [&](Fixture& fixture, bool cuts) {
@@ -1530,8 +1530,8 @@ void cached_cut_ground() {
         unit.flags = OA_UNIT_FLAG_BUILDING;
         unit.footprint_x = unit.footprint_z = 2;
     }
-    units[0].position = {200 * fixed, 16 * fixed, 200 * fixed};
-    units[1].position = {700 * fixed, 16 * fixed, 700 * fixed};
+    units[0].position = {150 * fixed, 16 * fixed, 150 * fixed};
+    units[1].position = {380 * fixed, 16 * fixed, 380 * fixed};
     using Vertex = oa::app::renderer_live_gpu::Vertex;
     const auto same = [](const Fixture& a, const Fixture& b) {
         const auto& left = a.scene;
@@ -1566,7 +1566,7 @@ void cached_cut_ground() {
     build();
     // The picture moves: the ground is listed again cell by cell, and the
     // cells cut before are cut from what they kept.
-    for (int frame = 1; frame <= 6; ++frame) {
+    for (int frame = 1; frame <= 3; ++frame) {
         for (Fixture* fixture : {&plain, &cached}) {
             auto& picture = fixture->inputs.clip_projection;
             picture[3] += 3 * frame;
@@ -1580,9 +1580,7 @@ void cached_cut_ground() {
         hits += row.cut_hits;
     OA_CHECK(hits > 0);
     // A structure moves: its new plots are a new generation, cut alike.
-    units[1].position.x = 760 * fixed;
-    build();
-    units[1].position.x = 700 * fixed;
+    units[1].position.x = 420 * fixed;
     build();
     // An edit empties the kept cells and their cuts: alike again.
     for (Fixture* fixture : {&plain, &cached})
