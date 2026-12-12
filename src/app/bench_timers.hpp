@@ -44,6 +44,8 @@ enum class Stage : uint8_t {
     models,           ///< the units' and features' models
     projectiles,           ///< the projectiles
     sprites,               ///< the effect cards standing up
+    sprites_pack,          ///< their materials packed into the frame rows
+    sprites_cards,         ///< their triangles listed, summed over the drawing threads
     particles,             ///< the particles
     water,                 ///< the translucent units, the water and the rest
     gpu_total,             ///< the graphics card's frame, from check to download
@@ -120,6 +122,8 @@ inline constexpr std::array<StageName, stage_count> stage_names{
      {"models", true},
      {"projectiles", true},
      {"sprites", true},
+     {"sprites_pack", true},
+     {"sprites_cards", true},
      {"particles", true},
      {"water+rest", true},
      {"gpu_total", false},

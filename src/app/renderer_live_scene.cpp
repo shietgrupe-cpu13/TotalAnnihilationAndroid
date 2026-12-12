@@ -8929,14 +8929,42 @@ ground_bounds_along(GroundCoordinates ground, std::size_t first, const GroundInd
     };
 }
 
+/// The bounds of a frame's covered pixels: its least and greatest covered
+/// columns and rows, the greatest past the last covered one. A frame with
+/// none covered bounds nothing.
+///
+/// @param frame the frame
+/// @return {left, top, right past the last, bottom past the last}
+std::array<int32_t, 4> frame_covered_bounds(const formats::gaf::RenderedFrame& frame) {
+    int32_t left = frame.width, top = frame.height, right_pixel{}, bottom{};
+    for (int32_t row = 0; row < frame.height; ++row)
+        for (int32_t column = 0; column < frame.width; ++column) {
+            const auto pixel = static_cast<std::size_t>(row) * frame.width + column;
+            const bool covered =
+                frame.coverage.empty()
+                    ? pixel < frame.pixels.size() && frame.pixels[pixel] != frame.transparency_index
+                    : pixel < frame.coverage.size() && frame.coverage[pixel] != 0;
+            if (covered) {
+                left = std::min(left, column);
+                top = std::min(top, row);
+                right_pixel = std::max(right_pixel, column + 1);
+                bottom = std::max(bottom, row + 1);
+            }
+        }
+    return {left, top, right_pixel, bottom};
+}
+
 /// Keeps a near-ground explosion's covered card above every intersected terrain plane.
 /// The translation leaves its UVs and shape intact; airborne effects retain their altitude.
+///
+/// @param bounds the frame's covered bounds (frame_covered_bounds)
 float surface_effect_lift(
     Scene& scene,
     std::span<const Vertex> ground_triangles,
     GroundIndices& listed,
     std::mutex* lock,
     const formats::gaf::RenderedFrame& frame,
+    const std::array<int32_t, 4>& bounds,
     float x,
     float height,
     float z,
@@ -8974,21 +9002,7 @@ float surface_effect_lift(
     const auto ground = rendered_ground(coordinates, indices, x, z);
     if (!ground || height > *ground + ground_near_distance)
         return 0;
-    int32_t left = frame.width, top = frame.height, right_pixel{}, bottom{};
-    for (int32_t row = 0; row < frame.height; ++row)
-        for (int32_t column = 0; column < frame.width; ++column) {
-            const auto pixel = static_cast<std::size_t>(row) * frame.width + column;
-            const bool covered =
-                frame.coverage.empty()
-                    ? pixel < frame.pixels.size() && frame.pixels[pixel] != frame.transparency_index
-                    : pixel < frame.coverage.size() && frame.coverage[pixel] != 0;
-            if (covered) {
-                left = std::min(left, column);
-                top = std::min(top, row);
-                right_pixel = std::max(right_pixel, column + 1);
-                bottom = std::max(bottom, row + 1);
-            }
-        }
+    const auto& [left, top, right_pixel, bottom] = bounds;
     if (left >= right_pixel || top >= bottom)
         return 0;
     const float min_across = static_cast<float>(left - frame.origin_x);
@@ -9293,6 +9307,9 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
     std::unordered_map<const formats::gaf::RenderedFrame*, std::array<std::optional<AtlasRect>, 4>>
         prepared;
     std::unordered_map<const formats::gaf::RenderedFrame*, std::optional<AtlasRect>> grey_frames;
+    // A frame's covered bounds, scanned once for the sprites of this call
+    // that share the frame, for their surface lift.
+    std::unordered_map<const formats::gaf::RenderedFrame*, std::array<int32_t, 4>> lift_bounds;
     // The ground is cut and stays as it is for the whole pass.
     GroundIndices own_ground;
     GroundIndices& ground_indices = pass.shared_ground ? *pass.shared_ground : own_ground;
@@ -9409,21 +9426,25 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
         const auto basis = standing_axes(in.view_direction);
         const auto& right = basis.right;
         const auto& up = basis.up;
-        const float surface_lift =
-            sprite.surface_effect && sprite.world_position && !submerged_effect
-                ? surface_effect_lift(
-                      scene,
-                      pass.ground,
-                      ground_indices,
-                      pass.ground_lock,
-                      frame,
-                      origin_x,
-                      origin_h,
-                      origin_z,
-                      right,
-                      up
-                  )
-                : 0;
+        float surface_lift{};
+        if (sprite.surface_effect && sprite.world_position && !submerged_effect) {
+            auto found_bounds = lift_bounds.find(sprite.frame);
+            if (found_bounds == lift_bounds.end())
+                found_bounds = lift_bounds.emplace(sprite.frame, frame_covered_bounds(frame)).first;
+            surface_lift = surface_effect_lift(
+                scene,
+                pass.ground,
+                ground_indices,
+                pass.ground_lock,
+                frame,
+                found_bounds->second,
+                origin_x,
+                origin_h,
+                origin_z,
+                right,
+                up
+            );
+        }
         const auto vertex = [&](float dx, float dy) {
             const float across = (dx - frame.origin_x) * sprite.effect_scale;
             const float above = (frame.origin_y - dy) * sprite.effect_scale;
@@ -10091,6 +10112,7 @@ class PassTimes {
         }
         add(Stage::shadows, passes.shadow_packing);
         add(Stage::sprites, passes.effect_packing);
+        bench_timers::add_nanoseconds(Stage::sprites_pack, passes.effect_packing.nanoseconds);
         for (std::size_t band = 0; band < shadow_bands; ++band) {
             add(Stage::shadows, passes.shadows[band]);
             bench_timers::add_nanoseconds(Stage::shadows, passes.shadow_bands[band].nanoseconds);
@@ -10109,8 +10131,10 @@ class PassTimes {
         for (const auto& band : passes.marker_bands)
             add(Stage::models, band);
         add(Stage::projectiles, passes.projectiles);
-        for (std::size_t band = 0; band < ground_card_bands; ++band)
+        for (std::size_t band = 0; band < ground_card_bands; ++band) {
             add(Stage::sprites, passes.cards[band]);
+            bench_timers::add_nanoseconds(Stage::sprites_cards, passes.cards[band].nanoseconds);
+        }
         add(Stage::particles, passes.particles);
         bench_timers::add_nanoseconds(Stage::water, joining);
         bench_timers::add_nanoseconds(Stage::terrain, ground_ahead);
