@@ -2242,3 +2242,8 @@ as indicative. The engine keeps its own default (4); 6 is available with
 - Device after it (6fc3c586 M2): fps 2.06, p50 516.2, sprites 52.1,
   terrain 103.7, foundations 240.8 (with the bounds reuse); the reverted
   build is next.
+- **Device after the revert (3bf07d75, turning):** fps 2.27, p50 484.0,
+  foundations 91.1 (cut 56.4), survey+plan 17.8, sprites 49.2, terrain
+  104.4, models 58.8 - the batch's best, so the bounds reuse was the only
+  regression and the survey fix holds. Whole batch: 1.37 fps / 724 ms p50
+  -> 2.27 / 484 ms.
