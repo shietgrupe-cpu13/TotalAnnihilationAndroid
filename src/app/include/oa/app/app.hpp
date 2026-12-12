@@ -546,7 +546,7 @@ struct Options {
     // cut at the structures' plots from the cut the cell kept for those
     // plots, where cell and plots are unchanged (renderer_live_scene_test
     // cached_cut_ground).
-    bool cache_ground_cuts = false;
+    bool cache_ground_cuts = true;
     // A ground cell is listed from the triangles it listed before while the
     // ground's source is unchanged. On by default: the listed vertices are
     // byte for byte the same (renderer_live_scene_test cached_cell_ground) and
