@@ -2214,3 +2214,16 @@ as indicative. The engine keeps its own default (4); 6 is available with
   for three consecutive APK runs; Google's Maven Central mirror now
   resolves first in platforms/android/settings.gradle, with
   mavenCentral() as fallback.
+- **Device after the index fixes (11e0b76b, turning, cuts on):** fps 2.15,
+  p50 516.7, sprites 53.7 (pack 47.9, cards 5.8), foundations 95.1
+  (cut 59.3), models 53.5; GROUND_INDEX wall 1233 ms over 30 builds
+  (~41 ms a build, from 161). The frame has gone 1.37 fps / 724 ms p50 at
+  the start of the batch to 2.15 / 517 ms.
+- **The prepare scan was narrowed (11e0b76b):** it mirrors the lift's own
+  conditions (standing, unsubmerged, unlit, mapped), so no frame the tests
+  prove never queries the ground builds the index.
+- **CI:** the scene test needs more than its 180 s Debug guard on the
+  Windows runner (112-146 s for the suite alone); the guard is now 300 s
+  for Debug (510afd9c). MSVC's C4267 on the index's starts totals was
+  fixed (38bbc9df), and the Maven mirror fixed three APK runs lost to
+  HTTP 429 (449404b7).
