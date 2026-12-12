@@ -1768,8 +1768,10 @@ std::optional<TerrainCrop> widened_crop(const Inputs& in, float margin) {
 ///
 /// @param in the frame
 /// @param room the atlas area the terrain may take
+/// @param pool the pool to survey the picture's columns in bands on, or none
 /// @return each tile key once, nearest the camera first
-std::vector<TileDemand> measure_terrain_demand(const Inputs& in, uint64_t room) {
+std::vector<TileDemand>
+measure_terrain_demand(const Inputs& in, uint64_t room, platform::job_pool::Pool* pool = nullptr) {
     const auto& map = *in.map;
     const auto crop = terrain_crop(in);
     std::vector<TileDemand> demand;
@@ -1786,32 +1788,55 @@ std::vector<TileDemand> measure_terrain_demand(const Inputs& in, uint64_t room) 
     constexpr float unreached = -std::numeric_limits<float>::infinity();
     std::vector<float> nearest(static_cast<std::size_t>(columns) * rows, unreached);
     const auto& m = in.clip_projection;
-    for (int32_t y = crop.top; y < crop.bottom; y += cell_edge)
-        for (int32_t x = crop.left; x < crop.right; x += cell_edge) {
-            const std::array corners{
-                height_at(map, x, y),
-                height_at(map, x + cell_edge, y),
-                height_at(map, x + cell_edge, y + cell_edge),
-                height_at(map, x, y + cell_edge)
-            };
-            const auto [low, high] = std::minmax_element(corners.begin(), corners.end());
-            const float top = static_cast<float>(y) - *high * height_lift;
-            const float bottom = static_cast<float>(y + cell_edge) - *low * height_lift;
-            const int32_t column = x / tile_edge;
-            const int32_t first = std::max(0, static_cast<int32_t>(std::floor(top / tile_edge)));
-            const int32_t last = std::min(
-                rows, std::max(first + 1, static_cast<int32_t>(std::ceil(bottom / tile_edge)))
-            );
-            if (column >= columns)
-                continue;
-            const float middle = (*low + *high) * 0.5F;
-            const float depth = m[8] * (static_cast<float>(x) + cell_edge * 0.5F) + m[9] * middle +
-                                m[10] * (static_cast<float>(y) + cell_edge * 0.5F) + m[11];
-            for (int32_t row = first; row < last; ++row) {
-                auto& point = nearest[static_cast<std::size_t>(row) * columns + column];
-                point = std::max(point, depth);
+    // A band surveys whole tile columns of the crop, which it alone writes:
+    // each column's nearest depth is a maximum over its cells, independent
+    // of the others, so the bands give the columns the serial survey gives.
+    const int32_t first_column = std::max(0, crop.left / tile_edge);
+    const int32_t last_column = std::min(columns, (crop.right - 1) / tile_edge + 1);
+    const uint32_t band_count =
+        pool != nullptr && pool->threads() > 1
+            ? std::min<uint32_t>(
+                  pool->threads(), static_cast<uint32_t>(std::max(1, last_column - first_column))
+              )
+            : 1;
+    platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+        const int32_t band_first = first_column + (last_column - first_column) *
+                                                      static_cast<int32_t>(band) /
+                                                      static_cast<int32_t>(band_count);
+        const int32_t band_last = first_column + (last_column - first_column) *
+                                                     static_cast<int32_t>(band + 1) /
+                                                     static_cast<int32_t>(band_count);
+        for (int32_t y = crop.top; y < crop.bottom; y += cell_edge)
+            for (int32_t x = crop.left; x < crop.right; x += cell_edge) {
+                const int32_t column = x / tile_edge;
+                if (column < band_first || column >= band_last)
+                    continue;
+                const std::array corners{
+                    height_at(map, x, y),
+                    height_at(map, x + cell_edge, y),
+                    height_at(map, x + cell_edge, y + cell_edge),
+                    height_at(map, x, y + cell_edge)
+                };
+                const auto [low, high] = std::minmax_element(corners.begin(), corners.end());
+                const float top = static_cast<float>(y) - *high * height_lift;
+                const float bottom = static_cast<float>(y + cell_edge) - *low * height_lift;
+                const int32_t first =
+                    std::max(0, static_cast<int32_t>(std::floor(top / tile_edge)));
+                const int32_t last = std::min(
+                    rows, std::max(first + 1, static_cast<int32_t>(std::ceil(bottom / tile_edge)))
+                );
+                if (column >= columns)
+                    continue;
+                const float middle = (*low + *high) * 0.5F;
+                const float depth = m[8] * (static_cast<float>(x) + cell_edge * 0.5F) +
+                                    m[9] * middle +
+                                    m[10] * (static_cast<float>(y) + cell_edge * 0.5F) + m[11];
+                for (int32_t row = first; row < last; ++row) {
+                    auto& point = nearest[static_cast<std::size_t>(row) * columns + column];
+                    point = std::max(point, depth);
+                }
             }
-        }
+    });
     std::unordered_map<uint64_t, std::size_t> found;
     for (int32_t row = 0; row < rows; ++row)
         for (int32_t column = 0; column < columns; ++column) {
@@ -1951,9 +1976,15 @@ void remember_terrain_demand(
 /// @param[in,out] scene the retained survey and this build's hit counter
 /// @param room the atlas area available for terrain
 /// @param[out] measured the ordinary result when the retained survey cannot be reused
+/// @param pool the pool to survey on, or none
 /// @return tile keys and depths in the retained cache or measured result
-std::span<const TileDemand>
-terrain_demand(const Inputs& in, Scene& scene, uint64_t room, std::vector<TileDemand>& measured) {
+std::span<const TileDemand> terrain_demand(
+    const Inputs& in,
+    Scene& scene,
+    uint64_t room,
+    std::vector<TileDemand>& measured,
+    platform::job_pool::Pool* pool = nullptr
+) {
     const auto crop = terrain_crop(in);
     if (crop.right <= crop.left || crop.bottom <= crop.top)
         return {};
@@ -1970,7 +2001,7 @@ terrain_demand(const Inputs& in, Scene& scene, uint64_t room, std::vector<TileDe
         ++scene.terrain_demand_hits;
         return cache.demand;
     }
-    measured = measure_terrain_demand(in, room);
+    measured = measure_terrain_demand(in, room, pool);
     if (bytes)
         remember_terrain_demand(cache, in, key, *bytes, measured);
     return measured;
@@ -3755,6 +3786,7 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     scene.ground_runs.clear();
     scene.ground_run_bands.clear();
     scene.ground_runs_valid = false;
+    scene.cut_bounds_valid = false;
     source.crop = ahead.source.crop;
     source.clip_projection = ahead.source.clip_projection;
     source.clip_width = ahead.source.clip_width;
@@ -8616,11 +8648,14 @@ ground_coordinates(const Scene& scene, std::span<const Vertex> ground, uint64_t 
 /// @param ground the frame's ground triangles, cut by foundations
 /// @param[out] indices the pass's ground index, listed afresh
 /// @param pool the free pool for independent bounds, or none for the lazy path
+/// @param use_cut_bounds take the bounds of the ground cut run by run from
+///        the cut that kept them (Scene::cut_bounds), when they cover it
 void list_ground(
     Scene& scene,
     std::span<const Vertex> ground,
     GroundIndices& indices,
-    platform::job_pool::Pool* pool = nullptr
+    platform::job_pool::Pool* pool = nullptr,
+    bool use_cut_bounds = false
 ) {
     indices.listed = true;
     indices.world.reset();
@@ -8752,30 +8787,55 @@ void list_ground(
         }
         return result;
     };
-    // Every band keeps the original corner order and writes only its own
-    // triangles. Finite nonnegative maxima reduce exactly in any order.
-    constexpr std::size_t triangles_per_band = 16'384;
-    constexpr std::size_t maximum_bands =
-        (maximum_vertices / 3 + triangles_per_band - 1) / triangles_per_band;
-    std::array<BoundSummary, maximum_bands> summaries{};
-    const auto bands = static_cast<uint32_t>(
-        pool != nullptr && pool->threads() > 1
-            ? std::min(maximum_bands, (triangles + triangles_per_band - 1) / triangles_per_band)
-            : 1
-    );
-    platform::job_pool::run_bands(pool, bands, [&](uint32_t band) {
-        const auto previous = base::float_precision::save_float_control();
-        base::float_precision::restore_float_control(control);
-        summaries[band] = bounds(triangles * band / bands, triangles * (band + 1) / bands);
-        base::float_precision::restore_float_control(previous);
-    });
+    // The bounds of a ground cut run by run are kept with its cuts: taking
+    // them is the banded listing's own result, triangle for triangle, when
+    // they cover it and every one is finite.
+    const bool kept_bounds =
+        use_cut_bounds && scene.cut_bounds.size() == triangles &&
+        std::all_of(scene.cut_bounds.begin(), scene.cut_bounds.end(), [](const auto& bound) {
+            return std::isfinite(bound[0]) && std::isfinite(bound[1]) && std::isfinite(bound[2]) &&
+                   std::isfinite(bound[3]);
+        });
     double reach{};
     bool same = compare_bounds;
-    for (uint32_t band = 0; band < bands; ++band) {
-        if (!summaries[band].finite)
-            return;
-        reach = std::max(reach, summaries[band].reach);
-        same = same && summaries[band].same;
+    if (kept_bounds) {
+        for (std::size_t triangle = 0; triangle < triangles; ++triangle) {
+            const auto& world = scene.cut_bounds[triangle];
+            reach = std::max(
+                {reach,
+                 std::abs(double{world[0]}),
+                 std::abs(double{world[1]}),
+                 std::abs(double{world[2]}),
+                 std::abs(double{world[3]})}
+            );
+            if (same && !same_bound(world_bounds[triangle], world))
+                same = false;
+            world_bounds[triangle] = world;
+        }
+    } else {
+        // Every band keeps the original corner order and writes only its own
+        // triangles. Finite nonnegative maxima reduce exactly in any order.
+        constexpr std::size_t triangles_per_band = 16'384;
+        constexpr std::size_t maximum_bands =
+            (maximum_vertices / 3 + triangles_per_band - 1) / triangles_per_band;
+        std::array<BoundSummary, maximum_bands> summaries{};
+        const auto bands = static_cast<uint32_t>(
+            pool != nullptr && pool->threads() > 1
+                ? std::min(maximum_bands, (triangles + triangles_per_band - 1) / triangles_per_band)
+                : 1
+        );
+        platform::job_pool::run_bands(pool, bands, [&](uint32_t band) {
+            const auto previous = base::float_precision::save_float_control();
+            base::float_precision::restore_float_control(control);
+            summaries[band] = bounds(triangles * band / bands, triangles * (band + 1) / bands);
+            base::float_precision::restore_float_control(previous);
+        });
+        for (uint32_t band = 0; band < bands; ++band) {
+            if (!summaries[band].finite)
+                return;
+            reach = std::max(reach, summaries[band].reach);
+            same = same && summaries[band].same;
+        }
     }
     // Revision labels may change without changing any triangle's index
     // bounds. Restore only an exactly identical ordered list and reach.
@@ -8993,9 +9053,9 @@ float surface_effect_lift(
             }
         }
         if (!listed.listed)
-            list_ground(scene, ground_triangles, listed);
+            list_ground(scene, ground_triangles, listed, nullptr, scene.cut_bounds_valid);
     } else if (!listed.listed) {
-        list_ground(scene, ground_triangles, listed);
+        list_ground(scene, ground_triangles, listed, nullptr, scene.cut_bounds_valid);
     }
     const auto& indices = listed;
     const auto coordinates = ground_coordinates(scene, ground_triangles, indices.revision);
@@ -9323,6 +9383,8 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
         if (draw.kind == WorldDrawKind::blended_sprite)
             blended_sprites[draw.index] = true;
     }
+    // Every card stands on the same axes.
+    const auto basis = standing_axes(in.view_direction);
     for (std::size_t index = first; index < last; ++index) {
         begin_draw(pass, index);
         const auto& sprite = in.draws->sprites[index];
@@ -9416,14 +9478,14 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
             ++pass.list.drawn;
             continue;
         }
-        const float ground = height_at(*in.map, x, y);
+        // The map's height is read only for a sprite without a world place.
+        const float ground = sprite.world_position ? 0.0F : height_at(*in.map, x, y);
         const float origin_x = sprite.world_position ? sprite.world_position->x / fixed_scale : x;
         const float origin_h =
             sprite.world_position ? sprite.world_position->y / fixed_scale : ground;
         const float origin_z = sprite.world_position ? sprite.world_position->z / fixed_scale
                                                      : y + ground * height_lift;
         // Effects face the camera at their actual altitude. Scenery keeps its upright card.
-        const auto basis = standing_axes(in.view_direction);
         const auto& right = basis.right;
         const auto& up = basis.up;
         float surface_lift{};
@@ -9509,24 +9571,43 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
             polygon(pass, corners);
         } else {
             const int step = std::max(1, cell_edge / fog_divisions(in));
-            for (int top_row = 0; top_row < frame.height; top_row += step) {
-                const int bottom_row = std::min(static_cast<int>(frame.height), top_row + step);
-                for (int left_column = 0; left_column < frame.width; left_column += step) {
-                    const int right_column =
-                        std::min(static_cast<int>(frame.width), left_column + step);
+            // The split's corners are shared by up to four of its quads:
+            // the grid is placed once and the quads take their corners from
+            // it, so the triangles are the ones placing every corner of
+            // every quad would give.
+            const int columns = (static_cast<int>(frame.width) + step - 1) / step;
+            const int rows = (static_cast<int>(frame.height) + step - 1) / step;
+            thread_local std::vector<Vertex> grid;
+            grid.resize(static_cast<std::size_t>(rows + 1) * (columns + 1));
+            for (int row = 0; row <= rows; ++row)
+                for (int column = 0; column <= columns; ++column)
+                    grid
+                        [static_cast<std::size_t>(row) * (columns + 1) +
+                         static_cast<std::size_t>(column)] =
+                            vertex(
+                                static_cast<float>(
+                                    std::min(column * step, static_cast<int>(frame.width))
+                                ),
+                                static_cast<float>(
+                                    std::min(row * step, static_cast<int>(frame.height))
+                                )
+                            );
+            const auto point = [&](int column, int row) -> const Vertex& {
+                return grid
+                    [static_cast<std::size_t>(row) * (columns + 1) +
+                     static_cast<std::size_t>(column)];
+            };
+            for (int row = 0; row < rows; ++row)
+                for (int column = 0; column < columns; ++column)
                     polygon(
                         pass,
                         std::array{
-                            vertex(static_cast<float>(left_column), static_cast<float>(top_row)),
-                            vertex(static_cast<float>(right_column), static_cast<float>(top_row)),
-                            vertex(
-                                static_cast<float>(right_column), static_cast<float>(bottom_row)
-                            ),
-                            vertex(static_cast<float>(left_column), static_cast<float>(bottom_row))
+                            point(column, row),
+                            point(column + 1, row),
+                            point(column + 1, row + 1),
+                            point(column, row + 1)
                         }
                     );
-                }
-            }
         }
         ++pass.list.drawn;
     }
@@ -9721,6 +9802,7 @@ void clear_list(PassList& list, std::size_t end) {
     list.translucent_vertices.clear();
     list.translucent_ranges.clear();
     list.cut_vertices.clear();
+    list.cut_bounds.clear();
     list.cut_from = 0;
     list.cut = false;
     list.cut_nanoseconds = 0;
@@ -9984,6 +10066,8 @@ void cut_list(const Plots& plots, PassList& list, bool timing) {
 /// @param[in,out] scene the frame, holding the kept cuts by tile row
 /// @param plots_generation the generation of plots
 /// @param[out] out where the cut triangles go, after what it holds already
+/// @param[out] bounds the world bounds of each triangle it appends, one per
+///     triangle, from the kept cut or listed now
 /// @return true when a plot reached any of the band's triangles
 bool cut_ground_runs(
     const Plots& plots,
@@ -9992,8 +10076,25 @@ bool cut_ground_runs(
     uint32_t shard_row,
     Scene& scene,
     uint64_t plots_generation,
-    std::vector<Vertex>& out
+    std::vector<Vertex>& out,
+    std::vector<std::array<float, 4>>& bounds
 ) {
+    // The world bounds of each triangle a span lists, as the ground index
+    // works them out: the least and greatest x, then z.
+    const auto append_bounds = [](std::span<const Vertex> listed,
+                                  std::size_t first,
+                                  std::vector<std::array<float, 4>>& into) {
+        for (std::size_t at = first; at + 2 < listed.size(); at += 3) {
+            std::array<float, 4> bound{listed[at].x, listed[at].x, listed[at].z, listed[at].z};
+            for (std::size_t corner = 1; corner < 3; ++corner) {
+                bound[0] = std::min(bound[0], listed[at + corner].x);
+                bound[1] = std::max(bound[1], listed[at + corner].x);
+                bound[2] = std::min(bound[2], listed[at + corner].z);
+                bound[3] = std::max(bound[3], listed[at + corner].z);
+            }
+            into.push_back(bound);
+        }
+    };
     bool reached{};
     GroundCellShard* shard = nullptr;
     if (shard_row < scene.ground_cells.rows.size())
@@ -10008,6 +10109,7 @@ bool cut_ground_runs(
             if (const auto found = shard->cuts.find(run.cell_key);
                 found != shard->cuts.end() && found->second.plots_generation == plots_generation &&
                 found->second.source.size() == triangles.size() &&
+                found->second.bounds.size() == triangles.size() / 3 &&
                 (triangles.empty() || std::memcmp(
                                           found->second.source.data(),
                                           triangles.data(),
@@ -10022,12 +10124,15 @@ bool cut_ground_runs(
                 out.insert(out.end(), kept->cut.begin(), kept->cut.end());
             else
                 out.insert(out.end(), triangles.begin(), triangles.end());
+            bounds.insert(bounds.end(), kept->bounds.begin(), kept->bounds.end());
             reached = reached || kept->reached;
             continue;
         }
         const auto mark = out.size();
+        const auto bounds_mark = bounds.size();
         const bool cut_reached = cut_plots(plots, triangles, false, out);
         reached = reached || cut_reached;
+        append_bounds(out, mark, bounds);
         if (shard != nullptr && row == shard_row && triangles.size() <= 1024) {
             GroundCutCell entry{};
             entry.plots_generation = plots_generation;
@@ -10035,6 +10140,9 @@ bool cut_ground_runs(
             entry.reached = cut_reached;
             if (cut_reached)
                 entry.cut.assign(out.begin() + static_cast<std::ptrdiff_t>(mark), out.end());
+            entry.bounds.assign(
+                bounds.begin() + static_cast<std::ptrdiff_t>(bounds_mark), bounds.end()
+            );
             constexpr std::size_t maximum_cuts = 4096;
             if (shard->cuts.size() >= maximum_cuts)
                 shard->cuts.clear();
@@ -10832,7 +10940,8 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                             rband->shard_row,
                             scene,
                             scene.cut_plots_generation,
-                            list.vertices
+                            list.vertices,
+                            list.cut_bounds
                         );
                     } else {
                         list.cut = cut_plots(plots, triangles, false, list.vertices);
@@ -10890,6 +10999,27 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         cut_ground = scene.vertices;
     }
     scene.terrain_vertex_count = cut_ground.size();
+    if (cut_before) {
+        // The kept cut's bounds stay with it.
+        if (scene.cut_bounds.size() != cut_ground.size() / 3)
+            scene.cut_bounds_valid = false;
+    } else if (ground_bands != 0) {
+        // The bounds of the bands' cut ground, from the runs' own cuts.
+        scene.cut_bounds.clear();
+        bool whole = true;
+        for (std::size_t band = 0; band < ground_bands && whole; ++band) {
+            const auto& cut = passes.ground[band];
+            whole = cut.cut_bounds.size() == cut.vertices.size() / 3;
+            scene.cut_bounds.insert(
+                scene.cut_bounds.end(), cut.cut_bounds.begin(), cut.cut_bounds.end()
+            );
+        }
+        scene.cut_bounds_valid = whole && scene.cut_bounds.size() == cut_ground.size() / 3;
+    } else {
+        scene.cut_bounds_valid = false;
+    }
+    if (!scene.cut_bounds_valid)
+        scene.cut_bounds.clear();
     standing_ground.revision =
         cut_before ? scene.cut_revision : (kept && ground_bands == 0 ? source : 0);
     const bool list_ground_beside = cut_before || cut_now || (ground_kept && ground_bands == 0);
@@ -10973,7 +11103,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         if (key.revision == 0 || !scene.ground_index_cache.valid ||
             scene.ground_index_cache.key != key) {
             try {
-                list_ground(scene, cut_ground, standing_ground, in.pool);
+                list_ground(scene, cut_ground, standing_ground, in.pool, scene.cut_bounds_valid);
                 standing_ground.prepared = key;
             } catch (...) {
                 // Preparation cannot move a failure before the original material
@@ -11695,7 +11825,8 @@ bool build(const Inputs& supplied, Scene& scene, std::string& error) {
         uint64_t starting_room = atlas_area - std::min(atlas_area, material_room(scene));
         bench_timers::Span surveying(bench_timers::Stage::survey);
         std::vector<TileDemand> measured_demand;
-        const auto demand = terrain_demand(inputs, scene, starting_room, measured_demand);
+        const auto demand =
+            terrain_demand(inputs, scene, starting_room, measured_demand, inputs.pool);
         // A view whose terrain last had to halve its room, surveying as many
         // tiles, starts in the room it fitted (Scene::terrain_room) rather
         // than emptying the atlas twice more to find it again.
