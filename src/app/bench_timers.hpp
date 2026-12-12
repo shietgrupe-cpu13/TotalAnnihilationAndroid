@@ -26,19 +26,22 @@ namespace oa::app::bench_timers {
 /// A part of the match frame the timers measure. The order is the order of
 /// the bench's STAGE lines.
 enum class Stage : uint8_t {
-    frame,                 ///< render_match_surface, the whole match frame
-    live_total,            ///< render_live_match_surface, the turned view
-    scene_build,           ///< the turned view's scene, built on the processor
-    survey,                ///< the terrain's survey and plan
-    terrain,               ///< the terrain's tiles and triangles
-    terrain_bands,         ///< its bands listed, summed over the drawing threads
-    terrain_pack,          ///< its tiles packed into the atlas
-    terrain_place,         ///< its vertices placed in their tiles' squares
-    terrain_fills,         ///< its packed tiles' texels written
-    ground_sprites,        ///< the effect cards laid on the ground
-    shadows,               ///< the units' shadows
-    foundations,           ///< the buildings' foundations
-    models,                ///< the units' and features' models
+    frame,             ///< render_match_surface, the whole match frame
+    live_total,        ///< render_live_match_surface, the turned view
+    scene_build,       ///< the turned view's scene, built on the processor
+    survey,            ///< the terrain's survey and plan
+    terrain,           ///< the terrain's tiles and triangles
+    terrain_bands,     ///< its bands listed, summed over the drawing threads
+    terrain_pack,      ///< its tiles packed into the atlas
+    terrain_place,     ///< its vertices placed in their tiles' squares
+    terrain_fills,     ///< its packed tiles' texels written
+    ground_sprites,    ///< the effect cards laid on the ground
+    shadows,           ///< the units' shadows
+    foundations,       ///< the buildings' foundations
+    foundations_cut,   ///< the ground bands cut at the plots, summed over the drawing threads
+    foundations_cards, ///< the ground cards' and shadows' lists cut at the plots
+    foundations_rest, ///< the plots' planning, the cut ground's taking and listing, the ground ahead's cut
+    models,           ///< the units' and features' models
     projectiles,           ///< the projectiles
     sprites,               ///< the effect cards standing up
     particles,             ///< the particles
@@ -111,6 +114,9 @@ inline constexpr std::array<StageName, stage_count> stage_names{
      {"ground_sprites", true},
      {"unit_shadows", true},
      {"foundations", true},
+     {"foundations_cut", true},
+     {"foundations_cards", true},
+     {"foundations_rest", true},
      {"models", true},
      {"projectiles", true},
      {"sprites", true},

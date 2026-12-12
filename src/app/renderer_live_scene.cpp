@@ -9925,6 +9925,9 @@ class PassTimes {
             bench_timers::add_nanoseconds(
                 Stage::foundations, passes.ground_cards[band].cut_nanoseconds
             );
+            bench_timers::add_nanoseconds(
+                Stage::foundations_cards, passes.ground_cards[band].cut_nanoseconds
+            );
         }
         add(Stage::shadows, passes.shadow_packing);
         add(Stage::sprites, passes.effect_packing);
@@ -9932,10 +9935,16 @@ class PassTimes {
             add(Stage::shadows, passes.shadows[band]);
             bench_timers::add_nanoseconds(Stage::shadows, passes.shadow_bands[band].nanoseconds);
             bench_timers::add_nanoseconds(Stage::foundations, passes.shadows[band].cut_nanoseconds);
+            bench_timers::add_nanoseconds(
+                Stage::foundations_cards, passes.shadows[band].cut_nanoseconds
+            );
         }
-        for (std::size_t band = 0; band < ground_bands; ++band)
+        for (std::size_t band = 0; band < ground_bands; ++band) {
             bench_timers::add_nanoseconds(Stage::foundations, passes.ground[band].nanoseconds);
+            bench_timers::add_nanoseconds(Stage::foundations_cut, passes.ground[band].nanoseconds);
+        }
         bench_timers::add_nanoseconds(Stage::foundations, foundations + ground_listing);
+        bench_timers::add_nanoseconds(Stage::foundations_rest, foundations + ground_listing);
         add(Stage::models, passes.models);
         for (const auto& band : passes.marker_bands)
             add(Stage::models, band);
@@ -9946,6 +9955,7 @@ class PassTimes {
         bench_timers::add_nanoseconds(Stage::water, joining);
         bench_timers::add_nanoseconds(Stage::terrain, ground_ahead);
         bench_timers::add_nanoseconds(Stage::foundations, ahead_cut);
+        bench_timers::add_nanoseconds(Stage::foundations_rest, ahead_cut);
     }
 
     std::size_t ground_bands{};      ///< the ground's bands cut this frame
