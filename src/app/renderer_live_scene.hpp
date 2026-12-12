@@ -597,8 +597,11 @@ struct PassList {
     /// The list with the structures' plots cut into it, for what lies on
     /// the ground, cut as far as cut_from.
     std::vector<renderer_live_gpu::Vertex> cut_vertices{};
-    std::size_t cut_from{};     ///< the vertices of the list cut so far
-    bool cut{};                 ///< a plot reached the vertices cut so far
+    std::size_t cut_from{}; ///< the vertices of the list cut so far
+    bool cut{};             ///< a plot reached the vertices cut so far
+    /// Every run of the band was listed from a kept cut: its cut is only
+    /// the one stored before, so the ground's revision may stay the same.
+    bool cut_all_kept{};
     uint64_t cut_nanoseconds{}; ///< for the bench: the time cutting them took
     std::size_t peak{};         ///< the most vertices the list held at once
     uint32_t drawn{};           ///< the shadows, models, cards or particles listed

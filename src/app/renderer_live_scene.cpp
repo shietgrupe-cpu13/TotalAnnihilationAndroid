@@ -3861,16 +3861,38 @@ void prepare_ground_cells(Scene& scene, const TerrainCrop& crop) {
     const auto wanted = static_cast<std::size_t>(crop.bottom / tile_edge + 1);
     if (rows.size() < wanted)
         rows.resize(wanted);
-    // Rows of the picture and the few past it are kept; a row left far behind
-    // gives its cells back.
+    // Rows of the picture and the few past it are always kept. The rows
+    // beyond them the camera saw before are kept too, nearest first, while
+    // the kept cells fit their budget, so that a camera turning back to what
+    // it saw lists it again from what it kept; a row past the budget gives
+    // its cells back.
     constexpr int32_t kept_rows_beyond = 4;
+    constexpr std::size_t cell_budget = 65536;
     const int32_t first = crop.top / tile_edge;
     const int32_t last = crop.bottom / tile_edge;
-    for (int32_t row = 0; row < static_cast<int32_t>(rows.size()); ++row) {
-        if (row < first - kept_rows_beyond || row > last + kept_rows_beyond) {
-            rows[static_cast<std::size_t>(row)].cells.clear();
-            rows[static_cast<std::size_t>(row)].cuts.clear();
+    const int32_t row_count = static_cast<int32_t>(rows.size());
+    std::size_t kept_cells = 0;
+    for (int32_t row = std::max(0, first - kept_rows_beyond);
+         row <= std::min(row_count - 1, last + kept_rows_beyond);
+         ++row)
+        kept_cells += rows[static_cast<std::size_t>(row)].cells.size();
+    for (int32_t distance = kept_rows_beyond + 1;; ++distance) {
+        const std::array<int32_t, 2> outer{first - distance, last + distance};
+        bool any = false;
+        for (const int32_t row : outer) {
+            if (row < 0 || row >= row_count)
+                continue;
+            any = true;
+            auto& kept = rows[static_cast<std::size_t>(row)];
+            if (kept_cells + kept.cells.size() <= cell_budget) {
+                kept_cells += kept.cells.size();
+                continue;
+            }
+            kept.cells.clear();
+            kept.cuts.clear();
         }
+        if (!any)
+            break;
     }
 }
 
@@ -3936,11 +3958,16 @@ bool terrain(
     }
     auto& source = scene.ground_source;
     const auto crop = terrain_crop(in);
-    const bool same_source = note_ground_source(source, in, scene, step);
     // The kept cells hold the triangles of one source: a changed source,
-    // however small, lists every cell again.
-    if (!same_source)
+    // however small, lists every cell again. A change of step alone is not
+    // one for them: cells are listed at step 1 only, where the step is not
+    // read, so a camera zooming in and out keeps them.
+    const int32_t step_before = source.step;
+    const bool same_without_step = note_ground_source(source, in, scene, step_before);
+    if (!same_without_step)
         clear_ground_cells(scene);
+    const bool same_source = same_without_step && step_before == step;
+    source.step = step;
     if (in.cache_ground_cells)
         prepare_ground_cells(scene, crop);
     const bool same_picture = ground_covers(source, in, crop, plan.holding);
@@ -9775,6 +9802,7 @@ void clear_list(PassList& list, std::size_t end) {
     list.cut_vertices.clear();
     list.cut_from = 0;
     list.cut = false;
+    list.cut_all_kept = false;
     list.cut_nanoseconds = 0;
     list.peak = 0;
     list.drawn = 0;
@@ -10036,6 +10064,8 @@ void cut_list(const Plots& plots, PassList& list, bool timing) {
 /// @param[in,out] scene the frame, holding the kept cuts by tile row
 /// @param plots_generation the generation of plots
 /// @param[out] out where the cut triangles go, after what it holds already
+/// @param[in,out] all_kept true so far when every run was listed from a kept
+///     cut: the band's cut is exactly the one stored before
 /// @return true when a plot reached any of the band's triangles
 bool cut_ground_runs(
     const Plots& plots,
@@ -10044,7 +10074,8 @@ bool cut_ground_runs(
     uint32_t shard_row,
     Scene& scene,
     uint64_t plots_generation,
-    std::vector<Vertex>& out
+    std::vector<Vertex>& out,
+    bool& all_kept
 ) {
     bool reached{};
     GroundCellShard* shard = nullptr;
@@ -10077,20 +10108,24 @@ bool cut_ground_runs(
             reached = reached || kept->reached;
             continue;
         }
+        all_kept = false;
         const auto mark = out.size();
         const bool cut_reached = cut_plots(plots, triangles, false, out);
         reached = reached || cut_reached;
         if (shard != nullptr && row == shard_row && triangles.size() <= 1024) {
-            GroundCutCell entry{};
+            constexpr std::size_t maximum_cuts = 4096;
+            if (shard->cuts.size() >= maximum_cuts)
+                shard->cuts.clear();
+            // The cell's entry is updated where it is, its room kept from
+            // frame to frame, rather than freed and listed anew.
+            auto& entry = shard->cuts[run.cell_key];
             entry.plots_generation = plots_generation;
             entry.source.assign(triangles.begin(), triangles.end());
             entry.reached = cut_reached;
             if (cut_reached)
                 entry.cut.assign(out.begin() + static_cast<std::ptrdiff_t>(mark), out.end());
-            constexpr std::size_t maximum_cuts = 4096;
-            if (shard->cuts.size() >= maximum_cuts)
-                shard->cuts.clear();
-            shard->cuts[run.cell_key] = std::move(entry);
+            else
+                entry.cut.clear();
         }
     }
     return reached;
@@ -10876,6 +10911,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                             band + 1 < scene.ground_run_bands.size()
                                 ? scene.ground_run_bands[band + 1].first_run
                                 : scene.ground_runs.size();
+                        bool all_kept = true;
                         list.cut = cut_ground_runs(
                             plots,
                             triangles,
@@ -10884,8 +10920,10 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                             rband->shard_row,
                             scene,
                             scene.cut_plots_generation,
-                            list.vertices
+                            list.vertices,
+                            all_kept
                         );
+                        list.cut_all_kept = all_kept;
                     } else {
                         list.cut = cut_plots(plots, triangles, false, list.vertices);
                     }
@@ -11218,11 +11256,19 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             listed += passes.shadows[band].cut_vertices.size();
         if (listed > maximum_vertices)
             throw GeometryFull();
-        // A plot cut into the ground makes it new.
+        // A plot cut into the ground makes it new - unless every band was
+        // listed from the cuts kept before, when the ground is exactly the
+        // cut ground already named, which keeps its revision so that what is
+        // listed from it (the ground index) is kept too.
+        bool cut_all_kept = cut_by_run;
+        for (std::size_t band = 0; band < ground_bands; ++band)
+            cut_all_kept = cut_all_kept && passes.ground[band].cut_all_kept;
         if (cut_before)
             scene.ground_revision = scene.cut_revision;
-        else if (ground_cut)
+        else if (ground_cut && !(cut_all_kept && scene.cut_revision != 0))
             scene.ground_revision = new_ground_revision();
+        else if (cut_all_kept && scene.cut_revision != 0)
+            scene.ground_revision = scene.cut_revision;
         if (kept && !cut_before) {
             if (!cut_now)
                 scene.cut_ground.assign(
