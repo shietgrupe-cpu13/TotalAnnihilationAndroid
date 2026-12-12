@@ -2247,3 +2247,12 @@ as indicative. The engine keeps its own default (4); 6 is available with
   104.4, models 58.8 - the batch's best, so the bounds reuse was the only
   regression and the survey fix holds. Whole batch: 1.37 fps / 724 ms p50
   -> 2.27 / 484 ms.
+- **Batch 2 of caches (9b1fe145): unproven.** Step-only zoom keeps the
+  ground cells, rows beyond the picture stay under a 65536-cell budget,
+  kept cut entries are updated in place, and a fully cached cut keeps its
+  revision. Device (turning): fps 2.13, p50 529.5, foundations 97.7
+  (cut 59.6), survey 19.3, sprites 53.3 - no win beyond the +-9% run to
+  run spread (best run so far is 2.27 / 484.0 at 3bf07d75), and the ground
+  index still rebuilds each frame (30 builds, 0 hits) since a turning
+  camera never leaves every cell unchanged. Kept as exact and bounded, not
+  as measured wins.
