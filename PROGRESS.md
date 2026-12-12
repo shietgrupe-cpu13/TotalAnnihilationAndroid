@@ -2169,3 +2169,30 @@ bands 222.5. The bands' summed thread time rises with contention while the
 terrain wall falls (~12%), and p50 gains ~6% - short runs, so treat the size
 as indicative. The engine keeps its own default (4); 6 is available with
 --draw-threads 6. No code change made.
+
+## Optimization batch 4: persistent plot cuts (2026-12-12)
+
+- **Foundations stage split (eee22ad1).** The bench's foundations stage now
+  also reports foundations_cut (the ground bands cut at the plots),
+  foundations_cards (the ground cards' and shadows' cuts) and
+  foundations_rest (plot planning, the cut ground's taking and listing, the
+  ground ahead's cut). foundations itself is unchanged.
+- **Per-cell cut cache (1f757bfe, --cache-ground-cuts, off by default).**
+  While listing at step 1, each cell's run in its band is noted. The plots'
+  cut then cuts band by band, run by run, keeping each cell's cut in its
+  tile row's shard under a generation of the plots. A run whose placed
+  triangles are byte-identical and whose plots are unchanged is listed from
+  its kept cut: cut_plots cuts each triangle alone and blends each output
+  triangle alone, so a band cut run by run is the band cut whole. Kept cuts
+  are emptied with the kept cells on a source or palette change, pruned
+  with their rows past the picture, and bounded at 4096 per row. Unit test
+  cached_cut_ground compares the full vertex buffers byte for byte across
+  moving pictures, moving plots and an edit.
+- **Device result (1f757bfe, turning, --gpu-presentation, 60 s runs):**
+  foundations 375.2 -> 126.0 ms (cut 326.1 -> 82.3, cards 15.2 -> 14.6,
+  rest 33.9 -> 29.0), p50 637.5 -> 598.2 ms, 1.57 -> 1.71 FPS. Enabling by
+  default once the Portable scene test passes.
+- **Sprite frame bounds (10010425).** surface_effect_lift rescanned every
+  pixel of a frame for its covered bounds per surface-effect sprite; the
+  bounds are now computed once per distinct frame in a sprites call. The
+  bench also splits sprites into sprites_pack and sprites_cards.
