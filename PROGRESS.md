@@ -2279,3 +2279,17 @@ tricks of that family, and where this engine stands:
 Conclusion: the render-side techniques of those engines are already in
 this engine's vocabulary; what remains is the per-frame cost of listing
 models, the ground index rebuild, and the simulation itself.
+
+### Model/index audit (2026-12-13)
+- ModelTransformCache (tested, in the tree) has no frame-time call site: the
+  live model transforms are rebuilt only when dirty (update_model_transforms
+  in present/model), and the cache's intended site (a planning worker) does
+  not exist in the live path. Wiring it would cross layers (present -> app)
+  for a hit only when two units share an exact pose in one frame. Not done.
+- The ground index's bucket layout is pinned exactly by the scene tests
+  (check_indices compares buckets, starts and triangles against a serial
+  reference), so it can only be memoized, never restructured. Its remaining
+  cost is four passes over every triangle in a Debug APK; the bounds memo
+  was measured before and did not move it.
+- Shaders are compiled once at setup; SDL GPU and the driver cache the
+  pipelines. Nothing per-frame to cache there.
