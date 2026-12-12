@@ -10942,15 +10942,32 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     // A surface effect the passes have not guaranteed may still query the
     // ground in its band, where the same pool is busy and the index would
     // be listed serially under the bands' lock: list it here on the free
-    // pool whenever a standing surface effect is among the draws, large
-    // ground or none. The query's own key check takes it as prepared.
-    const bool any_surface =
-        in.pool != nullptr && in.pool->threads() > 1 &&
-        cut_ground.size() >= parallel_index_vertices &&
-        std::any_of(draws.sprites.begin(), draws.sprites.end(), [](const SpriteDraw& sprite) {
-            return sprite.surface_effect && sprite.world_position && !sprite.on_map &&
-                   !sprite.shadow && sprite.frame != nullptr;
-        });
+    // pool whenever a standing surface effect the cards would lift is
+    // among the draws, and not when none is. The query's own key check
+    // takes it as prepared.
+    const bool any_surface = [&] {
+        if (in.pool == nullptr || in.pool->threads() <= 1 ||
+            cut_ground.size() < parallel_index_vertices)
+            return false;
+        std::vector<char> lit(draws.sprites.size(), 0);
+        for (const auto& draw : draws.draws)
+            if (draw.kind == WorldDrawKind::lit_sprite && draw.index < lit.size())
+                lit[draw.index] = 1;
+        for (std::size_t index = 0; index < draws.sprites.size(); ++index) {
+            const auto& sprite = draws.sprites[index];
+            if (!sprite.surface_effect || !sprite.world_position || sprite.on_map ||
+                sprite.shadow || sprite.terrain_decal || !sprite.frame || lit[index] != 0)
+                continue;
+            if (sprite.world_position->y / fixed_scale < in.sea_level)
+                continue;
+            const int32_t x = in.camera_x + sprite.place.x;
+            const int32_t y = in.camera_y + sprite.place.y;
+            if (fog_at(in.sight, x, y) == Fog::black)
+                continue;
+            return true;
+        }
+        return false;
+    }();
     if (surface_query || any_surface) {
         const auto key = ground_index_key(standing_ground.revision, cut_ground.size());
         if (key.revision == 0 || !scene.ground_index_cache.valid ||
