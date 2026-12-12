@@ -10939,7 +10939,19 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                                in.pool->threads() > 1 &&
                                cut_ground.size() >= parallel_index_vertices;
     const bool surface_query = prepare_frame_effects(in, scene, prepare_index);
-    if (surface_query) {
+    // A surface effect the passes have not guaranteed may still query the
+    // ground in its band, where the same pool is busy and the index would
+    // be listed serially under the bands' lock: list it here on the free
+    // pool whenever a standing surface effect is among the draws, large
+    // ground or none. The query's own key check takes it as prepared.
+    const bool any_surface =
+        in.pool != nullptr && in.pool->threads() > 1 &&
+        cut_ground.size() >= parallel_index_vertices &&
+        std::any_of(draws.sprites.begin(), draws.sprites.end(), [](const SpriteDraw& sprite) {
+            return sprite.surface_effect && sprite.world_position && !sprite.on_map &&
+                   !sprite.shadow && sprite.frame != nullptr;
+        });
+    if (surface_query || any_surface) {
         const auto key = ground_index_key(standing_ground.revision, cut_ground.size());
         if (key.revision == 0 || !scene.ground_index_cache.valid ||
             scene.ground_index_cache.key != key) {
