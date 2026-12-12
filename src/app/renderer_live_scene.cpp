@@ -2284,7 +2284,19 @@ uint64_t new_ground_revision() {
 
 /// Keeps exact coordinate bits while their newly generated ground is still hot.
 /// A failed optional allocation leaves every query on its original vertex span.
-void remember_ground_points(Scene& scene, std::span<const Vertex> ground, uint64_t revision) {
+///
+/// @param[in,out] scene the frame, keeping the points
+/// @param ground the ground's vertices
+/// @param revision the ground's revision
+/// @param pool the pool to copy the points in bands on, or none to copy them
+///     in order on the calling thread; each point is its own, so either way
+///     the points are the same
+void remember_ground_points(
+    Scene& scene,
+    std::span<const Vertex> ground,
+    uint64_t revision,
+    platform::job_pool::Pool* pool = nullptr
+) {
     scene.ground_points_revision = 0;
     auto& points = scene.ground_points;
     if (revision == 0 || ground.size() > maximum_vertices)
@@ -2303,11 +2315,20 @@ void remember_ground_points(Scene& scene, std::span<const Vertex> ground, uint64
         std::vector<GroundCoordinate>().swap(points);
         return;
     }
-    for (std::size_t index = 0; index < ground.size(); ++index) {
-        std::memcpy(&points[index].x, &ground[index].x, sizeof(float));
-        std::memcpy(&points[index].z, &ground[index].z, sizeof(float));
-        std::memcpy(&points[index].height, &ground[index].height, sizeof(float));
-    }
+    constexpr std::size_t points_per_band = 16'384;
+    const uint32_t bands =
+        pool != nullptr && pool->threads() > 1
+            ? static_cast<uint32_t>((ground.size() + points_per_band - 1) / points_per_band)
+            : 1;
+    platform::job_pool::run_bands(pool, bands, [&](uint32_t band) {
+        const std::size_t first = ground.size() * band / bands;
+        const std::size_t last = ground.size() * (band + 1) / bands;
+        for (std::size_t index = first; index < last; ++index) {
+            std::memcpy(&points[index].x, &ground[index].x, sizeof(float));
+            std::memcpy(&points[index].z, &ground[index].z, sizeof(float));
+            std::memcpy(&points[index].height, &ground[index].height, sizeof(float));
+        }
+    });
     scene.ground_points_revision = revision;
 }
 
@@ -3838,7 +3859,7 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     scene.ground_kept = true;
     scene.kept_ground_revision = scene.ground_revision;
     scene.terrain_vertex_count = scene.ground_vertices.size();
-    remember_ground_points(scene, scene.ground_vertices, scene.ground_revision);
+    remember_ground_points(scene, scene.ground_vertices, scene.ground_revision, in.pool);
 }
 
 /// Empties the kept ground cells.
@@ -4074,7 +4095,7 @@ bool terrain(
     scene.ground_kept = true;
     scene.kept_ground_revision = scene.ground_revision;
     scene.terrain_vertex_count = scene.ground_vertices.size();
-    remember_ground_points(scene, scene.ground_vertices, scene.ground_revision);
+    remember_ground_points(scene, scene.ground_vertices, scene.ground_revision, in.pool);
     return true;
 }
 
@@ -11323,7 +11344,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             scene.cut_plots = std::move(plots.plots);
             scene.cut_source = source;
             scene.cut_revision = scene.ground_revision;
-            remember_ground_points(scene, scene.cut_ground, scene.cut_revision);
+            remember_ground_points(scene, scene.cut_ground, scene.cut_revision, in.pool);
         }
         times.foundations += pass_clock(timing) - start;
     }
