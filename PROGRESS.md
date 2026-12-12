@@ -2231,3 +2231,14 @@ as indicative. The engine keeps its own default (4); 6 is available with
   519.5, terrain 102.4, foundations 102.7 (cut 65.2), sprites 50.2 - the
   cut cache and the index fixes hold as defaults. Batch start to end:
   1.37 -> 2.12 fps, p50 724 -> 520 ms, on the same scene and settings.
+- **Batch of four (6fc3c586, 6fc3c586 device runs M/M2).** Kept: the fog
+  split places each grid corner once; the standing axes are worked out once
+  per sprites call and no map height is read for a sprite with a world
+  place; the terrain demand survey runs its picture columns in bands
+  (survey+plan 34.6 -> 19.2 ms). Dropped (8b543749): the ground index
+  taking bounds from the kept cuts - foundations were 103 -> 241 ms with
+  it (two runs) while GROUND_INDEX wall stayed ~39 ms a build, so its cost
+  in the cut was paid and the index's was not saved.
+- Device after it (6fc3c586 M2): fps 2.06, p50 516.2, sprites 52.1,
+  terrain 103.7, foundations 240.8 (with the bounds reuse); the reverted
+  build is next.
