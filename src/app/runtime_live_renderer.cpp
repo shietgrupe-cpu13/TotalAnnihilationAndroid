@@ -2360,11 +2360,21 @@ void Runtime::rebuild_live_picking() {
         live.triangle_units.resize(triangles);
         // Terrain has no unit ranges. Kept terrain therefore keeps its zero IDs.
         const std::size_t first_cleared = ground_held ? std::min(ground / 3, triangles) : 0;
-        std::fill(
-            live.triangle_units.begin() + static_cast<std::ptrdiff_t>(first_cleared),
-            live.triangle_units.end(),
-            0
-        );
+        const auto cleared = std::span(live.triangle_units).subspan(first_cleared);
+        constexpr std::size_t units_per_band = 65'536;
+        if (!cleared.empty()) {
+            const auto unit_bands =
+                static_cast<uint32_t>((cleared.size() + units_per_band - 1) / units_per_band);
+            oa::platform::job_pool::run_bands(draw_pool_.get(), unit_bands, [&](uint32_t band) {
+                const std::size_t first = cleared.size() * band / unit_bands;
+                const std::size_t last = cleared.size() * (band + 1) / unit_bands;
+                std::fill(
+                    cleared.begin() + static_cast<std::ptrdiff_t>(first),
+                    cleared.begin() + static_cast<std::ptrdiff_t>(last),
+                    0
+                );
+            });
+        }
         live.picked_ground_revision = parts.scene.ground_revision;
         live.picked_ground_vertices = ground;
         live.picked_projection = live.projection;
