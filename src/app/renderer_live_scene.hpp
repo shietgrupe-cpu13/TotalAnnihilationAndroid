@@ -210,6 +210,16 @@ struct BandPlaces {
     }
 };
 
+/// One run of a ground band's triangles, listed for one cell: where in the
+/// band the cell's triangles begin and how many vertices they hold, in the
+/// band's list before placing and in the placed ground after it, which
+/// keeps the band's order and counts.
+struct GroundRun {
+    uint64_t cell_key{};     ///< the cell's top-left map pixel, as a kept cell's key
+    uint32_t first_vertex{}; ///< where the cell's vertices begin
+    uint32_t vertices{};     ///< how many vertices the cell listed
+};
+
 /// One band of a frame's ground, rows of it drawn apart from the others on
 /// a drawing thread, into a list of its own: a row of tiles, or a row of
 /// the squares drawn far out. Until its tiles are packed and the band is
@@ -228,9 +238,12 @@ struct GroundBand {
     /// The band's height samples and their fog, reused from frame to frame.
     std::vector<std::array<float, 2>> samples{};
     std::vector<bool> merged_columns{}; ///< the columns of tiles drawn whole
-    std::exception_ptr failure{};       ///< a failure, raised in the bands' order
-    bool overflow{};                    ///< it held more vertices than a frame may
-    uint64_t nanoseconds{};             ///< for the bench: the time drawing it took
+    /// The cells the band listed, each a run of its triangles, for the
+    /// plots' cut to keep each cell's cut (GroundCutCell).
+    std::vector<GroundRun> runs{};
+    std::exception_ptr failure{}; ///< a failure, raised in the bands' order
+    bool overflow{};              ///< it held more vertices than a frame may
+    uint64_t nanoseconds{};       ///< for the bench: the time drawing it took
 };
 
 /// One ground cell's listed triangles, kept to list it again unchanged.
@@ -240,18 +253,42 @@ struct GroundCell {
     std::array<renderer_live_gpu::Vertex, 3> triangle{};
 };
 
+/// One ground cell's cut triangles, kept to cut the cell again unchanged:
+/// the placed triangles it was cut from and, where a plot reached them, the
+/// triangles the cut gave, made under one generation of the plots
+/// (Scene::cut_plots_generation). A cell no plot reached keeps no cut: its
+/// triangles are listed again as they are.
+struct GroundCutCell {
+    uint64_t plots_generation{};
+    std::vector<renderer_live_gpu::Vertex> source{};
+    std::vector<renderer_live_gpu::Vertex> cut{};
+    bool reached{};
+};
+
 /// The ground cells one tile row has listed, by cell, kept from frame to
 /// frame. A band of the ground draws one tile row at step 1, so no two bands
 /// share a row and the bands need no lock.
 struct GroundCellShard {
     std::unordered_map<uint64_t, std::vector<GroundCell>> cells{};
-    uint64_t hits{}; ///< cells listed again from what they kept
+    std::unordered_map<uint64_t, GroundCutCell> cuts{};
+    uint64_t hits{};     ///< cells listed again from what they kept
+    uint64_t cut_hits{}; ///< cells cut again from what they kept
 };
 
 /// The ground cells listed before, by tile row, for listing them again while
 /// the ground's source is unchanged. Only rows near the picture are kept.
 struct GroundCellCache {
     std::vector<GroundCellShard> rows{};
+};
+
+/// Where one band of a listed ground begins among the frame's ground runs,
+/// and in which tile row's shard its cells' cuts are kept: the band's first
+/// run, its first placed triangle and how many triangles it holds.
+struct GroundRunBand {
+    uint32_t first_run{};
+    uint32_t first_triangle{};
+    uint32_t triangles{};
+    uint32_t shard_row{};
 };
 
 /// A structure's plot, the ground levelled under it: the map rectangle it
@@ -598,6 +635,12 @@ struct PassLists {
     /// the bands a changed plot reaches are cut again.
     uint64_t ground_source{};
     std::vector<Foundation> ground_plots{};
+    /// How the ground bands above were cut: by the frame's ground runs
+    /// (--cache-ground-cuts), and how many of them there were, so that a
+    /// band kept from the frame before is cut again only by a cut of the
+    /// same banding.
+    bool ground_by_run{};
+    std::size_t ground_band_count{};
     /// The effect cards laid on the ground, by band of the cards' draws.
     std::vector<PassList> ground_cards{};
     /// The units' shadows read from their pictures, and drawn, by band of
@@ -794,6 +837,15 @@ struct Scene {
     std::vector<GroundBand> ground_bands{};
     /// The ground cells listed before, by tile row (GroundCellCache).
     GroundCellCache ground_cells{};
+    /// The cells of the ground last listed in bands, in placed order, and
+    /// where each listing band begins among them, for the plots' cut to
+    /// keep each cell's cut; empty where the ground was not so listed.
+    std::vector<GroundRun> ground_runs{};
+    std::vector<GroundRunBand> ground_run_bands{};
+    bool ground_runs_valid{};
+    /// The plots the kept cells' cuts were made under, and their generation.
+    std::vector<Foundation> cut_cache_plots{};
+    uint64_t cut_plots_generation{1};
     /// The ground drawn ahead of a moving camera, to take over from the
     /// kept ground before its margin runs out.
     GroundAhead ground_ahead{};
@@ -944,6 +996,10 @@ struct Inputs {
     /// List each ground cell from the triangles it listed before, while the
     /// ground's source is unchanged, instead of drawing it again.
     bool cache_ground_cells{};
+    /// Cut each ground cell's placed triangles from the cut it kept for the
+    /// frame's plots, where the cell's triangles and the plots are
+    /// unchanged, instead of cutting them again.
+    bool cache_ground_cuts{};
     /// List the ground the standing cards read on the drawing threads
     /// before the passes start, instead of in the first card band that
     /// reads it, beside the models.

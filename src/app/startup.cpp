@@ -1147,6 +1147,7 @@ constexpr FlagOption kFlagOptions[] = {
     {"--ground-holds-contained-views", &Options::ground_holds_contained_views},
     {"--merge-planar-tiles", &Options::merge_planar_tiles},
     {"--cache-ground-cells", &Options::cache_ground_cells},
+    {"--cache-ground-cuts", &Options::cache_ground_cuts},
     {"--benchmark-check", &Options::benchmark_check},
     {"--mute", &Options::mute},
     {"--check-match-dialogs", &Options::check_match_dialogs},

@@ -1499,6 +1499,101 @@ void cached_cell_ground() {
     OA_CHECK(same(plain, cached));
 }
 
+/// A ground cut from kept cell cuts is the ground cut afresh: the same
+/// vertices in the same order, frame after frame as the picture and the
+/// plots move, and again after an edit, which empties the kept cells.
+void cached_cut_ground() {
+    constexpr uint32_t attributes = 64;
+    constexpr uint32_t width = 200, height = 150;
+    constexpr int32_t fixed = 65536;
+    const auto make = [&](Fixture& fixture, bool cuts) {
+        auto& map = fixture.map;
+        map.tile_width = map.tile_height = attributes / 2;
+        map.attribute_width = map.attribute_height = attributes;
+        map.tile_indices.assign(static_cast<std::size_t>(attributes / 2) * (attributes / 2), 0);
+        map.attributes.assign(static_cast<std::size_t>(attributes) * attributes, {});
+        for (uint32_t row = 0; row < attributes; ++row)
+            for (uint32_t column = 0; column < attributes; ++column)
+                map.attributes[row * attributes + column].height =
+                    static_cast<uint8_t>((column * 7 + row * 3) % 23);
+        auto& in = fixture.inputs;
+        in.sight.mapping = in.sight.line_of_sight = false;
+        in.right = in.bottom = static_cast<int32_t>(attributes) * 16;
+        in.clip_width = width;
+        in.clip_height = height;
+        in.clip_projection = {1, 0, -1, 100, 0.5F, -1, 0.5F, -250, 0, 1, 0, 0};
+        in.cache_ground_cells = true;
+        in.cache_ground_cuts = cuts;
+    };
+    std::array<oa::Unit, 2> units{};
+    for (auto& unit : units) {
+        unit.flags = OA_UNIT_FLAG_BUILDING;
+        unit.footprint_x = unit.footprint_z = 2;
+    }
+    units[0].position = {200 * fixed, 16 * fixed, 200 * fixed};
+    units[1].position = {700 * fixed, 16 * fixed, 700 * fixed};
+    using Vertex = oa::app::renderer_live_gpu::Vertex;
+    const auto same = [](const Fixture& a, const Fixture& b) {
+        const auto& left = a.scene;
+        const auto& right = b.scene;
+        const auto same_bytes = [](const auto& one, const auto& other) {
+            return one.size() == other.size() &&
+                   (one.empty() ||
+                    std::memcmp(one.data(), other.data(), one.size() * sizeof(Vertex)) == 0);
+        };
+        return left.terrain_vertex_count == right.terrain_vertex_count &&
+               same_bytes(left.vertices, right.vertices) &&
+               same_bytes(left.ground_vertices, right.ground_vertices) &&
+               same_bytes(left.cut_ground, right.cut_ground);
+    };
+    Fixture plain, cached;
+    make(plain, false);
+    make(cached, true);
+    for (Fixture* fixture : {&plain, &cached}) {
+        fixture->draws.models.resize(units.size());
+        for (std::size_t index = 0; index < units.size(); ++index) {
+            fixture->draws.models[index].model.unit = &units[index];
+            fixture->draws.models[index].plan.linked.drawn = true;
+        }
+    }
+    const auto build = [&] {
+        for (Fixture* fixture : {&plain, &cached}) {
+            OA_CHECK(live::build(fixture->inputs, fixture->scene, fixture->error));
+            OA_CHECK(fixture->error.empty());
+        }
+        OA_CHECK(same(plain, cached));
+    };
+    build();
+    // The picture moves: the ground is listed again cell by cell, and the
+    // cells cut before are cut from what they kept.
+    for (int frame = 1; frame <= 6; ++frame) {
+        for (Fixture* fixture : {&plain, &cached}) {
+            auto& picture = fixture->inputs.clip_projection;
+            picture[3] += 3 * frame;
+            picture[7] -= 2 * frame;
+            picture[0] = 1 + 0.01F * frame;
+        }
+        build();
+    }
+    uint64_t hits = 0;
+    for (const auto& row : cached.scene.ground_cells.rows)
+        hits += row.cut_hits;
+    OA_CHECK(hits > 0);
+    // A structure moves: its new plots are a new generation, cut alike.
+    units[1].position.x = 760 * fixed;
+    build();
+    units[1].position.x = 700 * fixed;
+    build();
+    // An edit empties the kept cells and their cuts: alike again.
+    for (Fixture* fixture : {&plain, &cached})
+        fixture->map.attributes[3].height += 5;
+    build();
+    // No plots: the ground is cut not at all, alike.
+    for (auto& unit : units)
+        unit.flags = 0;
+    build();
+}
+
 void contained_camera_ground() {
     constexpr uint32_t tiles = 32;
     constexpr uint32_t width = 200, height = 150;
@@ -12109,6 +12204,7 @@ int main() {
     contained_camera_ground();
     planar_tile_ground();
     cached_cell_ground();
+    cached_cut_ground();
     band_places();
     smooth_fog_boundary();
     terrain_zoom_detail();

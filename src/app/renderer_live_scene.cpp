@@ -2314,21 +2314,29 @@ struct GroundDraw {
     bool merge_planar_tiles{};
     /// The kept cells of the ground, or null to list every cell.
     GroundCellCache* kept_cells{};
+    /// Note each cell's run in its band, for the plots' cut to keep each
+    /// cell's cut (--cache-ground-cuts).
+    bool record_runs{};
 };
 
 /// @param source what the ground is drawn from
 /// @param merge_planar_tiles merge a whole level tile at every distance
 /// @param kept_cells the kept ground cells, or null
+/// @param record_runs note each cell's run in its band
 /// @return what a ground drawn from source is drawn from
 GroundDraw ground_draw(
-    const GroundSource& source, bool merge_planar_tiles, GroundCellCache* kept_cells = nullptr
+    const GroundSource& source,
+    bool merge_planar_tiles,
+    GroundCellCache* kept_cells = nullptr,
+    bool record_runs = false
 ) {
     return {
         source,
         {source.fog, source.sight_width, source.sight_height, source.mapping, source.dithered},
         screen_ground_margin + source.picture_margin,
         merge_planar_tiles,
-        kept_cells
+        kept_cells,
+        record_runs
     };
 }
 
@@ -2645,9 +2653,17 @@ void draw_ground_rows(
                 const auto kept = shard->cells.find(cell_key);
                 if (kept != shard->cells.end()) {
                     ++shard->hits;
+                    if constexpr (requires(Tiles& listed, uint64_t key) {
+                                      listed.begin_run(key);
+                                  }) {
+                        tiles.begin_run(cell_key);
+                    }
                     if constexpr (requires(Tiles& listed) { listed.replay(GroundCell{}); }) {
                         for (const auto& piece : kept->second)
                             tiles.replay(piece);
+                    }
+                    if constexpr (requires(Tiles& listed) { listed.end_run(); }) {
+                        tiles.end_run();
                     }
                     continue;
                 }
@@ -2905,7 +2921,8 @@ class BandTiles {
 
     /// @param draw what the ground is drawn from
     /// @param[in,out] band the band, empty
-    BandTiles(const GroundDraw& draw, GroundBand& band) : draw_(draw), band_(band) {}
+    BandTiles(const GroundDraw& draw, GroundBand& band)
+        : draw_(draw), band_(band), record_runs_(draw.record_runs) {}
 
     /// @return the place among the band's tiles of the tile at a painted
     ///     tile position
@@ -2953,10 +2970,32 @@ class BandTiles {
             cell_.push_back(GroundCell{triangle});
     }
 
-    /// Starts keeping the triangles the next cell lists.
+    /// Starts keeping the triangles the next cell lists, and notes where
+    /// the cell's run begins in the band.
     void begin_cell() {
         cell_.clear();
         recording_ = true;
+        run_first_ = static_cast<uint32_t>(band_.vertices.size());
+        run_active_ = true;
+    }
+
+    /// Starts a run of triangles listed again for a kept cell, noting where
+    /// it begins in the band.
+    ///
+    /// @param key the cell
+    void begin_run(uint64_t key) {
+        run_key_ = key;
+        run_first_ = static_cast<uint32_t>(band_.vertices.size());
+        run_active_ = true;
+    }
+
+    /// Ends the run begin_run began, noting it if the cell listed anything.
+    void end_run() {
+        if (record_runs_ && run_active_ && band_.vertices.size() > run_first_)
+            band_.runs.push_back(
+                {run_key_, run_first_, static_cast<uint32_t>(band_.vertices.size() - run_first_)}
+            );
+        run_active_ = false;
     }
 
     /// Keeps the cell's triangles in its tile row's shard, if it listed any.
@@ -2965,6 +3004,9 @@ class BandTiles {
     /// @param key the cell
     void end_cell(GroundCellShard& shard, uint64_t key) {
         recording_ = false;
+        if (record_runs_ && run_active_ && !cell_.empty())
+            band_.runs.push_back({key, run_first_, static_cast<uint32_t>(cell_.size() * 3)});
+        run_active_ = false;
         if (cell_.empty())
             return;
         // A row grown past what a picture's row needs gives its room back
@@ -2997,6 +3039,10 @@ class BandTiles {
     uint32_t last_place_{};
     std::vector<GroundCell> cell_{}; ///< the triangles the cell lists
     bool recording_{};
+    uint64_t run_key_{};   ///< the cell of the run being listed
+    uint32_t run_first_{}; ///< where its triangles begin in the band
+    bool run_active_{};    ///< a run is being listed
+    bool record_runs_{};   ///< note each cell's run in its band
 };
 
 /// Splits the rows of a ground's crop into its bands (GroundBand): a row of
@@ -3035,6 +3081,7 @@ void plan_ground_bands(const GroundSource& source, std::vector<GroundBand>& band
 void draw_ground_band(const GroundDraw& draw, GroundBand& band, bool timing) {
     const uint64_t start = timing ? bench_timers::now_ns() : 0;
     band.vertices.clear();
+    band.runs.clear();
     band.tiles.clear();
     band.places.clear();
     band.squares.clear();
@@ -3367,6 +3414,9 @@ std::vector<std::pair<uint64_t, AtlasRect>> draw_ground(
     }
     if (!whole || listed > maximum_vertices) {
         vertices.clear();
+        scene.ground_runs.clear();
+        scene.ground_run_bands.clear();
+        scene.ground_runs_valid = false;
         PackingTiles tiles(in, scene, plan, draw, vertices);
         std::vector<std::array<float, 2>> samples;
         std::vector<bool> merged_columns;
@@ -3379,7 +3429,26 @@ std::vector<std::pair<uint64_t, AtlasRect>> draw_ground(
         );
         return {tiles.tiles().begin(), tiles.tiles().end()};
     }
-    return pack_ground_tiles(in, scene, plan, bands, moving, leave_room, vertices);
+    const auto squares = pack_ground_tiles(in, scene, plan, bands, moving, leave_room, vertices);
+    // The cells the bands listed, in the placed ground's order: placing a
+    // band keeps its order and counts, so a run's placed place is its
+    // band's placed start plus its place in the band.
+    scene.ground_runs.clear();
+    scene.ground_run_bands.clear();
+    uint32_t placed = 0;
+    for (const auto& band : bands) {
+        scene.ground_run_bands.push_back(
+            {static_cast<uint32_t>(scene.ground_runs.size()),
+             placed / 3,
+             static_cast<uint32_t>(band.vertices.size() / 3),
+             static_cast<uint32_t>(band.top / tile_edge)}
+        );
+        for (const auto& run : band.runs)
+            scene.ground_runs.push_back({run.cell_key, placed + run.first_vertex, run.vertices});
+        placed += static_cast<uint32_t>(band.vertices.size());
+    }
+    scene.ground_runs_valid = true;
+    return squares;
 }
 
 /// The frames the ground drawn ahead of a moving camera (GroundAhead) is
@@ -3681,6 +3750,11 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     auto& ahead = scene.ground_ahead;
     auto& source = scene.ground_source;
     ahead.active = false;
+    // The ground ahead was listed without kept cells, so it has no runs
+    // for the plots' cut to keep its cells' cuts by.
+    scene.ground_runs.clear();
+    scene.ground_run_bands.clear();
+    scene.ground_runs_valid = false;
     source.crop = ahead.source.crop;
     source.clip_projection = ahead.source.clip_projection;
     source.clip_width = ahead.source.clip_width;
@@ -3717,6 +3791,8 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
             }
             passes.ground_plots = scene.cut_plots;
             passes.ground_source = ahead.revision;
+            passes.ground_by_run = false;
+            passes.ground_band_count = bands;
         }
         return;
     }
@@ -3738,8 +3814,10 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
 ///
 /// @param[in,out] scene the kept cells
 void clear_ground_cells(Scene& scene) {
-    for (auto& row : scene.ground_cells.rows)
+    for (auto& row : scene.ground_cells.rows) {
         row.cells.clear();
+        row.cuts.clear();
+    }
 }
 
 /// Makes a kept cell row for every tile row the crop draws, and drops the
@@ -3758,8 +3836,10 @@ void prepare_ground_cells(Scene& scene, const TerrainCrop& crop) {
     const int32_t first = crop.top / tile_edge;
     const int32_t last = crop.bottom / tile_edge;
     for (int32_t row = 0; row < static_cast<int32_t>(rows.size()); ++row) {
-        if (row < first - kept_rows_beyond || row > last + kept_rows_beyond)
+        if (row < first - kept_rows_beyond || row > last + kept_rows_beyond) {
             rows[static_cast<std::size_t>(row)].cells.clear();
+            rows[static_cast<std::size_t>(row)].cuts.clear();
+        }
     }
 }
 
@@ -3908,7 +3988,10 @@ bool terrain(
             scene,
             plan,
             ground_draw(
-                source, in.merge_planar_tiles, in.cache_ground_cells ? &scene.ground_cells : nullptr
+                source,
+                in.merge_planar_tiles,
+                in.cache_ground_cells ? &scene.ground_cells : nullptr,
+                in.cache_ground_cuts
             ),
             scene.vertices,
             moving
@@ -3921,7 +4004,10 @@ bool terrain(
         scene,
         plan,
         ground_draw(
-            source, in.merge_planar_tiles, in.cache_ground_cells ? &scene.ground_cells : nullptr
+            source,
+            in.merge_planar_tiles,
+            in.cache_ground_cells ? &scene.ground_cells : nullptr,
+            in.cache_ground_cuts
         ),
         scene.ground_vertices,
         moving,
@@ -9863,6 +9949,80 @@ void cut_list(const Plots& plots, PassList& list, bool timing) {
     list.cut_nanoseconds += pass_clock(timing) - start;
 }
 
+/// Cuts the frame's plots into one listing band of the ground, run by run,
+/// keeping each run's cut in its tile row's shard (GroundCutCell) for the
+/// frames after: a run whose placed triangles and plots are unchanged is
+/// listed again from what its cut kept. cut_plots cuts each triangle alone
+/// and blends each output triangle alone, so a band cut run by run in
+/// order is the band cut whole, triangle for triangle.
+///
+/// @param plots the frame's plots, at least one
+/// @param band_span the band's placed triangles, in order
+/// @param runs the band's runs, covering band_span in order
+/// @param shard_row the tile row of the band's runs
+/// @param[in,out] scene the frame, holding the kept cuts by tile row
+/// @param plots_generation the generation of plots
+/// @param[out] out where the cut triangles go, after what it holds already
+/// @return true when a plot reached any of the band's triangles
+bool cut_ground_runs(
+    const Plots& plots,
+    std::span<const Vertex> band_span,
+    std::span<const GroundRun> runs,
+    uint32_t shard_row,
+    Scene& scene,
+    uint64_t plots_generation,
+    std::vector<Vertex>& out
+) {
+    bool reached{};
+    GroundCellShard* shard = nullptr;
+    if (shard_row < scene.ground_cells.rows.size())
+        shard = &scene.ground_cells.rows[shard_row];
+    for (const auto& run : runs) {
+        const auto triangles =
+            band_span.subspan(run.first_vertex - runs.front().first_vertex, run.vertices);
+        const uint32_t row =
+            static_cast<uint32_t>(static_cast<uint32_t>(run.cell_key >> 32) / tile_edge);
+        GroundCutCell* kept = nullptr;
+        if (shard != nullptr && row == shard_row) {
+            if (const auto found = shard->cuts.find(run.cell_key);
+                found != shard->cuts.end() && found->second.plots_generation == plots_generation &&
+                found->second.source.size() == triangles.size() &&
+                (triangles.empty() || std::memcmp(
+                                          found->second.source.data(),
+                                          triangles.data(),
+                                          triangles.size() * sizeof(Vertex)
+                                      ) == 0)) {
+                kept = &found->second;
+                ++shard->cut_hits;
+            }
+        }
+        if (kept != nullptr) {
+            if (kept->reached)
+                out.insert(out.end(), kept->cut.begin(), kept->cut.end());
+            else
+                out.insert(out.end(), triangles.begin(), triangles.end());
+            reached = reached || kept->reached;
+            continue;
+        }
+        const auto mark = out.size();
+        const bool cut_reached = cut_plots(plots, triangles, false, out);
+        reached = reached || cut_reached;
+        if (shard != nullptr && row == shard_row && triangles.size() <= 1024) {
+            GroundCutCell entry{};
+            entry.plots_generation = plots_generation;
+            entry.source.assign(triangles.begin(), triangles.end());
+            entry.reached = cut_reached;
+            if (cut_reached)
+                entry.cut.assign(out.begin() + static_cast<std::ptrdiff_t>(mark), out.end());
+            constexpr std::size_t maximum_cuts = 4096;
+            if (shard->cuts.size() >= maximum_cuts)
+                shard->cuts.clear();
+            shard->cuts[run.cell_key] = std::move(entry);
+        }
+    }
+    return reached;
+}
+
 /// Takes a pass's list into the frame once the passes before it are in:
 /// holds the frame to its geometry budget, raises the pass's failure, and
 /// lists the draws it stopped at, packing the materials they need, as the
@@ -10528,9 +10688,50 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         plotted && kept && scene.cut_source == source && scene.cut_plots == plots.plots;
     const std::size_t terrain_count = scene.terrain_vertex_count;
     const auto& ground = ground_kept ? scene.ground_vertices : scene.vertices;
-    times.ground_bands = plotted && !cut_before ? (terrain_count / 3 + ground_band_triangles - 1) /
-                                                      ground_band_triangles
-                                                : 0;
+    // The generation of the plots the kept cells' cuts were made under: a
+    // changed set of plots is a new generation, whose cuts are kept apart
+    // from the cell triangles they were cut from.
+    if (in.cache_ground_cuts && plotted && scene.cut_cache_plots != plots.plots) {
+        scene.cut_cache_plots = plots.plots;
+        if (++scene.cut_plots_generation == 0)
+            ++scene.cut_plots_generation;
+    }
+    // The ground cut run by run, where the bands listed it cell by cell
+    // (--cache-ground-cuts): its runs cover its placed triangles in order,
+    // band by band, and each band's runs lie in one tile row's shard.
+    const bool cut_by_run = [&] {
+        if (!in.cache_ground_cuts || !plotted || cut_before || !scene.ground_runs_valid ||
+            scene.ground_runs.empty() || scene.ground_run_bands.empty())
+            return false;
+        uint32_t at = 0;
+        for (const auto& run : scene.ground_runs) {
+            if (run.first_vertex != at || run.vertices == 0 || run.vertices % 3 != 0)
+                return false;
+            at += run.vertices;
+        }
+        if (at != terrain_count)
+            return false;
+        for (std::size_t band = 0; band < scene.ground_run_bands.size(); ++band) {
+            const auto& rband = scene.ground_run_bands[band];
+            const std::size_t first_run = rband.first_run;
+            const std::size_t past_run = band + 1 < scene.ground_run_bands.size()
+                                             ? scene.ground_run_bands[band + 1].first_run
+                                             : scene.ground_runs.size();
+            uint32_t vertices = 0;
+            for (std::size_t run = first_run; run < past_run; ++run)
+                vertices += scene.ground_runs[run].vertices;
+            if (past_run > scene.ground_runs.size() || vertices != rband.triangles * 3 ||
+                (first_run < past_run &&
+                 scene.ground_runs[first_run].first_vertex != rband.first_triangle * 3))
+                return false;
+        }
+        return true;
+    }();
+    times.ground_bands =
+        plotted && !cut_before
+            ? (cut_by_run ? scene.ground_run_bands.size()
+                          : (terrain_count / 3 + ground_band_triangles - 1) / ground_band_triangles)
+            : 0;
     times.shadow_bands = (draws.models.size() + shadow_band_draws - 1) / shadow_band_draws;
     const std::size_t ground_bands = times.ground_bands;
     const std::size_t shadow_bands = times.shadow_bands;
@@ -10545,7 +10746,9 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     // The kept ground's bands cut before with other plots: only those a
     // changed plot reaches are cut again.
     std::vector<Foundation> changed_plots;
-    const bool recut = ground_bands != 0 && kept && passes.ground_source == source;
+    const bool recut = ground_bands != 0 && kept && passes.ground_source == source &&
+                       passes.ground_by_run == cut_by_run &&
+                       passes.ground_band_count == ground_bands;
     if (recut)
         std::set_symmetric_difference(
             passes.ground_plots.begin(),
@@ -10577,17 +10780,39 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             if (band < ground_bands) {
                 auto& list = passes.ground[band];
                 const uint64_t began = pass_clock(timing);
-                const std::size_t first = band * ground_band_triangles * 3;
-                const auto triangles = std::span<const Vertex>(ground).subspan(
-                    first, std::min(ground_band_triangles * 3, terrain_count - first)
-                );
+                GroundRunBand const* rband = nullptr;
+                std::size_t first = band * ground_band_triangles * 3;
+                std::size_t count = std::min(ground_band_triangles * 3, terrain_count - first);
+                if (cut_by_run) {
+                    rband = &scene.ground_run_bands[band];
+                    first = static_cast<std::size_t>(rband->first_triangle) * 3;
+                    count = static_cast<std::size_t>(rband->triangles) * 3;
+                }
+                const auto triangles = std::span<const Vertex>(ground).subspan(first, count);
                 if (recut && !plots_reach(changed_plots, triangles)) {
                     list.nanoseconds = pass_clock(timing) - began;
                     return;
                 }
                 clear_list(list, 0);
                 try {
-                    list.cut = cut_plots(plots, triangles, false, list.vertices);
+                    if (rband != nullptr) {
+                        const std::size_t past_run =
+                            band + 1 < scene.ground_run_bands.size()
+                                ? scene.ground_run_bands[band + 1].first_run
+                                : scene.ground_runs.size();
+                        list.cut = cut_ground_runs(
+                            plots,
+                            triangles,
+                            std::span<const GroundRun>(scene.ground_runs)
+                                .subspan(rband->first_run, past_run - rband->first_run),
+                            rband->shard_row,
+                            scene,
+                            scene.cut_plots_generation,
+                            list.vertices
+                        );
+                    } else {
+                        list.cut = cut_plots(plots, triangles, false, list.vertices);
+                    }
                 } catch (...) {
                     list.failure = std::current_exception();
                 }
@@ -10902,6 +11127,8 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             if (cut_now) {
                 passes.ground_plots = plots.plots;
                 passes.ground_source = source;
+                passes.ground_by_run = cut_by_run;
+                passes.ground_band_count = ground_bands;
                 scene.listed_ground_revision = scene.ground_revision;
             }
             scene.cut_plots = std::move(plots.plots);

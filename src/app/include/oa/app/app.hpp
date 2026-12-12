@@ -542,6 +542,11 @@ struct Options {
     // Experimental and off by default: a whole level tile is listed as one
     // square at every distance, not only far out.
     bool merge_planar_tiles = false;
+    // Experimental and off by default: a ground cell's placed triangles are
+    // cut at the structures' plots from the cut the cell kept for those
+    // plots, where cell and plots are unchanged (renderer_live_scene_test
+    // cached_cut_ground).
+    bool cache_ground_cuts = false;
     // A ground cell is listed from the triangles it listed before while the
     // ground's source is unchanged. On by default: the listed vertices are
     // byte for byte the same (renderer_live_scene_test cached_cell_ground) and

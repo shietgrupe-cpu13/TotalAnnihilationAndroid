@@ -497,6 +497,8 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         engine_arguments.append("--merge-planar-tiles")
     if args.cache_ground_cells:
         engine_arguments.append("--cache-ground-cells")
+    if args.cache_ground_cuts:
+        engine_arguments.append("--cache-ground-cuts")
     if args.draw_threads:
         engine_arguments.extend(["--draw-threads", str(args.draw_threads)])
     arguments_file = out / "engine-args.txt"
@@ -746,6 +748,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--cache-ground-cells",
         action="store_true",
         help="experimental: list a ground cell from its earlier triangles while the source is unchanged",
+    )
+    run.add_argument(
+        "--cache-ground-cuts",
+        action="store_true",
+        help="experimental: cut a ground cell from the cut it kept for the plots while cell and plots are unchanged",
     )
     run.add_argument(
         "--draw-threads",
