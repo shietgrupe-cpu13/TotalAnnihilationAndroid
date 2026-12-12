@@ -9138,13 +9138,40 @@ float surface_effect_lift(
     return lift;
 }
 
+/// The crop of the frame, in cells, widened to whole cells: what a sprite's
+/// frame is tested against before it is drawn.
+struct SpriteCrop {
+    float left{};
+    float top{};
+    float right{};
+    float bottom{};
+};
+
+/// @param in the frame
+/// @return its crop, in whole cells
+SpriteCrop sprite_crop(const Inputs& in) {
+    return {
+        std::floor(float(in.left) / cell_edge) * cell_edge,
+        std::floor(float(in.top) / cell_edge) * cell_edge,
+        std::ceil(float(in.right) / cell_edge) * cell_edge,
+        std::ceil(float(in.bottom) / cell_edge) * cell_edge
+    };
+}
+
 /// Applies the same visibility and crop tests before sprite material packing and drawing.
 /// @param in the frame
 /// @param sprite the card being considered
 /// @param light_mask its indices name light-table rows
 /// @param ground_pass the card is drawn on terrain rather than standing up
+/// @param crop the frame's crop in whole cells (sprite_crop)
 /// @return whether its current pass can draw it
-bool sprite_drawn(const Inputs& in, const SpriteDraw& sprite, bool light_mask, bool ground_pass) {
+bool sprite_drawn(
+    const Inputs& in,
+    const SpriteDraw& sprite,
+    bool light_mask,
+    bool ground_pass,
+    const SpriteCrop& crop
+) {
     const bool submerged_effect = sprite.world_position && !sprite.on_map &&
                                   sprite.world_position->y / fixed_scale < in.sea_level;
     if (sprite.frame == nullptr ||
@@ -9163,10 +9190,10 @@ bool sprite_drawn(const Inputs& in, const SpriteDraw& sprite, bool light_mask, b
         const float top = float(y) - frame.origin_y;
         const float right = left + frame.width;
         const float bottom = top + frame.height;
-        const float crop_left = std::floor(float(in.left) / cell_edge) * cell_edge;
-        const float crop_top = std::floor(float(in.top) / cell_edge) * cell_edge;
-        const float crop_right = std::ceil(float(in.right) / cell_edge) * cell_edge;
-        const float crop_bottom = std::ceil(float(in.bottom) / cell_edge) * cell_edge;
+        const float crop_left = crop.left;
+        const float crop_top = crop.top;
+        const float crop_right = crop.right;
+        const float crop_bottom = crop.bottom;
         if (right <= crop_left || bottom <= crop_top || left >= crop_right || top >= crop_bottom)
             return false;
         // A black origin can overlap mapped ground. Match decal's cell fog
@@ -9219,6 +9246,7 @@ bool prepare_frame_effects(const Inputs& in, Scene& scene, bool find_surface_que
     for (const auto& draw : in.draws->draws)
         if (draw.kind == WorldDrawKind::lit_sprite && draw.index < lights.size())
             lights[draw.index] = true;
+    const auto crop = sprite_crop(in);
     std::unordered_map<const formats::gaf::RenderedFrame*, std::array<PreparedEffectMaterial, 2>>
         prepared;
     std::unordered_map<uint64_t, std::optional<AtlasRect>> digests;
@@ -9235,14 +9263,14 @@ bool prepare_frame_effects(const Inputs& in, Scene& scene, bool find_surface_que
             ready_prefix = true;
         const bool light = lights[index];
         const bool standing = find_surface_query && ready_prefix && !surface_query &&
-                              sprite_drawn(in, sprite, light, false);
+                              sprite_drawn(in, sprite, light, false, crop);
         if (standing && (!sprite.world_position || sprite.on_map || sprite.shadow))
             ready_prefix = false;
         if (!sprite.world_position || sprite.on_map || sprite.shadow || !sprite.frame)
             continue;
         const bool submerged = sprite.world_position->y / fixed_scale < in.sea_level;
         const bool ground = sprite.terrain_decal || (light && !submerged);
-        if (!sprite_drawn(in, sprite, light, ground))
+        if (!sprite_drawn(in, sprite, light, ground, crop))
             continue;
         auto& cached = prepared[sprite.frame][light ? 1 : 0];
         if (!cached.visited) {
@@ -9371,8 +9399,11 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
     // The ground is cut and stays as it is for the whole pass.
     GroundIndices own_ground;
     GroundIndices& ground_indices = pass.shared_ground ? *pass.shared_ground : own_ground;
-    std::vector<bool> light_masks(in.draws->sprites.size());
-    std::vector<bool> blended_sprites(in.draws->sprites.size());
+    // The flags of the cards, scanned once and kept for the bands after.
+    thread_local std::vector<bool> light_masks;
+    thread_local std::vector<bool> blended_sprites;
+    light_masks.assign(in.draws->sprites.size(), false);
+    blended_sprites.assign(in.draws->sprites.size(), false);
     for (const auto& draw : in.draws->draws) {
         if (draw.index >= light_masks.size())
             continue;
@@ -9381,13 +9412,14 @@ void sprites(const Inputs& in, Pass& pass, bool ground_pass, std::size_t first, 
         if (draw.kind == WorldDrawKind::blended_sprite)
             blended_sprites[draw.index] = true;
     }
-    // Every card stands on the same axes.
+    // Every card stands on the same axes, and is tested against the same crop.
     const auto basis = standing_axes(in.view_direction);
+    const auto crop = sprite_crop(in);
     for (std::size_t index = first; index < last; ++index) {
         begin_draw(pass, index);
         const auto& sprite = in.draws->sprites[index];
         const bool light_mask = light_masks[index];
-        if (!sprite_drawn(in, sprite, light_mask, ground_pass))
+        if (!sprite_drawn(in, sprite, light_mask, ground_pass, crop))
             continue;
         const auto& frame = *sprite.frame;
         const int32_t x = in.camera_x + sprite.place.x;
