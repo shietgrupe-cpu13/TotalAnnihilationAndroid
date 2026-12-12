@@ -2161,3 +2161,11 @@ Fixed in 17ef7e41. (2) Later runs were frozen by the Android cached-app
 freezer (every thread in do_freezer_trap) because the phone slept; the pool
 code itself was read end to end and has no thread-count dependency or lost
 wakeup. The engine's own choice (4 threads) is what the batch results use.
+
+### Thread-count result (2026-12-12, short runs, cache on, phone awake)
+Same APK, 60 s measured: --draw-threads 4 -> fps 1.50, p50 663.4, terrain
+100.2, bands 193.1; --draw-threads 6 -> fps 1.59, p50 623.2, terrain 87.8,
+bands 222.5. The bands' summed thread time rises with contention while the
+terrain wall falls (~12%), and p50 gains ~6% - short runs, so treat the size
+as indicative. The engine keeps its own default (4); 6 is available with
+--draw-threads 6. No code change made.
