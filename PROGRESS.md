@@ -2196,3 +2196,21 @@ as indicative. The engine keeps its own default (4); 6 is available with
   pixel of a frame for its covered bounds per surface-effect sprite; the
   bounds are now computed once per distinct frame in a sprites call. The
   bench also splits sprites into sprites_pack and sprites_cards.
+- **Ground index on the pool (d2ff829a + adc96cb9).** The bench showed 30
+  ground-index builds in 30 frames at 161 ms each, none cached: bounds were
+  parallel but the bucket passes ran serially, and the parallel prepare
+  path was gated on enhanced presentation (off in the bench), so the first
+  standing-card band built it serially under the bands' lock while the
+  others waited. GroundIndex's extremes, buckets, counts and fill now run
+  in bands on the pool (same buckets, starts and order), and run_passes
+  lists the index on the free pool before the passes whenever a standing
+  surface effect is present. Device (449404b7, turning, cuts on):
+  GROUND_INDEX wall 4834 -> 1270 ms over 30 builds, sprites_cards
+  528 -> 6 ms of thread time (the build now charges to sprites_pack,
+  7 -> 49 ms), sprites 536 -> 55 ms, foundations 148 -> 104 ms, p50
+  608 -> 536 ms, 1.61 -> 2.05 FPS. The sprite frame-bounds cache
+  (10010425) showed no measurable change on its own and is kept as exact.
+- **Maven mirror (449404b7).** repo.maven.apache.org returned HTTP 429
+  for three consecutive APK runs; Google's Maven Central mirror now
+  resolves first in platforms/android/settings.gradle, with
+  mavenCentral() as fallback.
