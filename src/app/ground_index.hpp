@@ -181,7 +181,7 @@ class GroundIndex {
         starts.assign(buckets + 1, 0);
         std::size_t total = 0;
         for (std::size_t bucket = 0; bucket < buckets; ++bucket) {
-            starts[bucket] = total;
+            starts[bucket] = static_cast<uint32_t>(total);
             for (uint32_t band = 0; band < band_count; ++band) {
                 auto& band_count_at = counts[static_cast<std::size_t>(band) * buckets + bucket];
                 const auto held = band_count_at;
@@ -189,7 +189,7 @@ class GroundIndex {
                 total += held;
             }
         }
-        starts[buckets] = total;
+        starts[buckets] = static_cast<uint32_t>(total);
         triangles.resize(total);
         std::vector<uint32_t> oversized_cursors(band_count, 0);
         for (uint32_t band = 1; band < band_count; ++band)
