@@ -21,7 +21,10 @@
 namespace oa::platform::job_pool {
 
 /// Most threads the default policy gives a pool, the calling thread included.
-inline constexpr uint32_t default_thread_limit = 4;
+/// Six: on the phone, six drawing threads cut the terrain stage 100 -> 88 ms
+/// and the frame's median 663 -> 623 ms against four, and a job gives the same
+/// result on any number of threads.
+inline constexpr uint32_t default_thread_limit = 6;
 
 /// Most threads a pool runs a job on, the calling thread included.
 inline constexpr uint32_t max_threads = 32;
