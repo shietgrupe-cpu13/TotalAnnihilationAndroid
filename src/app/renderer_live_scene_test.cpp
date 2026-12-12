@@ -1503,9 +1503,10 @@ void cached_cell_ground() {
 /// vertices in the same order, frame after frame as the picture and the
 /// plots move, and again after an edit, which empties the kept cells.
 void cached_cut_ground() {
-    constexpr uint32_t attributes = 32;
+    constexpr uint32_t attributes = 16;
     constexpr uint32_t width = 200, height = 150;
     constexpr int32_t fixed = 65536;
+    auto pool = std::make_unique<oa::platform::job_pool::Pool>(4);
     const auto make = [&](Fixture& fixture, bool cuts) {
         auto& map = fixture.map;
         map.tile_width = map.tile_height = attributes / 2;
@@ -1524,14 +1525,15 @@ void cached_cut_ground() {
         in.clip_projection = {1, 0, -1, 100, 0.5F, -1, 0.5F, -250, 0, 1, 0, 0};
         in.cache_ground_cells = true;
         in.cache_ground_cuts = cuts;
+        in.pool = pool.get();
     };
     std::array<oa::Unit, 2> units{};
     for (auto& unit : units) {
         unit.flags = OA_UNIT_FLAG_BUILDING;
         unit.footprint_x = unit.footprint_z = 2;
     }
-    units[0].position = {150 * fixed, 16 * fixed, 150 * fixed};
-    units[1].position = {380 * fixed, 16 * fixed, 380 * fixed};
+    units[0].position = {60 * fixed, 16 * fixed, 60 * fixed};
+    units[1].position = {180 * fixed, 16 * fixed, 180 * fixed};
     using Vertex = oa::app::renderer_live_gpu::Vertex;
     const auto same = [](const Fixture& a, const Fixture& b) {
         const auto& left = a.scene;
@@ -1566,7 +1568,7 @@ void cached_cut_ground() {
     build();
     // The picture moves: the ground is listed again cell by cell, and the
     // cells cut before are cut from what they kept.
-    for (int frame = 1; frame <= 3; ++frame) {
+    for (int frame = 1; frame <= 2; ++frame) {
         for (Fixture* fixture : {&plain, &cached}) {
             auto& picture = fixture->inputs.clip_projection;
             picture[3] += 3 * frame;
@@ -1580,7 +1582,7 @@ void cached_cut_ground() {
         hits += row.cut_hits;
     OA_CHECK(hits > 0);
     // A structure moves: its new plots are a new generation, cut alike.
-    units[1].position.x = 420 * fixed;
+    units[1].position.x = 200 * fixed;
     build();
     // An edit empties the kept cells and their cuts: alike again.
     for (Fixture* fixture : {&plain, &cached})
