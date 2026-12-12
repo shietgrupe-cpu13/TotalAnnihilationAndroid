@@ -8789,7 +8789,7 @@ void list_ground(
         return;
     }
     build_time.next(diagnostic ? &diagnostic->world_nanoseconds : nullptr);
-    indices.world.emplace(world_axes, memory, reach);
+    indices.world.emplace(world_axes, memory, reach, pool);
     cache.key = key;
     cache.layout = indices.world->layout();
     cache.valid = key.revision != 0;

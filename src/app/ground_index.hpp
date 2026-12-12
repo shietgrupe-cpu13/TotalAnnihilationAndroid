@@ -4,6 +4,8 @@
 
 #include "renderer_live_scene.hpp"
 
+#include "oa/platform/job_pool.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -37,19 +39,61 @@ class GroundIndex {
     ///        bounds along the axes in drawing order
     /// @param reach the greatest distance of a ground vertex from the world's
     ///        origin along x or z, in map pixels
-    GroundIndex(const Axes& axes, GroundIndexMemory& memory, double reach)
+    /// @param pool the pool to list the triangles on in bands, or none to
+    ///        list them in order on the calling thread; either way the
+    ///        buckets hold the same triangles in the same order
+    GroundIndex(
+        const Axes& axes,
+        GroundIndexMemory& memory,
+        double reach,
+        platform::job_pool::Pool* pool = nullptr
+    )
         : axes_(axes), memory_(&memory), reach_(reach) {
         const auto& bounds = memory.bounds;
-        for (const auto& bound : bounds) {
-            low_[0] = std::min(low_[0], double{bound[0]});
-            high_[0] = std::max(high_[0], double{bound[1]});
-            low_[1] = std::min(low_[1], double{bound[2]});
-            high_[1] = std::max(high_[1], double{bound[3]});
-        }
         auto& oversized = memory.oversized;
         oversized.clear();
         if (bounds.empty())
             return;
+        constexpr std::size_t triangles_per_band = 16'384;
+        const uint32_t band_count =
+            pool != nullptr && pool->threads() > 1
+                ? static_cast<uint32_t>(std::min<std::size_t>(
+                      pool->threads(), (bounds.size() + triangles_per_band - 1) / triangles_per_band
+                  ))
+                : 1;
+        const auto range = [&](uint32_t band) {
+            return std::pair<std::size_t, std::size_t>{
+                bounds.size() * band / band_count, bounds.size() * (band + 1) / band_count
+            };
+        };
+        // Each band lists only its own triangles: the bounds' extremes, the
+        // triangles' buckets by their reach, their counts a bucket, and the
+        // fill. Extents and counts merge by maxima and sums, which are the
+        // same in any order, and each bucket's triangles keep drawing order
+        // band after band, so the index is the serial one's.
+        constexpr double most = std::numeric_limits<double>::infinity();
+        std::vector<std::array<double, 2>> band_lows(band_count, {most, most});
+        std::vector<std::array<double, 2>> band_highs(band_count, {-most, -most});
+        platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+            const auto [first, last] = range(band);
+            auto low = band_lows[band];
+            auto high = band_highs[band];
+            for (std::size_t triangle = first; triangle < last; ++triangle) {
+                const auto& bound = bounds[triangle];
+                low[0] = std::min(low[0], double{bound[0]});
+                high[0] = std::max(high[0], double{bound[1]});
+                low[1] = std::min(low[1], double{bound[2]});
+                high[1] = std::max(high[1], double{bound[3]});
+            }
+            band_lows[band] = low;
+            band_highs[band] = high;
+        });
+        for (uint32_t band = 0; band < band_count; ++band) {
+            low_[0] = std::min(low_[0], band_lows[band][0]);
+            high_[0] = std::max(high_[0], band_highs[band][0]);
+            low_[1] = std::min(low_[1], band_lows[band][1]);
+            high_[1] = std::max(high_[1], band_highs[band][1]);
+        }
         const auto count = [&](std::size_t axis) {
             return std::floor((high_[axis] - low_[axis]) / edge_) + 1;
         };
@@ -64,55 +108,105 @@ class GroundIndex {
         listed.resize(bounds.size());
         // The triangles by the most buckets they reach past their own along
         // either axis; the last count holds those reaching further still.
-        std::array<std::size_t, listed_reach_limit + 2> reaches{};
         const auto further = [](uint16_t last, uint16_t first) {
             return static_cast<uint8_t>(std::min(last - first, 255));
         };
-        for (std::size_t triangle = 0; triangle < bounds.size(); ++triangle) {
-            const auto& bound = bounds[triangle];
-            const uint16_t column = bucket(bound[0], 0, columns_);
-            const uint16_t row = bucket(bound[2], 1, rows_);
-            const auto& entry = listed[triangle] = {
-                static_cast<uint16_t>(row * columns_ + column),
-                further(bucket(bound[1], 0, columns_), column),
-                further(bucket(bound[3], 1, rows_), row)
-            };
-            ++reaches[std::min<std::size_t>(
-                std::max(entry.columns, entry.rows), listed_reach_limit + 1
-            )];
-        }
+        std::vector<std::array<std::size_t, listed_reach_limit + 2>> band_reaches(band_count);
+        platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+            const auto [first, last] = range(band);
+            auto& reaches = band_reaches[band];
+            for (std::size_t triangle = first; triangle < last; ++triangle) {
+                const auto& bound = bounds[triangle];
+                const uint16_t column = bucket(bound[0], 0, columns_);
+                const uint16_t row = bucket(bound[2], 1, rows_);
+                const auto& entry = listed[triangle] = {
+                    static_cast<uint16_t>(row * columns_ + column),
+                    further(bucket(bound[1], 0, columns_), column),
+                    further(bucket(bound[3], 1, rows_), row)
+                };
+                ++reaches[std::min<std::size_t>(
+                    std::max(entry.columns, entry.rows), listed_reach_limit + 1
+                )];
+            }
+        });
+        std::array<std::size_t, listed_reach_limit + 2> reaches{};
+        for (const auto& band_reach : band_reaches)
+            for (std::size_t index = 0; index < reaches.size(); ++index)
+                reaches[index] += band_reach[index];
         // The least reach a listed triangle may have that leaves few enough
         // for every query to test.
         std::size_t reach_limit{};
         std::size_t reaching_further = bounds.size() - reaches[0];
         while (reach_limit < listed_reach_limit && reaching_further > oversized_limit)
             reaching_further -= reaches[++reach_limit];
-        starts.assign(columns_ * rows_ + 1, 0);
-        for (std::size_t triangle = 0; triangle < bounds.size(); ++triangle) {
-            const auto& entry = listed[triangle];
-            if (std::max(entry.columns, entry.rows) > reach_limit) {
-                oversized.push_back(static_cast<uint32_t>(triangle));
-                continue;
+        const std::size_t buckets = columns_ * rows_;
+        std::vector<uint32_t> counts(static_cast<std::size_t>(band_count) * buckets, 0);
+        std::vector<std::size_t> band_oversized(band_count, 0);
+        std::vector<std::array<std::size_t, 2>> band_reach(band_count);
+        std::vector<std::array<double, 2>> band_extent(band_count);
+        platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+            const auto [first, last] = range(band);
+            auto& oversized_count = band_oversized[band];
+            auto reach = band_reach[band];
+            auto extent = band_extent[band];
+            auto* const band_counts = counts.data() + static_cast<std::size_t>(band) * buckets;
+            for (std::size_t triangle = first; triangle < last; ++triangle) {
+                const auto& entry = listed[triangle];
+                if (std::max(entry.columns, entry.rows) > reach_limit) {
+                    ++oversized_count;
+                    continue;
+                }
+                reach[0] = std::max<std::size_t>(reach[0], entry.columns);
+                reach[1] = std::max<std::size_t>(reach[1], entry.rows);
+                const auto& bound = bounds[triangle];
+                extent[0] = std::max(extent[0], double{bound[1]} - double{bound[0]});
+                extent[1] = std::max(extent[1], double{bound[3]} - double{bound[2]});
+                ++band_counts[entry.bucket];
             }
-            listed_reach_[0] = std::max<std::size_t>(listed_reach_[0], entry.columns);
-            listed_reach_[1] = std::max<std::size_t>(listed_reach_[1], entry.rows);
-            const auto& bound = bounds[triangle];
-            listed_extent_[0] = std::max(listed_extent_[0], double{bound[1]} - double{bound[0]});
-            listed_extent_[1] = std::max(listed_extent_[1], double{bound[3]} - double{bound[2]});
-            ++starts[entry.bucket + 1];
+            band_reach[band] = reach;
+            band_extent[band] = extent;
+        });
+        std::size_t oversized_total = 0;
+        for (uint32_t band = 0; band < band_count; ++band) {
+            listed_reach_[0] = std::max(listed_reach_[0], band_reach[band][0]);
+            listed_reach_[1] = std::max(listed_reach_[1], band_reach[band][1]);
+            listed_extent_[0] = std::max(listed_extent_[0], band_extent[band][0]);
+            listed_extent_[1] = std::max(listed_extent_[1], band_extent[band][1]);
+            oversized_total += band_oversized[band];
         }
-        for (std::size_t index = 1; index < starts.size(); ++index)
-            starts[index] += starts[index - 1];
-        triangles.resize(starts.back());
-        // Each bucket's start moves on as it is filled, to the next one's.
-        for (std::size_t triangle = 0; triangle < bounds.size(); ++triangle) {
-            const auto& entry = listed[triangle];
-            if (std::max(entry.columns, entry.rows) <= reach_limit)
-                triangles[starts[entry.bucket]++] = static_cast<uint32_t>(triangle);
+        oversized.resize(oversized_total);
+        // Each band's place in each bucket, bands in order: the starts a
+        // serial counting gives, with each band's cursor moved on as it
+        // fills its own triangles.
+        starts.assign(buckets + 1, 0);
+        std::size_t total = 0;
+        for (std::size_t bucket = 0; bucket < buckets; ++bucket) {
+            starts[bucket] = total;
+            for (uint32_t band = 0; band < band_count; ++band) {
+                auto& band_count_at = counts[static_cast<std::size_t>(band) * buckets + bucket];
+                const auto held = band_count_at;
+                band_count_at = static_cast<uint32_t>(total);
+                total += held;
+            }
         }
-        for (std::size_t index = starts.size() - 1; index > 0; --index)
-            starts[index] = starts[index - 1];
-        starts[0] = 0;
+        starts[buckets] = total;
+        triangles.resize(total);
+        std::vector<uint32_t> oversized_cursors(band_count, 0);
+        for (uint32_t band = 1; band < band_count; ++band)
+            oversized_cursors[band] =
+                oversized_cursors[band - 1] + static_cast<uint32_t>(band_oversized[band - 1]);
+        platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+            const auto [first, last] = range(band);
+            auto* const band_counts = counts.data() + static_cast<std::size_t>(band) * buckets;
+            auto& oversized_at = oversized_cursors[band];
+            for (std::size_t triangle = first; triangle < last; ++triangle) {
+                const auto& entry = listed[triangle];
+                if (std::max(entry.columns, entry.rows) > reach_limit)
+                    oversized[oversized_at++] = static_cast<uint32_t>(triangle);
+                else
+                    triangles[band_counts[entry.bucket]++] = static_cast<uint32_t>(triangle);
+            }
+        });
     }
 
     /// Restores the scalar layout beside the same owned index buffers.
