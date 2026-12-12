@@ -262,9 +262,6 @@ struct GroundCutCell {
     uint64_t plots_generation{};
     std::vector<renderer_live_gpu::Vertex> source{};
     std::vector<renderer_live_gpu::Vertex> cut{};
-    /// The world bounds along x and z of each output triangle (cut where a
-    /// plot reached it, source otherwise), kept for the ground index.
-    std::vector<std::array<float, 4>> bounds{};
     bool reached{};
 };
 
@@ -603,11 +600,8 @@ struct PassList {
     std::size_t cut_from{};     ///< the vertices of the list cut so far
     bool cut{};                 ///< a plot reached the vertices cut so far
     uint64_t cut_nanoseconds{}; ///< for the bench: the time cutting them took
-    /// The world bounds of the cut ground's triangles, one per triangle of
-    /// the cut band (run_passes's cut runs), for the ground index.
-    std::vector<std::array<float, 4>> cut_bounds{};
-    std::size_t peak{}; ///< the most vertices the list held at once
-    uint32_t drawn{};   ///< the shadows, models, cards or particles listed
+    std::size_t peak{};         ///< the most vertices the list held at once
+    uint32_t drawn{};           ///< the shadows, models, cards or particles listed
     uint32_t nano_particles{};
     /// The first of its draws the pass did not list, for want of a material
     /// not yet packed: the thread that builds the frame lists them once the
@@ -849,11 +843,6 @@ struct Scene {
     std::vector<GroundRun> ground_runs{};
     std::vector<GroundRunBand> ground_run_bands{};
     bool ground_runs_valid{};
-    /// The world bounds of the frame's cut ground triangles, one per triangle,
-    /// when the cut listed them cell by cell (--cache-ground-cuts): the
-    /// ground index takes them rather than listing them again.
-    std::vector<std::array<float, 4>> cut_bounds{};
-    bool cut_bounds_valid{};
     /// The plots the kept cells' cuts were made under, and their generation.
     std::vector<Foundation> cut_cache_plots{};
     uint64_t cut_plots_generation{1};

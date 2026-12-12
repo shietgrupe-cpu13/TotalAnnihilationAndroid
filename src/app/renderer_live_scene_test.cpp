@@ -1548,47 +1548,15 @@ void cached_cut_ground() {
                same_bytes(left.ground_vertices, right.ground_vertices) &&
                same_bytes(left.cut_ground, right.cut_ground);
     };
-    // The ground index the surface effect below builds is the same too: its
-    // bounds taken from the kept cuts are the banded listing's.
-    const auto same_index = [](const Fixture& a, const Fixture& b) {
-        const auto& one = a.scene.ground_index_memory;
-        const auto& other = b.scene.ground_index_memory;
-        return one.bounds.size() == other.bounds.size() &&
-               (one.bounds.empty() || std::memcmp(
-                                          one.bounds.data(),
-                                          other.bounds.data(),
-                                          one.bounds.size() * sizeof(one.bounds[0])
-                                      ) == 0) &&
-               one.buckets.size() == other.buckets.size() &&
-               (one.buckets.empty() || std::memcmp(
-                                           one.buckets.data(),
-                                           other.buckets.data(),
-                                           one.buckets.size() * sizeof(one.buckets[0])
-                                       ) == 0) &&
-               one.starts == other.starts && one.triangles == other.triangles &&
-               one.oversized == other.oversized;
-    };
     Fixture plain, cached;
     make(plain, false);
     make(cached, true);
-    // A standing surface effect, which queries the ground index; its frame
-    // outlives every build below.
-    oa::formats::gaf::RenderedFrame flash{};
-    flash.width = flash.height = 8;
-    flash.pixels.assign(64, ground_index);
-    flash.coverage.assign(64, 1);
     for (Fixture* fixture : {&plain, &cached}) {
         fixture->draws.models.resize(units.size());
         for (std::size_t index = 0; index < units.size(); ++index) {
             fixture->draws.models[index].model.unit = &units[index];
             fixture->draws.models[index].plan.linked.drawn = true;
         }
-        oa::app::SpriteDraw effect{};
-        effect.frame = &flash;
-        effect.place = {64, 64};
-        effect.surface_effect = true;
-        effect.world_position = oa::FixedVec3{100 * fixed, 20 * fixed, 100 * fixed};
-        fixture->draws.sprites.push_back(effect);
     }
     const auto build = [&] {
         for (Fixture* fixture : {&plain, &cached}) {
@@ -1596,7 +1564,6 @@ void cached_cut_ground() {
             OA_CHECK(fixture->error.empty());
         }
         OA_CHECK(same(plain, cached));
-        OA_CHECK(same_index(plain, cached));
     };
     build();
     // The picture moves: the ground is listed again cell by cell, and the

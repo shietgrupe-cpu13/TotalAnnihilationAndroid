@@ -3786,7 +3786,6 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     scene.ground_runs.clear();
     scene.ground_run_bands.clear();
     scene.ground_runs_valid = false;
-    scene.cut_bounds_valid = false;
     source.crop = ahead.source.crop;
     source.clip_projection = ahead.source.clip_projection;
     source.clip_width = ahead.source.clip_width;
@@ -8648,14 +8647,11 @@ ground_coordinates(const Scene& scene, std::span<const Vertex> ground, uint64_t 
 /// @param ground the frame's ground triangles, cut by foundations
 /// @param[out] indices the pass's ground index, listed afresh
 /// @param pool the free pool for independent bounds, or none for the lazy path
-/// @param use_cut_bounds take the bounds of the ground cut run by run from
-///        the cut that kept them (Scene::cut_bounds), when they cover it
 void list_ground(
     Scene& scene,
     std::span<const Vertex> ground,
     GroundIndices& indices,
-    platform::job_pool::Pool* pool = nullptr,
-    bool use_cut_bounds = false
+    platform::job_pool::Pool* pool = nullptr
 ) {
     indices.listed = true;
     indices.world.reset();
@@ -8787,55 +8783,30 @@ void list_ground(
         }
         return result;
     };
-    // The bounds of a ground cut run by run are kept with its cuts: taking
-    // them is the banded listing's own result, triangle for triangle, when
-    // they cover it and every one is finite.
-    const bool kept_bounds =
-        use_cut_bounds && scene.cut_bounds.size() == triangles &&
-        std::all_of(scene.cut_bounds.begin(), scene.cut_bounds.end(), [](const auto& bound) {
-            return std::isfinite(bound[0]) && std::isfinite(bound[1]) && std::isfinite(bound[2]) &&
-                   std::isfinite(bound[3]);
-        });
+    // Every band keeps the original corner order and writes only its own
+    // triangles. Finite nonnegative maxima reduce exactly in any order.
+    constexpr std::size_t triangles_per_band = 16'384;
+    constexpr std::size_t maximum_bands =
+        (maximum_vertices / 3 + triangles_per_band - 1) / triangles_per_band;
+    std::array<BoundSummary, maximum_bands> summaries{};
+    const auto bands = static_cast<uint32_t>(
+        pool != nullptr && pool->threads() > 1
+            ? std::min(maximum_bands, (triangles + triangles_per_band - 1) / triangles_per_band)
+            : 1
+    );
+    platform::job_pool::run_bands(pool, bands, [&](uint32_t band) {
+        const auto previous = base::float_precision::save_float_control();
+        base::float_precision::restore_float_control(control);
+        summaries[band] = bounds(triangles * band / bands, triangles * (band + 1) / bands);
+        base::float_precision::restore_float_control(previous);
+    });
     double reach{};
     bool same = compare_bounds;
-    if (kept_bounds) {
-        for (std::size_t triangle = 0; triangle < triangles; ++triangle) {
-            const auto& world = scene.cut_bounds[triangle];
-            reach = std::max(
-                {reach,
-                 std::abs(double{world[0]}),
-                 std::abs(double{world[1]}),
-                 std::abs(double{world[2]}),
-                 std::abs(double{world[3]})}
-            );
-            if (same && !same_bound(world_bounds[triangle], world))
-                same = false;
-            world_bounds[triangle] = world;
-        }
-    } else {
-        // Every band keeps the original corner order and writes only its own
-        // triangles. Finite nonnegative maxima reduce exactly in any order.
-        constexpr std::size_t triangles_per_band = 16'384;
-        constexpr std::size_t maximum_bands =
-            (maximum_vertices / 3 + triangles_per_band - 1) / triangles_per_band;
-        std::array<BoundSummary, maximum_bands> summaries{};
-        const auto bands = static_cast<uint32_t>(
-            pool != nullptr && pool->threads() > 1
-                ? std::min(maximum_bands, (triangles + triangles_per_band - 1) / triangles_per_band)
-                : 1
-        );
-        platform::job_pool::run_bands(pool, bands, [&](uint32_t band) {
-            const auto previous = base::float_precision::save_float_control();
-            base::float_precision::restore_float_control(control);
-            summaries[band] = bounds(triangles * band / bands, triangles * (band + 1) / bands);
-            base::float_precision::restore_float_control(previous);
-        });
-        for (uint32_t band = 0; band < bands; ++band) {
-            if (!summaries[band].finite)
-                return;
-            reach = std::max(reach, summaries[band].reach);
-            same = same && summaries[band].same;
-        }
+    for (uint32_t band = 0; band < bands; ++band) {
+        if (!summaries[band].finite)
+            return;
+        reach = std::max(reach, summaries[band].reach);
+        same = same && summaries[band].same;
     }
     // Revision labels may change without changing any triangle's index
     // bounds. Restore only an exactly identical ordered list and reach.
@@ -9053,9 +9024,9 @@ float surface_effect_lift(
             }
         }
         if (!listed.listed)
-            list_ground(scene, ground_triangles, listed, nullptr, scene.cut_bounds_valid);
+            list_ground(scene, ground_triangles, listed);
     } else if (!listed.listed) {
-        list_ground(scene, ground_triangles, listed, nullptr, scene.cut_bounds_valid);
+        list_ground(scene, ground_triangles, listed);
     }
     const auto& indices = listed;
     const auto coordinates = ground_coordinates(scene, ground_triangles, indices.revision);
@@ -9802,7 +9773,6 @@ void clear_list(PassList& list, std::size_t end) {
     list.translucent_vertices.clear();
     list.translucent_ranges.clear();
     list.cut_vertices.clear();
-    list.cut_bounds.clear();
     list.cut_from = 0;
     list.cut = false;
     list.cut_nanoseconds = 0;
@@ -10066,8 +10036,6 @@ void cut_list(const Plots& plots, PassList& list, bool timing) {
 /// @param[in,out] scene the frame, holding the kept cuts by tile row
 /// @param plots_generation the generation of plots
 /// @param[out] out where the cut triangles go, after what it holds already
-/// @param[out] bounds the world bounds of each triangle it appends, one per
-///     triangle, from the kept cut or listed now
 /// @return true when a plot reached any of the band's triangles
 bool cut_ground_runs(
     const Plots& plots,
@@ -10076,25 +10044,8 @@ bool cut_ground_runs(
     uint32_t shard_row,
     Scene& scene,
     uint64_t plots_generation,
-    std::vector<Vertex>& out,
-    std::vector<std::array<float, 4>>& bounds
+    std::vector<Vertex>& out
 ) {
-    // The world bounds of each triangle a span lists, as the ground index
-    // works them out: the least and greatest x, then z.
-    const auto append_bounds = [](std::span<const Vertex> listed,
-                                  std::size_t first,
-                                  std::vector<std::array<float, 4>>& into) {
-        for (std::size_t at = first; at + 2 < listed.size(); at += 3) {
-            std::array<float, 4> bound{listed[at].x, listed[at].x, listed[at].z, listed[at].z};
-            for (std::size_t corner = 1; corner < 3; ++corner) {
-                bound[0] = std::min(bound[0], listed[at + corner].x);
-                bound[1] = std::max(bound[1], listed[at + corner].x);
-                bound[2] = std::min(bound[2], listed[at + corner].z);
-                bound[3] = std::max(bound[3], listed[at + corner].z);
-            }
-            into.push_back(bound);
-        }
-    };
     bool reached{};
     GroundCellShard* shard = nullptr;
     if (shard_row < scene.ground_cells.rows.size())
@@ -10109,7 +10060,6 @@ bool cut_ground_runs(
             if (const auto found = shard->cuts.find(run.cell_key);
                 found != shard->cuts.end() && found->second.plots_generation == plots_generation &&
                 found->second.source.size() == triangles.size() &&
-                found->second.bounds.size() == triangles.size() / 3 &&
                 (triangles.empty() || std::memcmp(
                                           found->second.source.data(),
                                           triangles.data(),
@@ -10124,15 +10074,12 @@ bool cut_ground_runs(
                 out.insert(out.end(), kept->cut.begin(), kept->cut.end());
             else
                 out.insert(out.end(), triangles.begin(), triangles.end());
-            bounds.insert(bounds.end(), kept->bounds.begin(), kept->bounds.end());
             reached = reached || kept->reached;
             continue;
         }
         const auto mark = out.size();
-        const auto bounds_mark = bounds.size();
         const bool cut_reached = cut_plots(plots, triangles, false, out);
         reached = reached || cut_reached;
-        append_bounds(out, mark, bounds);
         if (shard != nullptr && row == shard_row && triangles.size() <= 1024) {
             GroundCutCell entry{};
             entry.plots_generation = plots_generation;
@@ -10140,9 +10087,6 @@ bool cut_ground_runs(
             entry.reached = cut_reached;
             if (cut_reached)
                 entry.cut.assign(out.begin() + static_cast<std::ptrdiff_t>(mark), out.end());
-            entry.bounds.assign(
-                bounds.begin() + static_cast<std::ptrdiff_t>(bounds_mark), bounds.end()
-            );
             constexpr std::size_t maximum_cuts = 4096;
             if (shard->cuts.size() >= maximum_cuts)
                 shard->cuts.clear();
@@ -10940,8 +10884,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                             rband->shard_row,
                             scene,
                             scene.cut_plots_generation,
-                            list.vertices,
-                            list.cut_bounds
+                            list.vertices
                         );
                     } else {
                         list.cut = cut_plots(plots, triangles, false, list.vertices);
@@ -10999,27 +10942,6 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         cut_ground = scene.vertices;
     }
     scene.terrain_vertex_count = cut_ground.size();
-    if (cut_before) {
-        // The kept cut's bounds stay with it.
-        if (scene.cut_bounds.size() != cut_ground.size() / 3)
-            scene.cut_bounds_valid = false;
-    } else if (ground_bands != 0) {
-        // The bounds of the bands' cut ground, from the runs' own cuts.
-        scene.cut_bounds.clear();
-        bool whole = true;
-        for (std::size_t band = 0; band < ground_bands && whole; ++band) {
-            const auto& cut = passes.ground[band];
-            whole = cut.cut_bounds.size() == cut.vertices.size() / 3;
-            scene.cut_bounds.insert(
-                scene.cut_bounds.end(), cut.cut_bounds.begin(), cut.cut_bounds.end()
-            );
-        }
-        scene.cut_bounds_valid = whole && scene.cut_bounds.size() == cut_ground.size() / 3;
-    } else {
-        scene.cut_bounds_valid = false;
-    }
-    if (!scene.cut_bounds_valid)
-        scene.cut_bounds.clear();
     standing_ground.revision =
         cut_before ? scene.cut_revision : (kept && ground_bands == 0 ? source : 0);
     const bool list_ground_beside = cut_before || cut_now || (ground_kept && ground_bands == 0);
@@ -11103,7 +11025,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         if (key.revision == 0 || !scene.ground_index_cache.valid ||
             scene.ground_index_cache.key != key) {
             try {
-                list_ground(scene, cut_ground, standing_ground, in.pool, scene.cut_bounds_valid);
+                list_ground(scene, cut_ground, standing_ground, in.pool);
                 standing_ground.prepared = key;
             } catch (...) {
                 // Preparation cannot move a failure before the original material
