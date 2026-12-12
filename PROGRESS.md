@@ -2256,3 +2256,26 @@ as indicative. The engine keeps its own default (4); 6 is available with
   index still rebuilds each frame (30 builds, 0 hits) since a turning
   camera never leaves every cell unchanged. Kept as exact and bounded, not
   as measured wins.
+
+## Research: what huge-battle RTS engines do (2026-12-13)
+
+Compared with Beyond All Reason (on Recoil, a Spring-lineage engine) and
+Supreme Commander: Forged Alliance (FAF is its Lua layer). The rendering
+tricks of that family, and where this engine stands:
+
+- Terrain drawn in cached chunks, batched: done here (ground cells, kept
+  ground, plot cuts).
+- Render lists built on several threads: done here (bands on the pool).
+- Unit models drawn from per-type geometry, instanced on the card: done
+  here (ModelCards, card types).
+- Unit level of detail down to impostors: here body LOD, then owner
+  coloured distance markers.
+- Frustum culling, shadow handling: here culling, shadow pictures and rows.
+- Posed-model transform reuse across identical draws: ModelTransformCache
+  exists and is tested here, but no frame-time path uses it; wiring it needs
+  the model runtime's rebuild site, not the scene renderer's.
+- Simulation spread over threads: not done here, and outside the renderer.
+
+Conclusion: the render-side techniques of those engines are already in
+this engine's vocabulary; what remains is the per-frame cost of listing
+models, the ground index rebuild, and the simulation itself.
