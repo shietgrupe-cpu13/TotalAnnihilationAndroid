@@ -13,6 +13,8 @@ Commands
 ``run``         play a scene on a lane and write its manifest and logs.
 ``compare``     baseline against candidate: each metric's change, refusing an
                 A/B whose scenes or exact digests differ.
+``ab``          alternating repeated A/B of two engine argument sets on one
+                APK, compared by the sides' medians.
 ``report``      Markdown of every run under a results directory.
 
 Lanes
@@ -31,6 +33,7 @@ explicit ``--install``, and it keeps every result in its own directory.
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import re
@@ -502,6 +505,10 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
         engine_arguments.append("--cache-ground-cuts")
     if args.draw_threads:
         engine_arguments.extend(["--draw-threads", str(args.draw_threads)])
+    if args.engine_args:
+        # Extra engine arguments, as a shell would quote them: an A/B's
+        # differing flags (--no-cache-ground-cuts and the like).
+        engine_arguments.extend(shlex.split(args.engine_args))
     arguments_file = out / "engine-args.txt"
     arguments_file.write_text("\n".join(engine_arguments) + "\n", encoding="utf-8", newline="\n")
     _push(adb, serial, arguments_file, f"{staging}/args.txt")
@@ -705,6 +712,68 @@ def command_report(args) -> int:
     return 0
 
 
+# ----------------------------------------------------------------------- ab
+
+
+def command_ab(args) -> int:
+    """Alternating repeated A/B of two engine argument sets on one APK.
+
+    Each repeat runs the baseline side and the candidate side of the same
+    scene, the order reversed on every other repeat so that heat or drift
+    over the session falls on both sides alike; then the sides' medians are
+    compared. Every run keeps its own manifest, logs and monitors.
+    """
+    if args.repeats < 1:
+        say("ab: --repeats must be at least 1")
+        return 2
+    root = Path(args.out)
+    root.mkdir(parents=True, exist_ok=True)
+    sides = {"baseline": args.baseline_args, "candidate": args.candidate_args}
+    order = ["baseline", "candidate"]
+    for repeat in range(args.repeats):
+        if repeat % 2 == 1:
+            order.reverse()
+        for side in order:
+            run_args = copy.copy(args)
+            run_args.out = str(root / f"{side}-{repeat + 1}")
+            run_args.engine_args = sides[side]
+            say(f"ab: {side} {repeat + 1} of {args.repeats}: {sides[side] or 'engine defaults'}")
+            if command_run(run_args) != 0:
+                say(f"ab: the {side} run did not measure; no A/B is claimed")
+                return 1
+    runs = {
+        side: [
+            results.RunManifest.from_json(
+                results.read_json(root / f"{side}-{number + 1}" / "manifest.json")
+            )
+            for number in range(args.repeats)
+        ]
+        for side in sides
+    }
+    before = results.medians(runs["baseline"])
+    after = results.medians(runs["candidate"])
+    report = {
+        "schema": "oa-harness.ab/1",
+        "scene": args.scene,
+        "repeats": args.repeats,
+        "baseline_args": args.baseline_args,
+        "candidate_args": args.candidate_args,
+        "baseline": before,
+        "candidate": after,
+    }
+    results.atomic_write_json(root / "ab.json", report)
+    say(f"ab: {args.scene}, medians of {args.repeats} runs a side")
+    for name in sorted(set(before) & set(after)):
+        if not name.startswith(
+            ("result.fps", "result.low1_fps", "measure.frame.p", "stage.")
+        ):
+            continue
+        old, new = before[name], after[name]
+        percent = f" ({(new / old - 1.0) * 100.0:+.1f}%)" if old else ""
+        say(f"  {name:34} {old:12.2f} -> {new:12.2f}{percent}")
+    return 0
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -789,9 +858,25 @@ def build_parser() -> argparse.ArgumentParser:
         default=0,
         help="engine --draw-threads: drawing threads, 0 for the engine's own choice",
     )
+    run.add_argument(
+        "--engine-args",
+        default="",
+        help="extra engine arguments, quoted as a shell would, e.g. \"--no-cache-ground-cuts\"",
+    )
     run.add_argument("--timeout", type=float, default=1800)
     run.add_argument("--out", required=True)
     run.set_defaults(function=command_run)
+
+    ab = sub.add_parser(
+        "ab",
+        parents=[run],
+        add_help=False,
+        help="alternating repeated A/B of two engine argument sets on one APK",
+    )
+    ab.add_argument("--baseline-args", default="", help="engine arguments of the baseline side")
+    ab.add_argument("--candidate-args", default="", help="engine arguments of the candidate side")
+    ab.add_argument("--repeats", type=int, default=2, help="how many runs of each side")
+    ab.set_defaults(function=command_ab)
 
     compare = sub.add_parser("compare", help="baseline against candidate")
     compare.add_argument("--baseline", required=True)

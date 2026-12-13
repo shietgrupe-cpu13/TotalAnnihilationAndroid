@@ -1116,10 +1116,11 @@ namespace {
     return package_install::opens_file(file) || package_install::opens_replay(file);
 }
 
-/// An option that takes no value and turns on one member of Options.
+/// An option that takes no value and sets one member of Options.
 struct FlagOption {
     std::string_view name;
     bool Options::* member{};
+    bool value{true}; ///< what it sets the member to
 };
 
 /// The options that take no value and do nothing but turn on their member.
@@ -1148,6 +1149,8 @@ constexpr FlagOption kFlagOptions[] = {
     {"--merge-planar-tiles", &Options::merge_planar_tiles},
     {"--cache-ground-cells", &Options::cache_ground_cells},
     {"--cache-ground-cuts", &Options::cache_ground_cuts},
+    {"--no-cache-ground-cells", &Options::cache_ground_cells, false},
+    {"--no-cache-ground-cuts", &Options::cache_ground_cuts, false},
     {"--benchmark-check", &Options::benchmark_check},
     {"--mute", &Options::mute},
     {"--check-match-dialogs", &Options::check_match_dialogs},
@@ -1286,9 +1289,9 @@ constexpr FlagOption kFlagOptions[] = {
 /// @param[in,out] options the options read so far
 /// @return true when kFlagOptions lists the option
 [[nodiscard]] bool take_flag_option(std::string_view argument, Options& options) {
-    for (const auto& [name, member] : kFlagOptions)
+    for (const auto& [name, member, value] : kFlagOptions)
         if (argument == name) {
-            options.*member = true;
+            options.*member = value;
             return true;
         }
     return false;

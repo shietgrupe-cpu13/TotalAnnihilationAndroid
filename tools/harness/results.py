@@ -22,6 +22,7 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 
 SCHEMA = "oa-harness.run/1"
 
@@ -376,6 +377,27 @@ def _flatten(manifest: RunManifest) -> dict[str, float]:
         if key in counts:
             metrics[f"counts.{key}"] = float(counts[key])
     return metrics
+
+
+def metrics(manifest: RunManifest) -> dict[str, float]:
+    """The comparable metrics of one run, as dotted names."""
+    return _flatten(manifest)
+
+
+def medians(runs: list[RunManifest]) -> dict[str, float]:
+    """Each metric's median over several runs of one side of an A/B.
+
+    The median of repeats is what an A/B compares: one run's frame time
+    swings several percent with heat and scheduling, its repeats' middle
+    does not.
+    """
+    if not runs:
+        return {}
+    all_metrics = [_flatten(run) for run in runs]
+    names = set(all_metrics[0])
+    for one in all_metrics[1:]:
+        names &= set(one)
+    return {name: float(median(one[name] for one in all_metrics)) for name in sorted(names)}
 
 
 def compare(baseline: RunManifest, candidate: RunManifest) -> dict:

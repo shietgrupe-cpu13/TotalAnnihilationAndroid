@@ -9,7 +9,8 @@ lane exists and keeps every result as evidence.
 python tools/harness/harness.py doctor
 python tools/harness/harness.py list-scenes
 python tools/harness/harness.py prepare --download <run-id> --artifact harness-linux-host --commit <sha> --out E:\Harness\builds\<sha>
-python tools/harness/harness.py run --lane host --exe E:\Harness\builds\<sha>\oa-game --game-dir "D:\Games\Total Annihilation" --scene far-out --out E:\TALogs\workspace\runs\<id>
+python tools/harness/harness.py run --lane device --serial <serial> --scene turning --install app-debug.apk --gpu-presentation --out E:\TALogs\workspace\runs\<id>
+python tools/harness/harness.py ab --lane device --serial <serial> --scene turning --install app-debug.apk --gpu-presentation --baseline-args "--no-cache-ground-cuts" --candidate-args "" --repeats 2 --out E:\TALogs\workspace\runs\<id>
 python tools/harness/harness.py compare --baseline runs\a\run-1\manifest.json --candidate runs\b\run-1\manifest.json
 python tools/harness/harness.py report --runs E:\TALogs\workspace\runs
 ```
@@ -27,8 +28,11 @@ python tools/harness/harness.py report --runs E:\TALogs\workspace\runs
 `run-N/manifest.json` (schema `oa-harness.run/1`): the build's commit and
 executable SHA-256, the lane, scene, command and environment, the frame and
 stage times, the exact `world` digest and `cpu_image_sha256`, and whether it
-measured with the reason when it did not. Beside it: `stdout.txt`, `log.txt`
-and `bench.txt`. `summary.json` indexes the runs of one invocation.
+measured with the reason when it did not. Beside it: `stdout.txt`, `log.txt`, `bench.txt` and `monitors.json` (the
+device's temperature, thermal status, CPU share, frequencies and free memory
+while it played, when the device offers them). `summary.json` indexes the
+runs of one invocation. An `ab` invocation writes each side's run folders and
+`ab.json` with the sides' medians.
 
 `compare` refuses an A/B whose scenes, resolutions, backends or exact digests
 differ, so an optimization is never credited from a run of another picture.
