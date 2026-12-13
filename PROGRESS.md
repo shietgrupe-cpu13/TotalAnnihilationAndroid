@@ -2332,3 +2332,11 @@ models, the ground index rebuild, and the simulation itself.
   packed in one frame against 36 on average - when a new ground revision
   needs many tiles at once. The ground-ahead pipeline exists to spread that
   packing; whether it engages in this scene is the next question.
+- **The spike's root cause (frame log, 2b6308ff, optimized):** the worst
+  frames are exactly the frames that redraw the ground (ground_revisions 1):
+  the ahead pipeline packs at most 256 tiles a frame (ground_ahead_packs)
+  while a big ground needs 1700+, so it overruns its fixed 13-frame budget
+  and the frame that takes the ground packs every tile at once (worst
+  logged frame 311.6 ms, 1731 tiles). Fix e88ab7ea: once
+  kept_ground_runs_out, the packing and the cut take the rest in the frames
+  left, as the card send already did - same ground, same picture, sooner.
