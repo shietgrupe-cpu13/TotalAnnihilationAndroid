@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The battle while the camera turns slowly, 2 degrees a second for 25
+# seconds: pictures that barely move, where the kept ground and its cells
+# are reused most, so a cache's hit rate shows here.
+label turning-slow
+stage battle.stage
+players 2
+warmup_ticks 600
+measure_seconds 25
+shot_at 12
+centre_x 1980
+centre_z 2080
+yaw 0
+pitch -53
+zoom 1
+turn_rate 2

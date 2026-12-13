@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The battle close up while the camera turns 6 degrees a second, for 25
+# seconds: the most cards and effects on screen, the ground redrawn often.
+label turning-close
+stage battle.stage
+players 2
+warmup_ticks 600
+measure_seconds 25
+shot_at 12
+centre_x 1980
+centre_z 2080
+yaw 0
+pitch -53
+zoom 2
+turn_rate 6

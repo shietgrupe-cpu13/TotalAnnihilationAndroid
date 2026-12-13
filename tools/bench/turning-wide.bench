@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The whole battlefield turning 6 degrees a second for 25 seconds, at the
+# farthest zoom: terrain squares, every unit and the whole map in reach.
+label turning-wide
+stage battle.stage
+players 2
+warmup_ticks 600
+measure_seconds 25
+shot_at 12
+centre_x 1980
+centre_z 2080
+yaw 0
+pitch -53
+zoom 0
+turn_rate 6
