@@ -2316,3 +2316,10 @@ models, the ground index rebuild, and the simulation itself.
   heaviest ground, the whole battlefield), sprites 60.7, models 57.2;
   turning-slow 2.75 / 334.4 (125.6, 54.2, 28.4, 55.9 - the cache-friendly
   case). Device 39-41 C, thermal status 0 throughout.
+- **The optimized native build, measured (6f3ccafa, turning, 6 threads):**
+  fps 16.45, p50 52.7 ms, p95 107.3; terrain 14.6, foundations 15.4,
+  sprites 3.4, models 7.3; device 34.2 C, thermal status 0. -PoaNativeOptimized
+  (the APK workflow's optimized_native input) builds the same debug variant at
+  -O2 without NDEBUG. Every number before this was an unoptimised (-O0)
+  build: ~7x slower than what players run. The remaining CPU stages are now
+  small in absolute terms; the frame is 52.7 ms at the median.
