@@ -12,6 +12,7 @@ python tools/harness/harness.py prepare --download <run-id> --artifact harness-l
 python tools/harness/harness.py run --lane device --serial <serial> --scene turning --install app-debug.apk --gpu-presentation --out E:\TALogs\workspace\runs\<id>
 python tools/harness/harness.py ab --lane device --serial <serial> --scene turning --install app-debug.apk --gpu-presentation --baseline-args "--no-cache-ground-cuts" --candidate-args "" --repeats 2 --out E:\TALogs\workspace\runs\<id>
 python tools/harness/harness.py compare --baseline runs\a\run-1\manifest.json --candidate runs\b\run-1\manifest.json
+python tools/harness/harness.py diagnose --run E:\TALogs\workspace\runs\<id> --baseline E:\TALogs\workspace\runs\<other>
 python tools/harness/harness.py report --runs E:\TALogs\workspace\runs
 ```
 

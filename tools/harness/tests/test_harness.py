@@ -139,6 +139,36 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(results.medians([]), {})
 
 
+class DiagnoseTest(unittest.TestCase):
+    def test_a_run_reads_as_its_verdict_and_heaviest_stages(self):
+        import harness
+
+        lines = harness.diagnose_lines(
+            manifest(),
+            {"temperature_c": {"min": 30.0, "max": 34.0}, "thermal_status_max": 2,
+             "cpu_busy_percent": {"median": 42.3}, "memory_available_kb_min": 1000},
+            "bench: GROUND_INDEX builds 3 hits 1\nbench: nothing here\n",
+        )
+        text = "\n".join(lines)
+        self.assertIn("measured: yes", text)
+        self.assertIn("p50 110.0", text)
+        # The heaviest stage comes before the lighter ones.
+        self.assertLess(text.index("frame"), text.index("full draw"))
+        self.assertIn("GROUND_INDEX", text)
+        self.assertNotIn("nothing here", text)
+        # Thermal status 2 warns that the numbers may be throttled.
+        self.assertIn("throttled", text)
+
+    def test_an_unmeasured_run_says_why(self):
+        import harness
+
+        run = manifest()
+        run.measured = False
+        run.reason = "the bench did not finish"
+        lines = harness.diagnose_lines(run, None, "")
+        self.assertTrue(any("measured: NO - the bench did not finish" in line for line in lines))
+
+
 class ViewTest(unittest.TestCase):
     def test_overrides_keep_comments_and_other_keys(self):
         text = "# a comment\nlabel far-out\nzoom 0\nturn_rate 0\n"

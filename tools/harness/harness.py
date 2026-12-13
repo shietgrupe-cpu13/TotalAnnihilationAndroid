@@ -15,6 +15,8 @@ Commands
                 A/B whose scenes or exact digests differ.
 ``ab``          alternating repeated A/B of two engine argument sets on one
                 APK, compared by the sides' medians.
+``diagnose``    what one run says: verdict, percentiles, heaviest stages,
+                thermal range, engine counters, and deltas against a baseline.
 ``report``      Markdown of every run under a results directory.
 
 Lanes
@@ -774,6 +776,126 @@ def command_ab(args) -> int:
     return 0
 
 
+# ----------------------------------------------------------------- diagnose
+
+
+def diagnose_lines(
+    manifest: results.RunManifest,
+    monitors: dict | None,
+    bench_text: str,
+    baseline: results.RunManifest | None = None,
+) -> list[str]:
+    """What one run says, for reading a performance result fast.
+
+    The verdict (measured or why not), the frame's percentiles, the heaviest
+    stages, the device's thermal range, the engine's own count lines, and,
+    given a baseline run, each metric's change with an A/B's refusal when the
+    two are not an A/B.
+    """
+    lines = [
+        f"{manifest.label or manifest.run_id}: {manifest.scene}, {manifest.lane}, "
+        f"{manifest.commit[:8]}, {manifest.backend}"
+    ]
+    if manifest.measured:
+        lines.append("  measured: yes")
+    else:
+        lines.append(f"  measured: NO - {manifest.reason or 'no reason recorded'}")
+    bench = manifest.bench
+    result = bench.get("result")
+    if result:
+        lines.append(
+            f"  fps {result['fps']:.2f} (1% low {result['low1_fps']:.2f}), "
+            f"{result['frames']} frames over {result['seconds']:.1f} s, {result['ticks']} ticks"
+        )
+    frame = bench.get("measures", {}).get("frame")
+    if frame:
+        lines.append(
+            f"  frame ms: p50 {frame['p50']:.1f}  p95 {frame['p95']:.1f}  p99 {frame['p99']:.1f}  "
+            f"max {frame['max']:.1f}"
+        )
+    stages = sorted(bench.get("stages", {}).items(), key=lambda entry: -entry[1])[:8]
+    if stages:
+        lines.append("  heaviest stages (ms):")
+        for name, value in stages:
+            lines.append(f"    {name:34} {value:9.2f}")
+    counts = bench.get("counts") or {}
+    if counts:
+        lines.append(
+            f"  counts: units {counts.get('units')} drawn {counts.get('drawn')} "
+            f"vertices {counts.get('vertices')} models {counts.get('models')} "
+            f"sprites {counts.get('sprites')} shadows {counts.get('shadows')}"
+        )
+    if monitors:
+        temperature = monitors.get("temperature_c", {})
+        busy_median = monitors.get("cpu_busy_percent", {}).get("median")
+        busy_text = f"{busy_median:.1f}%" if busy_median is not None else "-"
+        lines.append(
+            f"  device: temperature {temperature.get('min')}-{temperature.get('max')} C, "
+            f"thermal status {monitors.get('thermal_status_max')}, cpu busy median {busy_text}, "
+            f"free memory at least {monitors.get('memory_available_kb_min')} kB"
+        )
+        if (monitors.get("thermal_status_max") or 0) >= 2:
+            lines.append("  thermal status 2 or more: the numbers may be throttled")
+    for line in bench_text.splitlines():
+        if any(
+            tag in line
+            for tag in (
+                "GROUND_INDEX",
+                "GROUNDHOLD",
+                "GROUND revisions",
+                "ATLAS terrain_packs",
+                "ATLAS packed by",
+            )
+        ):
+            lines.append("  " + line.strip().removeprefix("bench: "))
+    if baseline is not None:
+        report = results.compare(baseline, manifest)
+        if not report["comparable"]:
+            lines.append("  not an A/B: " + "; ".join(report["problems"]))
+        for name, values in report["metrics"].items():
+            if not (
+                name in ("result.fps", "result.low1_fps")
+                or name.startswith(("measure.frame.", "stage."))
+            ):
+                continue
+            percent = "" if values["percent"] is None else f" ({values['percent']:+.1f}%)"
+            lines.append(
+                f"  {name:34} {values['baseline']:9.2f} -> {values['candidate']:9.2f}{percent}"
+            )
+    return lines
+
+
+def command_diagnose(args) -> int:
+    folder = Path(args.run)
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.is_file():
+        say(f"diagnose: no manifest.json in {folder}")
+        return 2
+    manifest = results.RunManifest.from_json(results.read_json(manifest_path))
+    monitors = None
+    if (folder / "monitors.json").is_file():
+        monitors = results.read_json(folder / "monitors.json")
+    bench_text = ""
+    if (folder / "bench.txt").is_file():
+        bench_text = (folder / "bench.txt").read_text(encoding="utf-8", errors="replace")
+    baseline = None
+    if args.baseline:
+        baseline_path = Path(args.baseline) / "manifest.json"
+        if not baseline_path.is_file():
+            say(f"diagnose: no manifest.json in {args.baseline}")
+            return 2
+        baseline = results.RunManifest.from_json(results.read_json(baseline_path))
+    for line in diagnose_lines(manifest, monitors, bench_text, baseline):
+        say(line)
+    if args.out:
+        Path(args.out).write_text(
+            "\n".join(diagnose_lines(manifest, monitors, bench_text, baseline)) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    return 0 if manifest.measured else 1
+
+
 # --------------------------------------------------------------------- main
 
 
@@ -889,6 +1011,12 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--runs", required=True)
     report.add_argument("--out", default="")
     report.set_defaults(function=command_report)
+
+    diagnose = sub.add_parser("diagnose", help="what one run says, for reading a result fast")
+    diagnose.add_argument("--run", required=True, help="a run's folder")
+    diagnose.add_argument("--baseline", default="", help="another run's folder to compare with")
+    diagnose.add_argument("--out", default="")
+    diagnose.set_defaults(function=command_diagnose)
     return parser
 
 
