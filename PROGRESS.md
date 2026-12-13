@@ -2309,3 +2309,10 @@ models, the ground index rebuild, and the simulation itself.
   default is confirmed with repeats and thermal evidence.
 - Four more turning scenes (view files only): turning-close, turning-high,
   turning-wide, turning-slow.
+- **Scene baselines (93eb7479, 60 s each, --gpu-presentation, 6 threads):**
+  turning-close 2.89 fps / p50 358.2 (terrain 62.6, foundations 56.2,
+  sprites 34.5, models 41.3); turning-high 2.17 / 487.6 (101.9, 95.0, 56.0,
+  58.4); turning-wide 2.12 / 520.0 (terrain 165.9, foundations 204.7 - the
+  heaviest ground, the whole battlefield), sprites 60.7, models 57.2;
+  turning-slow 2.75 / 334.4 (125.6, 54.2, 28.4, 55.9 - the cache-friendly
+  case). Device 39-41 C, thermal status 0 throughout.
