@@ -47,6 +47,7 @@ sys.path.insert(0, str(HERE))
 
 import results  # noqa: E402
 import scenes as scene_catalog  # noqa: E402
+import monitor  # noqa: E402
 
 ADB_CANDIDATES = (
     os.environ.get("ADB"),
@@ -529,6 +530,22 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     say("run: the bench is playing on the phone ...")
     deadline = clock + args.timeout
     finished = False
+    # The device's counters, read before the bench, every few seconds while
+    # it plays, and once after: temperature, thermal status, CPU share,
+    # frequencies and free memory, each when the device offers it.
+    monitors: list[dict] = []
+
+    def shell(command: str) -> str:
+        return _adb(adb, serial, "shell", command).stdout or ""
+
+    def sample() -> None:
+        try:
+            monitors.append(monitor.snapshot(shell))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+
+    sample()
+    next_sample = time.monotonic() + 10
     while time.monotonic() < deadline:
         # The bench's own end marker, not the process: the app stays alive
         # after the bench prints DONE, so waiting on its exit never returns.
@@ -538,7 +555,11 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
             break
         if not _running(adb, serial, package):
             break
+        if time.monotonic() >= next_sample:
+            sample()
+            next_sample = time.monotonic() + 10
         time.sleep(5)
+    sample()
     duration = time.monotonic() - clock
     # The session this harness started is stopped once its bench ended (or
     # ran too long); a player's session is never touched because the run
@@ -567,6 +588,14 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     ok, reason = results.measured(parsed)
     if not finished:
         ok, reason = False, f"the bench did not finish within {args.timeout:.0f} s"
+    monitors_summary = monitor.summarize(monitors)
+    results.atomic_write_json(out / "monitors.json", monitors_summary)
+    temperature = monitors_summary["temperature_c"]["max"]
+    if temperature is not None:
+        say(
+            f"run: device {temperature:.1f} C at most, "
+            f"thermal status {monitors_summary['thermal_status_max']}"
+        )
     manifest = results.RunManifest(
         run_id=f"{started.replace(':', '').replace('-', '')}-{scene.id}-device",
         lane="device",
