@@ -139,6 +139,16 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(results.medians([]), {})
 
 
+class PreferencesTest(unittest.TestCase):
+    def test_extra_lines_are_appended_last(self):
+        import harness
+
+        text = harness.preferences_text(['"open-annihilation.anti-aliasing" "0"'])
+        # The override comes after the bench's own lines, so it wins.
+        self.assertTrue(text.startswith(harness.preferences_text([])))
+        self.assertEqual(text.splitlines()[-1], '"open-annihilation.anti-aliasing" "0"')
+
+
 class DiagnoseTest(unittest.TestCase):
     def test_a_run_reads_as_its_verdict_and_heaviest_stages(self):
         import harness

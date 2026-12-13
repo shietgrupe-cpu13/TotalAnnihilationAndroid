@@ -439,6 +439,18 @@ def _running(adb: str, serial: str, package: str) -> bool:
     return False
 
 
+def preferences_text(lines: list[str]) -> str:
+    """The bench's preferences with extra lines appended.
+
+    @param lines the extra preferences lines, as the command line gives them
+    @return the preferences file's text
+    """
+    text = (ROOT / "tools" / "bench" / "preferences.conf").read_text(encoding="utf-8")
+    for line in lines:
+        text += line.rstrip("\n") + "\n"
+    return text
+
+
 def _run_device(args, scene: scene_catalog.Scene) -> int:
     adb = find_adb()
     if not adb:
@@ -484,7 +496,9 @@ def _run_device(args, scene: scene_catalog.Scene) -> int:
     view_text = scene_catalog.write_view(scene.source.read_text(encoding="utf-8"), overrides)
     view.write_text(view_text, encoding="utf-8", newline="\n")
     _push(adb, serial, ROOT / "tools" / "bench" / "battle.stage", f"{staging}/battle.stage")
-    _push(adb, serial, ROOT / "tools" / "bench" / "preferences.conf", f"{staging}/preferences.conf")
+    preferences_file = out / "preferences.conf"
+    preferences_file.write_text(preferences_text(args.preference), encoding="utf-8", newline="\n")
+    _push(adb, serial, preferences_file, f"{staging}/preferences.conf")
     _push(adb, serial, view, f"{staging}/view.bench")
     engine_arguments = [
         "--skip-intro",
