@@ -3682,8 +3682,12 @@ void pack_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
     // The tiles' texels are written once this frame's are packed, on the
     // drawing threads.
     std::vector<TerrainFill> fills;
+    // Once the kept ground is about to run out, the rest of the tiles is
+    // packed now rather than in the frame that takes the ground.
+    const std::size_t pack_limit =
+        ahead.send_rest ? std::numeric_limits<std::size_t>::max() : ground_ahead_packs;
     try {
-        while (packs < ground_ahead_packs) {
+        while (packs < pack_limit) {
             if (!ahead.unpacked.empty()) {
                 const uint64_t key = ahead.unpacked.back();
                 ahead.unpacked.pop_back();
@@ -9920,8 +9924,11 @@ bool plots_reach(std::span<const Foundation> plots, std::span<const Vertex> tria
 }
 
 /// @return the bands of the cut of the ground drawn ahead a frame cuts at
-///     most: its bands over ground_cut_frames frames
+///     most: its bands over ground_cut_frames frames, or every band left
+///     once the kept ground is about to run out and the rest must be ready
 std::size_t cut_share(const GroundAhead& ahead) {
+    if (ahead.send_rest)
+        return ahead.cut_queue.size();
     const std::size_t bands =
         (ahead.vertices.size() / 3 + ground_band_triangles - 1) / ground_band_triangles;
     return (bands + ground_cut_frames - 1) / ground_cut_frames;
