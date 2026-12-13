@@ -51,6 +51,16 @@ android {
                     "-DOA_PROCESS_SPAWNING=OFF",
                     "-DOA_SELF_UPDATE=OFF",
                     "-DOA_BONEYARDS=OFF"
+                // -PoaNativeOptimized builds the same debug variant, its
+                // manifest and signing unchanged, with the native library
+                // optimised like the Check build (-O2, no NDEBUG, so
+                // assertions stay): the frame rates of what players run,
+                // measurable over ADB. The default build stays unoptimised,
+                // the one to step through.
+                if (project.hasProperty("oaNativeOptimized")) {
+                    arguments "-DCMAKE_C_FLAGS_DEBUG=-O2 -g1",
+                        "-DCMAKE_CXX_FLAGS_DEBUG=-O2 -g1"
+                }
                 // CI restores a ccache (see android-apk.yml): where ccache
                 // is named, it launches the native compile so unchanged
                 // translation units come from cache instead of recompiling.

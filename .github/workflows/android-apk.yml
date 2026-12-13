@@ -3,6 +3,11 @@ name: Android ARM64 APK
 
 on:
   workflow_dispatch:
+    inputs:
+      optimized_native:
+        description: "Build the native library optimised (-O2, assertions kept)"
+        type: boolean
+        default: false
   push:
     branches: [android-development]
     paths:
@@ -96,7 +101,11 @@ jobs:
           echo "OA_ANDROID_DEVICE_KEY_PASSWORD=$OA_ANDROID_DEVICE_KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Run launcher unit tests
         working-directory: platforms/android
-        run: gradle --no-daemon :app:testDebugUnitTest
+        env:
+          # -PoaNativeOptimized builds the native library optimised (see
+          # build.gradle); the workflow's optimized_native input sets it.
+          OPTIMIZED: ${{ inputs.optimized_native && '-PoaNativeOptimized' || '' }}
+        run: gradle --no-daemon $OPTIMIZED :app:testDebugUnitTest
       - name: Build ARM64 debug APK
         working-directory: platforms/android
         env:
@@ -119,6 +128,9 @@ jobs:
           # changes, change the cache key prefix with it.
           CCACHE_COMPILERCHECK: none
           CCACHE_SLOPPINESS: include_file_mtime
+          # -PoaNativeOptimized builds the native library optimised (see
+          # build.gradle); the workflow's optimized_native input sets it.
+          OPTIMIZED: ${{ inputs.optimized_native && '-PoaNativeOptimized' || '' }}
         run: |
           ccache --set-config=max_size=3G
           ccache --set-config=direct_mode=false
@@ -126,7 +138,7 @@ jobs:
           ccache --show-config | grep -E 'cache_dir|compiler_check|direct_mode|max_size|sloppiness' || true
           echo '--- ccache stats BEFORE build (restored baseline; counters are cumulative) ---'
           ccache --show-stats
-          gradle --no-daemon --stacktrace :app:assembleDebug
+          gradle --no-daemon --stacktrace $OPTIMIZED :app:assembleDebug
           echo '--- ccache stats AFTER build (delta vs BEFORE = this run) ---'
           ccache --show-stats
       # The debug overlay exports MainActivity so the harness can start it
