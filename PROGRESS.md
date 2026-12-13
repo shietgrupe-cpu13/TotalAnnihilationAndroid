@@ -1,4 +1,4 @@
-# TotalAnnihilationAndroid — progress
+# TotalAnnihilationAndroid â€” progress
 
 Last updated: 2026-12-09 (Asia/Manila)
 Repository: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid
@@ -18,7 +18,7 @@ gameplay/multiplayer all stay inside the game.
 
 Whenever a completed APK build is ready for device testing, always
 publish it to a nightly pre-release and give the user the direct APK
-link — never leave a testable build only as a CI artifact. Each nightly
+link â€” never leave a testable build only as a CI artifact. Each nightly
 states its source commit, CI run, and SHA-256.
 
 ### Signing: persistent key, update-in-place (standing instruction)
@@ -32,7 +32,7 @@ states its source commit, CI run, and SHA-256.
   2026-12-08): every nightly is
   signed with the stable device-test key already held in the
   `OA_ANDROID_DEVICE_*` GitHub secrets (the same key the
-  `feature/android-game-import` branch uses) — never committed to the
+  `feature/android-game-import` branch uses) â€” never committed to the
   repository. The workflow decodes it to the runner temp dir,
   `build.gradle` signs the debug build with it when present (local
   fallback: per-machine debug key), and `versionCode` follows the CI
@@ -55,7 +55,7 @@ states its source commit, CI run, and SHA-256.
 
 - Every nightly APK asset is named `TA##.apk` (never the generic
   `app-debug.apk`): `##` is a simple sequential test-build counter
-  for published nightlies — `TA01.apk`, `TA02.apk`, … zero-padded to
+  for published nightlies â€” `TA01.apk`, `TA02.apk`, â€¦ zero-padded to
   at least two digits (`TA100.apk` after `TA99.apk`).
 - The counter starts at `TA01` with the first persistently-signed
   build and increases by one per published nightly. It is the
@@ -64,7 +64,7 @@ states its source commit, CI run, and SHA-256.
   the release notes for traceability). CI-only or failed runs do not
   consume a number, and the earlier `app-debug.apk` nightlies do not
   count.
-- Counter: last published `TA##` is `TA17` — the next nightly is
+- Counter: last published `TA##` is `TA17` â€” the next nightly is
   `TA18.apk`. Update this line after every published nightly.
 - TA01 published 2026-12-08 (Manila): pre-release
   `android-nightly-2026.12.08-ta01`, source commit
@@ -245,7 +245,7 @@ states its source commit, CI run, and SHA-256.
 ### Log source: Google Drive "TALogs" (standing instruction)
 
 - When the user says to fetch/check logs, TALogs means the diagnostics
-  ZIP(s) on the user's Google Drive (the "TALogs" uploads) — that is
+  ZIP(s) on the user's Google Drive (the "TALogs" uploads) â€” that is
   the canonical source. Do not expect a local TALogs folder on `E:\`
   (none exists) and do not treat `adb` as the primary source unless a
   device is actually attached.
@@ -255,16 +255,16 @@ states its source commit, CI run, and SHA-256.
 - The Drive link must be shared as "anyone with the link": an earlier
   attempt returned a Drive sign-in page (401) instead of the ZIP. If a
   fetch returns an HTML sign-in page, say so and ask the user to fix
-  the sharing or attach the file directly — never claim logs were
+  the sharing or attach the file directly â€” never claim logs were
   checked when the download failed.
 - Working fetch method on this PC: rclone (`gdrive:` remote,
-  `E:\Tools\rclone\rclone-v1.76.0-windows-amd64\rclone.exe`) — list
+  `E:\Tools\rclone\rclone-v1.76.0-windows-amd64\rclone.exe`) â€” list
   `gdrive:TALogs` with `lsjson`/`lsl`, then `copyto` the newest
   "Total Annihilation Android diagnostics" ZIP to `E:\Temp` (the
   three uploads share one name; verify by size/modtime). Public-link
   downloads still return the sign-in page.
 
-### Compaction checkpoint — 12:45 AM Asia/Manila (standing instruction)
+### Compaction checkpoint â€” 12:45 AM Asia/Manila (standing instruction)
 
 - At 12:45 AM Asia/Manila, compact. Before compacting, ensure this
   file's checkpoint below is current and pushed to GitHub
@@ -276,35 +276,35 @@ states its source commit, CI run, and SHA-256.
   `7ACF03EE247D8292D005A972C78846CEA4040C917FC630F1DF87B85DA218C23A`
   matches the uploaded release asset digest, and the APK certificate
   is the persistent device-test key (SHA-256 fingerprint starting
-  `61:DF:DC:34:…:76:18:D6`, subject `CN=Total Annihilation Android
-  Device Test…`) — not an ephemeral debug key. Published as
+  `61:DF:DC:34:â€¦:76:18:D6`, subject `CN=Total Annihilation Android
+  Device Testâ€¦`) â€” not an ephemeral debug key. Published as
   pre-release `android-nightly-2026.12.08-ta01` with asset
   `TA01.apk`; the `TA##` counter now stands at TA01, next is TA02.
 - Checkpoint 2026-12-08 ~09:10 Manila: TA01 TALogs analyzed (details
   under FPS diagnostics below). Headline correction: the engine
-  rendered ~9–17 FPS in the match, not the flat 119 FPS `perf.log`
-  showed — the Java recorder measured vsync cadence, not presented
-  frames. Tick (~0.5 ms) and draw (~11–18 ms) are cheap; the present
+  rendered ~9â€“17 FPS in the match, not the flat 119 FPS `perf.log`
+  showed â€” the Java recorder measured vsync cadence, not presented
+  frames. Tick (~0.5 ms) and draw (~11â€“18 ms) are cheap; the present
   path (whole-world texture upload + swap) dominates and tracks
   construction activity. TA02 uploads only changed world bands,
   splits `upload_ms`/`present_phase_ms` in the frame stats, and
   makes the Java recorder PSS-only.
 - Checkpoint 2026-12-08 ~09:28 Manila: TA02 published and verified.
   CI run 47960101739 for `d902a0e4` succeeded; artifact SHA-256
-  `0589F5B3…446FEF` matches the release asset digest; apksigner
+  `0589F5B3â€¦446FEF` matches the release asset digest; apksigner
   confirms the identical persistent certificate as TA01
   (versionCode 29), so it installs over TA01 in place. Published as
   pre-release `android-nightly-2026.12.08-ta02` with asset
   `TA02.apk`; the `TA##` counter now stands at TA02, next is TA03.
 - Checkpoint 2026-12-08 ~11:42 Manila: TA04 published and verified.
   CI run 47978482205 for `2688c881` succeeded (16m11s); artifact
-  SHA-256 `782538E8…AC3B` matches the release asset digest;
+  SHA-256 `782538E8â€¦AC3B` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 32), so it installs over TA03 in place. Published
   as pre-release `android-nightly-2026.12.08-ta04` with asset
   `TA04.apk`; the counter now stands at TA04, next is TA05.
   ccache note: TA04 restored the populated cache but scored
-  0/2492 hits — its commit touched `runtime.hpp`, invalidating
+  0/2492 hits â€” its commit touched `runtime.hpp`, invalidating
   nearly every TU; the cache it saved should serve TA05 (one
   .cpp changed) properly. TA05 correction commit `7bb0d9aa`
   (Android direct-LINEAR, no prescale) is already pushed and
@@ -312,19 +312,19 @@ states its source commit, CI run, and SHA-256.
   device validation, then A/B on identical protocol/zoom.
 - Checkpoint 2026-12-08 ~12:01 Manila: TA05 published and verified.
   CI run 47978851074 for `7bb0d9aa` succeeded; artifact SHA-256
-  `94C3B8F7…0907F` matches the release asset digest; apksigner
+  `94C3B8F7â€¦0907F` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 33),
   so it installs over TA04 in place. Published as pre-release
   `android-nightly-2026.12.08-ta05` with asset `TA05.apk`; the
   counter now stands at TA05, next is TA06. ccache follow-up:
   TA05 restored the TA04-saved cache but still scored 0 hits
-  (cumulative 0/3738) despite only one .cpp changing — hash-input
+  (cumulative 0/3738) despite only one .cpp changing â€” hash-input
   variance per run is suspected (no git-sha compile define found
-  in CMake); investigate separately, builds still ~16–18 min.
+  in CMake); investigate separately, builds still ~16â€“18 min.
   Awaiting TA05 TALogs on the identical protocol/zoom vs TA04.
 - Checkpoint 2026-12-08 ~13:58 Manila: TA07 published and verified.
   CI run 47996019151 for `1de2d00e` succeeded; artifact SHA-256
-  `D323406D…294A` matches the release asset digest; apksigner
+  `D323406Dâ€¦294A` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 35),
   so it installs over TA06 in place. Published as pre-release
   `android-nightly-2026.12.08-ta07` with asset `TA07.apk`; the
@@ -333,26 +333,26 @@ states its source commit, CI run, and SHA-256.
   construction/D-gun cost (75.5 ms mean, 124 ms worst); TA07
   skips the readback distortion pass on Android when effect
   bounds exceed 1/8 of the battlefield. TA07 TALogs analyzed
-  (next bullet): construction present 132→99 ms, ffx 75.5→58.3 ms
-  mean, FPS 7.0→9.4 vs TA06 (directional, shorter session) —
+  (next bullet): construction present 132â†’99 ms, ffx 75.5â†’58.3 ms
+  mean, FPS 7.0â†’9.4 vs TA06 (directional, shorter session) â€”
   first measured construction improvement; worst zoomed-in
-  seconds still spike 106–127 ms (readback sync wait at small
+  seconds still spike 106â€“127 ms (readback sync wait at small
   bounds). TA08 (in this push) extends the light fallback to
-  zoom ≥ 2.0 on Android. Overview fbuild/fstage regime
+  zoom â‰¥ 2.0 on Android. Overview fbuild/fstage regime
   (~120 ms at zoom 0.43 in TA06) follows after TA08 TALogs.
 - Checkpoint 2026-12-08 ~15:31 Manila: TA08 published and verified.
   CI run 48007821970 for `b9beb479` succeeded (22m11s); artifact
-  SHA-256 `82DC581B…CE660` matches the release asset digest;
+  SHA-256 `82DC581Bâ€¦CE660` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 36), so it installs over TA07 in place. Published
   as pre-release `android-nightly-2026.12.08-ta08` with asset
   `TA08.apk`; the counter now stands at TA08, next is TA09.
   Awaiting TA08 TALogs on the identical protocol (zoomed-in
-  D-gun/construction): compare worst `ffx_ms` at zoom100 ≥200
-  against TA07's 106–127 ms spikes, and construction FPS.
+  D-gun/construction): compare worst `ffx_ms` at zoom100 â‰¥200
+  against TA07's 106â€“127 ms spikes, and construction FPS.
 - Checkpoint 2026-12-08 ~15:50 Manila: TA09 governor build
   (CI run 48012190522) superseded before publication by the
-  bulk fix in this push — Android skips the CPU effects pass
+  bulk fix in this push â€” Android skips the CPU effects pass
   outright (`ffx_ms` should go to ~0; effect sprites/stages
   still draw). The bulk build publishes as TA09 (next counter;
   governor consumes no number). Awaiting its CI, then TA09
@@ -360,7 +360,7 @@ states its source commit, CI run, and SHA-256.
   `ffx_ms` (TA08: 98.8 ms) and construction FPS, and whether
   losing CPU lights/distortion on Android is visually OK.
 - Research 2026-12-08: "Can BAR be ported to Android?" added to
-  `research.md`. Verdict: not practical near-term — hard GL 4.3+
+  `research.md`. Verdict: not practical near-term â€” hard GL 4.3+
   compat requirement (Android has GLES 3.x only; proven route is
   Mesa Zink translation, which on Mali/PanVK is experimental and
   feature-capped ~GL 3.1), lockstep determinism now solved
@@ -369,45 +369,45 @@ states its source commit, CI run, and SHA-256.
   perf mountains (BAR min spec: GTX 960, 12 GB RAM, CPU-bound).
   Revisit only if upstream ships a native Vulkan renderer or
   Zink-on-Mali matures. OA remains the TA-on-phone vehicle.
-  TA08 TALogs analyzed (FPS section): worst ffx 126.6→98.8 ms
+  TA08 TALogs analyzed (FPS section): worst ffx 126.6â†’98.8 ms
   but light-pass composition itself is ~94 ms at sustained
-  zoom≈3.3 construction. TA09 (in this push) adds an Android
+  zoomâ‰ˆ3.3 construction. TA09 (in this push) adds an Android
   governor: effects passes over 40 ms skip the next 30 frames.
   Awaiting TA09 TALogs on the identical zoomed-in protocol.
-  TA09 TALogs analyzed (FPS section): ffx ≈0 all session,
-  construction 17.1 FPS — bulk skip validated. TA10 (in this
+  TA09 TALogs analyzed (FPS section): ffx â‰ˆ0 all session,
+  construction 17.1 FPS â€” bulk skip validated. TA10 (in this
   push) culls sub-pixel sprite/square emits and far-zoom water
   moved-art appends on Android for the overview regime.
 - Checkpoint 2026-12-08 ~16:06 Manila: TA09 (bulk skip) published
   and verified. CI run 48012511284 for `51e5fc45` succeeded
   (23m55s; the governor run 48012190522 was cancelled before
   publication and consumed no counter). Artifact SHA-256
-  `FCE53D38…13326D` matches the release asset digest; apksigner
+  `FCE53D38â€¦13326D` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 38),
   so it installs over TA08 in place. Published as pre-release
   `android-nightly-2026.12.08-ta09` with asset `TA09.apk`; the
   counter now stands at TA09, next is TA10. Awaiting TA09 TALogs
-  on the identical zoomed-in protocol: expect `ffx_ms`≈0 (pass
+  on the identical zoomed-in protocol: expect `ffx_ms`â‰ˆ0 (pass
   skipped); compare construction FPS vs TA08 (6.7 at nano>=100)
   and judge the lost CPU lights/distortion visually. Overview
   fbuild/fstage regime (~120 ms at zoom 0.43, TA06) is next.
-- Checkpoint 2026-12-08 ~16:40 Manila: TA09 TALogs analyzed —
-  **bulk skip validated**: `ffx_ms` ≈0 all session (worst
-  0.08 ms), construction 6.7→17.1 FPS / present 129.9→46.5 ms
-  vs TA08, corr(nano,present) ≈0. Remaining bound is the
+- Checkpoint 2026-12-08 ~16:40 Manila: TA09 TALogs analyzed â€”
+  **bulk skip validated**: `ffx_ms` â‰ˆ0 all session (worst
+  0.08 ms), construction 6.7â†’17.1 FPS / present 129.9â†’46.5 ms
+  vs TA08, corr(nano,present) â‰ˆ0. Remaining bound is the
   zoomed-out overview (fbuild+fstage ~230 ms at zoom 0.29,
   3.5 FPS worst seconds). Next: TA10 batch caching for
   terrain/fog appends at static far cameras, then far-zoom
   stage reductions. All project work stays on E: (C: 20 GB free).
 - Checkpoint 2026-12-08 ~17:10 Manila: TA10 published and verified.
   CI run 48021934965 for `c3770cb4` succeeded (22m36s); artifact
-  SHA-256 `4841A03F…EB136F` matches the release asset digest;
+  SHA-256 `4841A03Fâ€¦EB136F` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 39), so it installs over TA09 in place. Published
   as pre-release `android-nightly-2026.12.08-ta10` with asset
   `TA10.apk`; the counter now stands at TA10, next is TA11.
   Awaiting TA10 TALogs: hold zoomed-out overview ~1 min (TA09
-  worst: zoom100≈29, fbuild+fstage ~230 ms, 3.5 FPS) and compare
+  worst: zoom100â‰ˆ29, fbuild+fstage ~230 ms, 3.5 FPS) and compare
   `fbuild_ms`/`fstage_ms`/FPS at the same zoom; terrain/fog batch
   caching is the following candidate if culls are insufficient.
   TA10 TALogs analyzed (FPS section): construction retained,
@@ -418,7 +418,7 @@ states its source commit, CI run, and SHA-256.
   protocols; judge upscale softness and touch accuracy.
 - Checkpoint 2026-12-08 ~18:55 Manila: TA11 published and verified.
   CI run 48040566166 for `a8f0245a` succeeded (18m22s); artifact
-  SHA-256 `220E8AEE…20DD6BD` matches the release asset digest;
+  SHA-256 `220E8AEEâ€¦20DD6BD` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 41), so it installs over TA10 in place. Published
   as pre-release `android-nightly-2026.12.08-ta11` with asset
@@ -426,21 +426,21 @@ states its source commit, CI run, and SHA-256.
   Awaiting TA11 TALogs on both protocols: zoomed-out overview hold
   ~1 min with zoom100<100 (TA10 baselines: 7.7 FPS, fbuild ~10.6 ms,
   fstage ~59.7 ms, draw ~47.0 ms) and zoomed-in construction/D-gun
-  ~2 min (TA09/TA10 baselines ~14–17 FPS); also judge 85% upscale
+  ~2 min (TA09/TA10 baselines ~14â€“17 FPS); also judge 85% upscale
   softness and touch accuracy. ccache still 0/11214 on the TA11 run
-  (restored a pre-fix cache; see Build speed note) — the next CI run
+  (restored a pre-fix cache; see Build speed note) â€” the next CI run
   adds config/before-after stats, CCACHE_LOGFILE summary,
   direct_mode=false and max_size=3G to settle it.
 - Checkpoint 2026-12-08 ~19:05 Manila: TA11 TALogs analyzed
   (build 41, session 10:56:09 UTC, 86 active seconds). Overview
-  (zoom100<100): mean FPS 9.27 vs TA10 retest 7.66, draw −42%,
-  fstage −34% despite a denser busiest frame (56 096 sprites);
+  (zoom100<100): mean FPS 9.27 vs TA10 retest 7.66, draw âˆ’42%,
+  fstage âˆ’34% despite a denser busiest frame (56 096 sprites);
   fbuild/fexec higher but with ecalls median 3740 vs 3048
-  (busier camera) — see FPS section. Construction retained
-  (nano≥100 zoom≥200 median 16.3 FPS, ffx ≤0.1 ms). Counter at
+  (busier camera) â€” see FPS section. Construction retained
+  (nanoâ‰¥100 zoomâ‰¥200 median 16.3 FPS, ffx â‰¤0.1 ms). Counter at
   TA11, next TA12. ccache verification run 48044528822 attempt 1
   died on a Maven 429 in the unit-test step (before any compile);
-  rerun queued — read its before/after stats + log summary for
+  rerun queued â€” read its before/after stats + log summary for
   the hit verdict: https://github.com/shietgrupe-cpu13/TotalAnnihilationAndroid/actions/runs/48044528822
 - Checkpoint 2026-12-08 ~19:15 Manila: ccache VERIFIED hitting.
   Run 48044528822 attempt 2 (after attempt 1 died on Maven 429):
@@ -462,13 +462,13 @@ states its source commit, CI run, and SHA-256.
   Counter still TA11 published / TA12 next.
 - Checkpoint 2026-12-08 ~19:42 Manila: TA12 published and verified.
   CI run 48049179437 for `77e41322` succeeded; artifact SHA-256
-  `7A50083F…58578CF` matches the release asset digest; apksigner
+  `7A50083Fâ€¦58578CF` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 44),
   so it installs over TA11 in place. Published as pre-release
   `android-nightly-2026.12.08-ta12` with asset `TA12.apk`; counter
   now TA12, next TA13. Awaiting TA12 TALogs: zoomed-out **static
   hold ~30 s** (separates build cost from panning) then slow pan
-  ~30 s at zoom100<100, plus zoomed-in construction ~1–2 min.
+  ~30 s at zoom100<100, plus zoomed-in construction ~1â€“2 min.
   Read fbterr/fbfog/fbmov/fbworld (inside fbuild) and
   stprep/stemit/stupl (inside fstage) to aim the TA13 bulk fix.
 - Checkpoint 2026-12-08 ~20:35 Manila: TA12 TALogs analyzed
@@ -485,12 +485,12 @@ states its source commit, CI run, and SHA-256.
   next TA13.
 - Checkpoint 2026-12-08 ~20:50 Manila: TA13 published and verified.
   CI run 48060635831 for `d33b3bbb` succeeded; artifact SHA-256
-  `1730E421…0BCB0F9` matches the release asset digest; apksigner
+  `1730E421â€¦0BCB0F9` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 45),
   so it installs over TA12 in place. Published as pre-release
   `android-nightly-2026.12.08-ta13` with asset `TA13.apk`;
   counter now TA13, next TA14. Awaiting TA13 TALogs: (1) zoomed-in
-  inland static hold ~20 s — TA12 baseline fbuild ~14 ms with
+  inland static hold ~20 s â€” TA12 baseline fbuild ~14 ms with
   ~13.5 ms residual at zoom 2.57, so fbart_ms/fbuild_ms there
   prove or refute the art-motion skip; (2) zoomed-out static hold
   ~20 s finger-off then slow pan; (3) construction ~1 min. Read
@@ -498,10 +498,10 @@ states its source commit, CI run, and SHA-256.
   caching queued after.
 - Checkpoint 2026-12-08 ~21:05 Manila: TA13 TALogs analyzed
   (build 45, session 12:55:42 UTC, 44 active seconds). Art skip
-  confirmed: zoom≥200 fbuild 14.4→1.6 ms, present 54.0→34.6 ms,
-  FPS 14.1→19.7 (nano≥100 zoom≥200: 19.8 FPS). stemit split:
+  confirmed: zoomâ‰¥200 fbuild 14.4â†’1.6 ms, present 54.0â†’34.6 ms,
+  FPS 14.1â†’19.7 (nanoâ‰¥100 zoomâ‰¥200: 19.8 FPS). stemit split:
   zoomed-in owned by stmod (18.4/22.3 ms), overview by stspr
-  (24–28 ms) + ~3.6 ms loop overhead. TA14 implemented:
+  (24â€“28 ms) + ~3.6 ms loop overhead. TA14 implemented:
   greyed_cover single-tile fast path + sprite cell cache +
   single-pass emit when no water surface; syntax clean.
   Next: push, publish TA14.apk, user tests same protocols
@@ -511,7 +511,7 @@ states its source commit, CI run, and SHA-256.
   published, next TA14.
 - Checkpoint 2026-12-08 ~21:22 Manila: TA14 published and verified.
   CI run 48067899594 for `563b04b7` succeeded (5m40s job);
-  artifact SHA-256 `FC95A9DE…BEBCCC2` matches the release asset
+  artifact SHA-256 `FC95A9DEâ€¦BEBCCC2` matches the release asset
   digest; apksigner confirms the identical persistent
   certificate (versionCode 46), so it installs over TA13 in
   place. Published as pre-release
@@ -525,12 +525,12 @@ states its source commit, CI run, and SHA-256.
   terrain batch caching for static cameras (fbterr ~16.5 ms).
 - Checkpoint 2026-12-08 ~21:35 Manila: TA14 TALogs analyzed
   (build 46, session 13:24:54 UTC, 33 active seconds, 0 sprite
-  overflow drops). Overview stspr −24% (18.3 vs 24.2 ms mean),
-  stres −18%, present mean 83.4 vs 91.3 ms, FPS 9.65 vs 8.83;
+  overflow drops). Overview stspr âˆ’24% (18.3 vs 24.2 ms mean),
+  stres âˆ’18%, present mean 83.4 vs 91.3 ms, FPS 9.65 vs 8.83;
   zoom<25 subset flatter (small n, shore stwt spikes). Zoomed-in
-  unchanged: present 33.7 ms / 20.3 FPS, nano≥100 20.4 FPS;
+  unchanged: present 33.7 ms / 20.3 FPS, nanoâ‰¥100 20.4 FPS;
   stmod still owns zoomed-in emit (17.1/19.9 ms). Next (TA15):
-  stmod deep pass — read Emitter::emit/draw_model polygon
+  stmod deep pass â€” read Emitter::emit/draw_model polygon
   pipeline for per-draw repeated work (scissors, gathers,
   clips, shadows) before editing; terrain batch caching for
   static cameras (fbterr ~16.5 ms) after or alongside if scoped
@@ -543,13 +543,13 @@ states its source commit, CI run, and SHA-256.
   syntax clean on all touched files. Next: push, publish
   TA15.apk, user launches once and shares TALogs (probe lines
   log at startup; a made device lets the Full 3D check run in
-  a match — expect either a step-down log or a working turned
+  a match â€” expect either a step-down log or a working turned
   view). Counter: TA14 published, next TA15.
 - Checkpoint 2026-12-08 ~21:55 Manila: TA14+settings TALogs
   analyzed (build 46, session 13:45:24 UTC, 61 active seconds).
-  Renderer had switched to Software in the menu — Full timers
-  all zero, present ~10 ms, draw ~30 ms CPU canvas; zoom≥200
-  FPS 23.1 (TA14 20.3), zoom 50–99 FPS 17.9, but **no zoom<50
+  Renderer had switched to Software in the menu â€” Full timers
+  all zero, present ~10 ms, draw ~30 ms CPU canvas; zoomâ‰¥200
+  FPS 23.1 (TA14 20.3), zoom 50â€“99 FPS 17.9, but **no zoom<50
   seconds**, so Software deep-overview is unproven and the
   Enhanced/Lighter effect is confounded. Next device runs:
   (1) confirm what was changed in settings; (2) Software at
@@ -560,19 +560,19 @@ states its source commit, CI run, and SHA-256.
   Counter still TA14 published / TA15 next.
 - Checkpoint 2026-12-08 ~22:05 Manila: TA14+Enhanced/Lighter
   TALogs analyzed (build 46, session 13:56:29 UTC, 69 active
-  seconds, Legacy 3D). Deep overview present −12% (84.5 ms,
-  stmod −13%) vs TA14 default; zoomed-in unchanged (33.5 ms /
+  seconds, Legacy 3D). Deep overview present âˆ’12% (84.5 ms,
+  stmod âˆ’13%) vs TA14 default; zoomed-in unchanged (33.5 ms /
   20.4 FPS). Enhanced/Lighter is mildly positive at deep zoom,
   not transformative; whether Enhanced was on is unconfirmed.
   Software presenter (previous session) remains fastest at
-  zoom≥0.5 but floors zoom at 0.5 by design. Next (TA15):
+  zoomâ‰¥0.5 but floors zoom at 0.5 by design. Next (TA15):
   SDL_GPU probe build (enumerate drivers, minimal-creation
   attempts, per-driver errors on device) toward Full 3D, plus
   stmod per-draw overhead caches and terrain batch caching
   scoping. Counter: TA14 published, next TA15.
 - Checkpoint 2026-12-08 ~22:28 Manila: TA15 published and verified.
   CI run 48079496525 for `d8792a76` succeeded (5m2s job);
-  artifact SHA-256 `A0339143…758338B` matches the release asset
+  artifact SHA-256 `A0339143â€¦758338B` matches the release asset
   digest; apksigner confirms the identical persistent
   certificate (versionCode 48), so it installs over TA14 in
   place. Published as pre-release
@@ -591,7 +591,7 @@ states its source commit, CI run, and SHA-256.
   **GPU device created** with optional features disabled;
   Full 3D self-check placement passed (1152 verts, 163 ms).
   No turned-view frame ran (Unlocked camera off/default, view
-  never tilted) — all seconds are Full presenter. Stats prove
+  never tilted) â€” all seconds are Full presenter. Stats prove
   `enh=0 light=1 rend=3`: Enhanced Mode was off throughout,
   so Enhanced+Lighter remains untested. Next device test:
   Renderer Full 3D (already set) + **Unlocked camera on**,
@@ -600,8 +600,8 @@ states its source commit, CI run, and SHA-256.
   published, next TA16.
 - Checkpoint 2026-12-08 ~23:15 Manila: TA16 TALogs analyzed
   (build 49, session 15:08:03 UTC, 36 active seconds). Twist
-  works: from t≈3.3 s, 34/36 seconds are live-renderer frames
-  (present ~7–9 ms) — but draw-phase scene prep is ~430 ms
+  works: from tâ‰ˆ3.3 s, 34/36 seconds are live-renderer frames
+  (present ~7â€“9 ms) â€” but draw-phase scene prep is ~430 ms
   (1282 ms first live frame), FPS ~2. GPU present is solved;
   CPU scene build (terrain mesh + model flattening per frame)
   is now the turned-view bottleneck. Next (TA17): sub-time
@@ -613,7 +613,7 @@ states its source commit, CI run, and SHA-256.
   RA2 reference analyzed. Enhanced finally on (enh=1): live
   prep still ~590 ms mean (overview live worse, present 54 ms).
   RA2 (newest branch fix/yuri-maps-powers-50) caches terrain
-  draw lists — terrain at 0.2–0.6 ms/frame on the same device
+  draw lists â€” terrain at 0.2â€“0.6 ms/frame on the same device
   model; TA17 implements the requested twist toggle (gated on
   Unlocked camera via TouchSettingsSeen; syntax clean).
   Queued: render-scale setting (100/85/70 replacing hardcoded
@@ -623,7 +623,7 @@ states its source commit, CI run, and SHA-256.
 - Checkpoint 2026-12-09 ~00:10 Manila: TA17 published and
   verified (CI 48092190934 success after a watcher restart-
   cancellation recovery: watcher relaunched read-only, run
-  itself was fine; SHA-256 `20161020…71C1F416A`, versionCode 50;
+  itself was fine; SHA-256 `20161020â€¦71C1F416A`, versionCode 50;
   counter now TA17, next TA18). Also implemented and installed
   the global watchdog supervisor (see global AGENTS.md
   validation): stdlib-only Python daemon + Task Scheduler
@@ -648,7 +648,7 @@ states its source commit, CI run, and SHA-256.
   events surviving daemon stop/start with ack, hung-daemon
   replacement, and scheduled Ensure trigger recovering the
   production daemon (new pid, healthy). Reboot itself untested
-  (Ensure ≤5 min after logon is the path); official session
+  (Ensure â‰¤5 min after logon is the path); official session
   prompt API verified reachable read-only but deliberately not
   wired (would fabricate user messages / duplicate native
   wake-ups). Details in global AGENTS.md. No TA code change;
@@ -983,19 +983,19 @@ states its source commit, CI run, and SHA-256.
   thresholds + gesture routing; syntax clean). User couldn't
   find Photo Mode because this device classifies as tablet
   (phone-menu sheet never opens; MENU opens game menu), and
-  touch has no Alt chord for the mouse orbit — TA16 removes
+  touch has no Alt chord for the mouse orbit â€” TA16 removes
   both dead ends. Next: push, publish TA16.apk, user sets
   Renderer Full 3D, twists in-match, shares TALogs (look for
   live-renderer seconds: fbuild=0 with real present times and
   any step-down lines). Counter: TA15 published, next TA16.
 - Checkpoint 2026-12-08 ~23:05 Manila: TA16 published and verified.
   CI run 48085998918 for `788668d3` succeeded; artifact SHA-256
-  `96888C00…EDF661DE5` matches the release asset digest;
+  `96888C00â€¦EDF661DE5` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 49), so it installs over TA15 in place. Published
   as pre-release `android-nightly-2026.12.08-ta16` with asset
   `TA16.apk`; counter now TA16, next TA17. Awaiting TA16 TALogs:
-  Renderer Full 3D, in-match two-finger twist held ~20–30 s —
+  Renderer Full 3D, in-match two-finger twist held ~20â€“30 s â€”
   look for live-renderer seconds (Full timers zero with real
   present times) and any step-down lines. If the twist does
   nothing, gesture routing is the next trace.
@@ -1004,16 +1004,16 @@ states its source commit, CI run, and SHA-256.
   is Alt+drag (`pointer.camera-orbit`, Alt+MouseLeft/Middle
   defaults) with no touch chord producing Alt, so the turned
   view is unreachable that way on touch. It IS reachable via
-  Photo Mode: phone menu → Photo mode item
-  (`PhoneMenuItem::photo_mode` → `enter_photo_mode()`), then a
+  Photo Mode: phone menu â†’ Photo mode item
+  (`PhoneMenuItem::photo_mode` â†’ `enter_photo_mode()`), then a
   **two-finger twist** turns the view (`twist_degrees` gestures
-  enabled in photo mode, `runtime_touch.cpp`); any yaw≠0 makes
+  enabled in photo mode, `runtime_touch.cpp`); any yawâ‰ 0 makes
   `live_renderer_active()` true and presents through the live
-  GPU renderer. Next device test: Graphics → Unlocked camera
-  on, Renderer Full 3D, in-match phone menu → Photo mode,
-  two-finger twist, hold ~20–30 s, share TALogs.
+  GPU renderer. Next device test: Graphics â†’ Unlocked camera
+  on, Renderer Full 3D, in-match phone menu â†’ Photo mode,
+  two-finger twist, hold ~20â€“30 s, share TALogs.
 - Checkpoint 2026-12-08 ~18:10 Manila: TA10 overview retest
-  analyzed. fbuild collapsed at overview (~118→~11 ms mean,
+  analyzed. fbuild collapsed at overview (~118â†’~11 ms mean,
   water/culls work); remaining overview cost is fstage ~60 ms
   (feature/unit sprite appends) + draw compose ~47 ms at
   zoom100<100 (7.7 FPS mean, worst 3.0 outlier). Next: TA11
@@ -1021,9 +1021,9 @@ states its source commit, CI run, and SHA-256.
   (`plan_sprite_feature`, <2 px on Android), then batch caching
   if stages still dominate. All project work stays on E:.
 - Checkpoint 2026-12-08 ~17:55 Manila: TA10 TALogs analyzed.
-  Construction gains retained (ffx≈0, corr(nano,present)≈0,
-  13.7 FPS at nano>=100); overview culls unproven — session
-  never zoomed out below zoom100≈218. Next device run needed:
+  Construction gains retained (ffxâ‰ˆ0, corr(nano,present)â‰ˆ0,
+  13.7 FPS at nano>=100); overview culls unproven â€” session
+  never zoomed out below zoom100â‰ˆ218. Next device run needed:
   zoom fully out (zoom100 <100) and hold/pan ~1 min, then share
   TALogs to compare fbuild/fstage vs TA09's ~230 ms worst.
   All project work stays on E: (C: 20 GB free).
@@ -1031,16 +1031,16 @@ states its source commit, CI run, and SHA-256.
   compatibility & optimization"): gaps are Full-3D SDL-GPU device
   creation on Android (backend verified present in libSDL3.so;
   negotiation probe next), cross-platform determinism proof
-  (.oademo replay phone↔desktop), content/Android-version/Adreno
+  (.oademo replay phoneâ†”desktop), content/Android-version/Adreno
   test coverage; optimization order is overview batch caching
   (fbuild/fstage), far-zoom stage budgets, thread placement,
   density option last. 16 KB .so alignment verified OK. All
   project work stays on E: (C: has only 20.1 GB free).
 - Checkpoint 2026-12-08 ~13:12 Manila: TA06 published and verified.
   CI run 47988911985 attempt 2 for `fab5bec3` succeeded (attempt 1
-  failed on Maven Central HTTP 429 during dependency resolution —
+  failed on Maven Central HTTP 429 during dependency resolution â€”
   infrastructure, unrelated; re-run passed in 19m15s). Artifact
-  SHA-256 `821A542C…02E9` matches the release asset digest;
+  SHA-256 `821A542Câ€¦02E9` matches the release asset digest;
   apksigner confirms the identical persistent certificate
   (versionCode 34), so it installs over TA05 in place. Published
   as pre-release `android-nightly-2026.12.08-ta06` with asset
@@ -1048,7 +1048,7 @@ states its source commit, CI run, and SHA-256.
   TA04+TA05 TALogs were analyzed before this (see FPS section):
   presenter is `present_full_match_layers`; TA05 prescale bypass
   gave no construction improvement. Awaiting TA06 TALogs
-  (`fbuild/fstage/fexec/ffx`, `ecalls/eswitch`) — TA07 then
+  (`fbuild/fstage/fexec/ffx`, `ecalls/eswitch`) â€” TA07 then
   corrects build-vs-execute, whichever owns ~100 ms. ccache
   still 0 hits cumulative (0/4984) in TA06 despite restores.
 - Checkpoint 2026-12-08 ~10:55 Manila: TA02 TALogs analyzed.
@@ -1060,7 +1060,7 @@ states its source commit, CI run, and SHA-256.
   and fixes the `up_bands=` recording; diagnostics only.
 - Checkpoint 2026-12-08 ~11:07 Manila: TA03 published and verified.
   CI run 47974048483 for `9d1dc2ba` succeeded; artifact SHA-256
-  `1AE8E6AA…CC2044` matches the release asset digest; apksigner
+  `1AE8E6AAâ€¦CC2044` matches the release asset digest; apksigner
   confirms the identical persistent certificate (versionCode 30),
   so it installs over TA02 in place. Published as pre-release
   `android-nightly-2026.12.08-ta03` with asset `TA03.apk`; the
@@ -1078,7 +1078,7 @@ states its source commit, CI run, and SHA-256.
   `mag=0` throughout: the presenter is `present_full_match_layers`
   (executor batches over the Legacy canvas), not the accelerated
   magnified path. TA05 prescale bypass only cut `pfinish_ms`
-  (3.5→1.3–1.8 ms); construction `pdraw_ms` unchanged ~100 ms —
+  (3.5â†’1.3â€“1.8 ms); construction `pdraw_ms` unchanged ~100 ms â€”
   no improvement claimed. Next: TA06 logs the Full presenter's
   existing `build_ns`/`execute_ns` + executor call counts, then
   corrects build-vs-execute, whichever owns the ~100 ms.
@@ -1098,7 +1098,7 @@ states its source commit, CI run, and SHA-256.
 - Build speed: the Android workflow now caches ccache
   (`~/.cache/ccache`, keyed on sources with prefix restore) and
   `build.gradle` uses it as the CMake compiler launcher when
-  `OA_ANDROID_CCACHE` is set — the same wiring the
+  `OA_ANDROID_CCACHE` is set â€” the same wiring the
   `feature/android-game-import` branch already had. First run
   after this change populates the cache at full price; later
   runs should skip most native compilation. Gradle's own
@@ -1113,22 +1113,22 @@ states its source commit, CI run, and SHA-256.
   run and the default compiler_check=mtime missed every entry;
   `CCACHE_COMPILERCHECK=none` was added for the TA11 run
   (48040566166) but that run restored a cache saved *before* the
-  setting existed — omitting the compiler hash changes every key,
+  setting existed â€” omitting the compiler hash changes every key,
   so its 0/11214 is expected and does not disprove the theory.
   **Verified fixed 2026-12-08** (run 48044528822 attempt 2,
   restored the TA11-saved cache): before 0/11214 cumulative,
-  after 1244/12460 — delta this run **1244 hits / 2 misses**
-  (preprocessed-cache-hit ×1244 in the log summary), Gradle
+  after 1244/12460 â€” delta this run **1244 hits / 2 misses**
+  (preprocessed-cache-hit Ã—1244 in the log summary), Gradle
   `BUILD SUCCESSFUL in 2m48s` vs 15m49s cold. Config confirmed
   in-log (`(environment) compiler_check = none`,
   `direct_mode = false`, max 3G). Builds should now take
-  ~3–5 minutes when sources barely change. The NDK version
+  ~3â€“5 minutes when sources barely change. The NDK version
   is pinned, so skipping the compiler hash is safe; if the pin
   ever changes, change the cache key prefix with it.
 - Earlier baseline corrected: first device measurement (build 27 /
   `bd5f7084`) likewise showed only vsync cadence in `perf.log`; its
   true engine FPS was never measured. Full 3D still falls back
-  in-match — TA01's error line shows the explicit-Vulkan retry is
+  in-match â€” TA01's error line shows the explicit-Vulkan retry is
   refused by the driver hint, so a different device-creation
   approach is needed there. No FPS improvement has been measured or
   claimed yet; TA02 upload is fixed but present_phase now bounds.
@@ -1178,7 +1178,7 @@ states its source commit, CI run, and SHA-256.
   `--game-dir` via `getArguments()` and records start/destroyed markers in
   `files/launcher/game-session.log`.
 - Exactly three actions: **PLAY** (disabled until validation passes),
-  **LOCATE GAME FILES**, **SHARE DIAGNOSTICS** — plus validation status,
+  **LOCATE GAME FILES**, **SHARE DIAGNOSTICS** â€” plus validation status,
   selected folder and build version text. No settings screens in the
   launcher; upstream in-game settings are untouched.
 - File handling (RA3-Native-inspired, reference only): persisted selection
@@ -1192,7 +1192,7 @@ states its source commit, CI run, and SHA-256.
   path for the engine.
 - Diagnostics begin in the launcher (bounded rotating log in
   `files/launcher/launcher.log`, independent of the engine). SHARE builds a
-  small ZIP (report with redacted paths, launcher logs, game-session log —
+  small ZIP (report with redacted paths, launcher logs, game-session log â€”
   so previous crashed sessions are included) and shares it through a
   framework-only `DiagnosticsProvider`.
 
@@ -1211,13 +1211,13 @@ states its source commit, CI run, and SHA-256.
   keeping gameplay overhead at zero).
 - At SHARE time only, the launcher also dumps its own-UID logcat
   (`logcat -d`, main/system/crash buffers, last 6000 lines, ~1 MiB tail)
-  as `logcat.txt` — fatal-signal and tombstone headers from a crashed game
+  as `logcat.txt` â€” fatal-signal and tombstone headers from a crashed game
   process live there, not in the log file. No Java-side capture runs
   during gameplay beyond the existing session markers, plus a one-time
   uncaught-exception marker in the game activity.
 - **Preferences mystery solved:** SDL's Android `GetPrefPath` returns the
   internal files directory itself (org/app ignored), so the engine's
-  preferences file is `files/preferences.conf` — the earlier report
+  preferences file is `files/preferences.conf` â€” the earlier report
   checked invented subpaths and wrongly said "absent". The report now
   checks the real location (existence, size, and whether the stored
   game-directory key is present, without dumping values). Settings
@@ -1228,7 +1228,7 @@ states its source commit, CI run, and SHA-256.
 ## Gameplay performance diagnostics (2026-12-07)
 
 Objective: measured FPS on the POCO X7 Pro (Mali-G720 MC7), stable 30 FPS
-first, then 60 where the device allows — with no fabricated numbers.
+first, then 60 where the device allows â€” with no fabricated numbers.
 
 - **TALogs access:** the latest device diagnostics ZIP on Google Drive
   could not be downloaded from the build environment (Drive returns a
@@ -1237,7 +1237,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   summary, and the next TALogs share carries the data below.
 - **New frame recorder** (`FramePerfRecorder`, game process only): driven
   by Choreographer vsync callbacks, it appends one line per 10 s window
-  to `files/launcher/perf.log` — frames, span, avg FPS, avg ms, 1% low
+  to `files/launcher/perf.log` â€” frames, span, avg FPS, avg ms, 1% low
   FPS, P95/P99 frame ms, stutter counts (>50 ms, >100 ms), worst frame,
   cumulative average, and a PSS memory sample. Pauses/background gaps are
   excluded as discontinuities. Cost during gameplay: one timestamp diff
@@ -1261,20 +1261,20 @@ first, then 60 where the device allows — with no fabricated numbers.
 - **Device measurement plan (next TALogs):** main menu idle ~60 s;
   Canal Crossing skirmish growing to a large battle; record settings,
   battery/thermal state notes with each share. Optimization targets
-  only what those measurements confirm; the 30→60 FPS path is decided
+  only what those measurements confirm; the 30â†’60 FPS path is decided
   by the numbers, not assumed.
 - Status: recorder implemented and CI-verified (unit tests + APK).
 - **First device measurement** (TALogs fetched via rclone
   `gdrive:TALogs`, 2026-12-08 00:06 Manila; build 27 / `bd5f7084`):
   ~5 min 4 s session (menu ~75 s, screens, Canal Crossing skirmish).
   Presentation held ~119 FPS average (120 Hz panel; P95/P99
-  8.3/8.4 ms, vsync-bound), 1% low mostly 65–84 FPS, usually 0–1
-  stutters over 50 ms per 10 s window, worst frames mostly 66–92 ms
-  (first window 491 ms during startup). PSS rose 248 MB → ~850–874 MB
+  8.3/8.4 ms, vsync-bound), 1% low mostly 65â€“84 FPS, usually 0â€“1
+  stutters over 50 ms per 10 s window, worst frames mostly 66â€“92 ms
+  (first window 491 ms during startup). PSS rose 248 MB â†’ ~850â€“874 MB
   in the match, 216 MB after exit. No error/fatal mentions; audio
   AAudio low-latency OK. Caveats: Choreographer measures presented
   vsync intervals, and the busiest frame was only 31,816 vertices
-  (early game, 8 units per slot snapshot) — not a large-battle result.
+  (early game, 8 units per slot snapshot) â€” not a large-battle result.
 - **Full 3D was not active in the match.** The renderer asked/starts
   as Full 3D in menus, but the match fell back: "Full 3D stops (no
   graphics device for the turned view: no graphics device could be
@@ -1283,7 +1283,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   Legacy 3D comparison still needs the turned-view device to work on
   Android.
 - **Suspected build-beam cost (user report, 2026-12-08):** FPS drops
-  worst while the commander/builders construct — the nano-stream
+  worst while the commander/builders construct â€” the nano-stream
   particles reused for building and repairing. Diagnostics expanded
   to pinpoint it (in TA01): the classic draw now counts drawn
   nano-stream pixel effects per frame, and on Android each completed
@@ -1300,29 +1300,29 @@ first, then 60 where the device allows — with no fabricated numbers.
   `draw_ms`/`tick_ms` spikes second-by-second.
 - **TA01 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 09:01 Manila; build 28 / `fea0f962`; game session
-  08:54:32–09:01:36, Canal Crossing match ~392 s, window 2712x1220):
-  - **True engine FPS was ~9–17, not 119.** 349 native `frame stats`
-    seconds: match seconds averaged ~11–16 FPS early, ~9–12 later.
+  08:54:32â€“09:01:36, Canal Crossing match ~392 s, window 2712x1220):
+  - **True engine FPS was ~9â€“17, not 119.** 349 native `frame stats`
+    seconds: match seconds averaged ~11â€“16 FPS early, ~9â€“12 later.
     `perf.log` stayed flat at 119.3 FPS because its Choreographer
     callback reposts every vsync whether a frame was presented or
-    not — it measured the panel's refresh cadence. The same flaw
+    not â€” it measured the panel's refresh cadence. The same flaw
     applies to the build-27 "~119 FPS" reading above; both are
     superseded by the native stats.
-  - **Split:** tick ~0.4–0.6 ms mean; draw (CPU painters) ~11–18 ms
+  - **Split:** tick ~0.4â€“0.6 ms mean; draw (CPU painters) ~11â€“18 ms
     and flat through construction; present (measured from
     `upload_start`: world/HUD texture upload + quad draws +
     `SDL_RenderPresent`) dominates. Seconds sampled with no
     construction (`nano=0`): present 44.6 ms mean, 17.3 FPS.
     Seconds sampled mid-construction (`nano>=150`): present
     117.2 ms mean, 8.1 FPS. corr(nano, present) = 0.71;
-    corr(nano, draw) = 0.08 — the nano particles are not the draw
+    corr(nano, draw) = 0.08 â€” the nano particles are not the draw
     cost; construction activity tracks the present path.
   - **Code cause in the present path:** the Legacy/accelerated tier
     re-uploaded the whole world texture every presented frame
     (`upload_rgb24_tiles` locked and converted every tile
     unconditionally), unlike the HUD's dirty-band upload.
-  - Scene was modest (units drawn 1→12 max; busiest frame 129,136
-    vertices at zoom 0.50; PSS 248 MB → ~830–1004 MB in match). No
+  - Scene was modest (units drawn 1â†’12 max; busiest frame 129,136
+    vertices at zoom 0.50; PSS 248 MB â†’ ~830â€“1004 MB in match). No
     large battle yet. Full 3D fell back again; TA01's device error
     reads "No supported SDL_GPU backend found!; explicit vulkan
     device: SDL_HINT_GPU_DRIVER vulkan unsupported!", so the
@@ -1340,48 +1340,48 @@ first, then 60 where the device allows — with no fabricated numbers.
   FPS rises; if not, `present_phase_ms` names the next suspect.
 - **TA02 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 10:46 Manila; build 29 / `d902a0e4`; game session
-  10:42:31–10:46:30, Canal Crossing match ~217 s at zoom 0.49,
+  10:42:31â€“10:46:30, Canal Crossing match ~217 s at zoom 0.49,
   busiest frame 98 508 vertices, units drawn max 8):
   - **Upload collapsed; it was never the dominant cost.**
     `upload_ms` mean 3.30 ms, flat vs construction
-    (corr(nano, upload) = −0.05). Dirty-band upload works.
+    (corr(nano, upload) = âˆ’0.05). Dirty-band upload works.
   - **`present_phase_ms` is ~95% of present and is the bound:**
     72.7 ms mean over active seconds; 34.1 ms at `nano=0`
     (20.0 FPS) vs 132.4 ms at `nano>=150` (6.8 FPS);
-    corr(nano, present_phase) = 0.797, corr(nano, draw) = −0.13,
-    tick 0.40 ms, draw ~11 ms flat. Overall FPS ~14.4 avg — no
+    corr(nano, present_phase) = 0.797, corr(nano, draw) = âˆ’0.13,
+    tick 0.40 ms, draw ~11 ms flat. Overall FPS ~14.4 avg â€” no
     improvement vs TA01, as expected once upload is excluded.
   - `up_bands=` logged `0/0` all session (recording bug: the
     per-frame band counts were reset between present and the
     statistics roll). The PSS-only recorder and corrected report
     heading worked as intended (`perf.log` appended new-format
-    windows; PSS ~838–1017 MB in match). Native log file is
+    windows; PSS ~838â€“1017 MB in match). Native log file is
     appended across sessions (TA01 + TA02 in one file, new header
-    per process) — segment by header/format when analyzing.
+    per process) â€” segment by header/format when analyzing.
   - Research into BAR/Recoil optimization is recorded in
     `research.md` (repo root): presets/budgets, `MaxNanoParticles`,
     potato detection, ROAM, icon LOD, CUS GL4 batching, half-res
     distortion with skip-when-empty, profilers read back
-    non-blockingly — mapped to our candidates in priority order.
+    non-blockingly â€” mapped to our candidates in priority order.
 - **TA03 changes (this push):** split `present_phase_ms` into
   `pdraw_ms` (layer draws before finish), `pfinish_ms`
   (touch/placed/OA/cursor/capture to the swap) and `swap_ms`
   (`SDL_RenderPresent` itself) via new accumulated phase times in
   `finish_match_layers`; fixed `up_bands=` recording with
   persistent members reset at match-present entry (magnified
-  presents honestly log `0/0`). Diagnostics only — no behavior
+  presents honestly log `0/0`). Diagnostics only â€” no behavior
   change. Touched files syntax-checked with the NDK clang; CI is
   authoritative. Next TALogs read: which sub-phase owns the
   ~130 ms construction-second present.
 - **TA03 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 11:19 Manila; build 30 / `9d1dc2ba`; session from
   03:16:12 UTC, match ~140 s of stats, busiest frame 247 448
-  vertices — 49 964 sprites — at zoom 0.25, units drawn max 5):
+  vertices â€” 49 964 sprites â€” at zoom 0.25, units drawn max 5):
   - **`pdraw_ms` owns construction cost:** 27.7 ms mean at
     `nano=0` (27.3 FPS) vs 100.5 ms at `nano>=150` (7.7 FPS);
     corr(nano, pdraw) = 0.702, corr(nano, draw) = 0.184.
   - `pfinish_ms` small (2.52 ms mean; 10.2 ms in the nano>=150
-    subset) and **`swap_ms` ~1.1 ms flat — the swap does not
+    subset) and **`swap_ms` ~1.1 ms flat â€” the swap does not
     block.** Upload ~2.8 ms, tick 0.40 ms, draw ~10 ms.
   - `up_bands=` still `0/0` all session: consistent with the
     magnified accelerated path (zoom > 1 while building) uploading
@@ -1389,7 +1389,7 @@ first, then 60 where the device allows — with no fabricated numbers.
     (overview seconds show ~0.25-style cheap presents too).
     `pdraw` covers clear + scale modes + HUD strips + the world
     draw (`draw_scaled_world` incl. prescale target switches in
-    the magnified path) — TA04 splits the world draw out.
+    the magnified path) â€” TA04 splits the world draw out.
 - **TA04 changes (this push):** log `mag=`/`zoom100=` per second;
   time the world draw itself as `wdraw_ms` (both accelerated and
   standard present paths); magnified presents now report their
@@ -1403,9 +1403,9 @@ first, then 60 where the device allows — with no fabricated numbers.
   (`accelerated_card_scale` returns linear on `__ANDROID__`).
   Inspection of the magnified path: at fractional scales the
   prescale path fills an enlarged render target (target switches
-  per tile, factor² texels) and draws it back scaled, for both
+  per tile, factorÂ² texels) and draws it back scaled, for both
   the world (`draw_scaled_world`) and HUD strips (`sharp_draw`),
-  every frame — the only structural difference between the
+  every frame â€” the only structural difference between the
   ~20 ms overview presents and the ~100 ms construction presents
   in TA03, and the Recoil lesson (separate, cheaper auxiliary
   passes; potato budgets) applied. Scene/overlay uploads measured
@@ -1413,18 +1413,18 @@ first, then 60 where the device allows — with no fabricated numbers.
   are justified yet. Tradeoff is explicit: slightly softer
   fractional-scale scaling on Android for frame time; desktop
   prescale unchanged. Publish order: TA04 (diagnostics) first
-  for device validation, then TA05 on identical protocol —
+  for device validation, then TA05 on identical protocol â€”
   compare `wdraw_ms`/`pdraw_ms`/FPS at the same zoom/activity.
   No improvement claimed without TA05 TALogs.
 - **TA04+TA05 device measurements** (TALogs via rclone
-  `gdrive:TALogs`, shares 2026-12-08 11:45–12:38 Manila; TA04
-  session 03:43:10 UTC, TA05 sessions 04:32:29 + 04:36:47 UTC —
+  `gdrive:TALogs`, shares 2026-12-08 11:45â€“12:38 Manila; TA04
+  session 03:43:10 UTC, TA05 sessions 04:32:29 + 04:36:47 UTC â€”
   all in the newest ZIP's appended native log):
   - **The magnified accelerated path never ran** (`mag=0` in every
-    TA04/TA05 second, even at zoom100 260–340 while building).
+    TA04/TA05 second, even at zoom100 260â€“340 while building).
     The actual presenter is `present_full_match_layers`
     (Full presenter over the Legacy CPU canvas): it uploads the
-    keyed overlay (not world tiles — hence `up_bands=0/0`), and
+    keyed overlay (not world tiles â€” hence `up_bands=0/0`), and
     its executor world draw is not covered by TA04's `wdraw`
     timing in the accelerated/standard paths (`wdraw_ms=0.00`
     throughout). The TA03 "magnified prescale" hypothesis is
@@ -1433,7 +1433,7 @@ first, then 60 where the device allows — with no fabricated numbers.
     construction (`nano>=100`): present 91.8 ms, pdraw 84.7 ms,
     10.6 FPS. TA05a: 107.4 / 100.8 ms, 8.6 FPS. TA05b: 107.8 /
     99.8 ms, 8.4 FPS. Prescale bypass only shrank `pfinish_ms`
-    (3.5 → 1.3–1.8 ms mean; HUD strips were its only real cost).
+    (3.5 â†’ 1.3â€“1.8 ms mean; HUD strips were its only real cost).
     Sessions differ in length/scene, so small deltas are not
     claimed either way; the ~100 ms construction `pdraw` is
     unchanged. The correction is kept (small finish gain, no
@@ -1449,13 +1449,13 @@ first, then 60 where the device allows — with no fabricated numbers.
     (and executor draw-call/target-switch count deltas) in the
     Android frame stats, then attack the larger of build vs
     execute (batch coalescing/cache, target-switch reduction,
-    or quad-count reduction at zoom) — a correction, not another
+    or quad-count reduction at zoom) â€” a correction, not another
     broad diagnostic expansion. Identical protocol/zoom A/B.
 - **TA06 changes (this push):** log the Full presenter's
-  already-accumulated per-frame times as per-second means —
+  already-accumulated per-frame times as per-second means â€”
   `fbuild_ms` (terrain/fog/painters batch build), `fstage_ms`
   (sprite/model stages), `fexec_ms` (card executor call),
-  `ffx_ms` (effects pass) — plus executor `ecalls=`/`eswitch=`
+  `ffx_ms` (effects pass) â€” plus executor `ecalls=`/`eswitch=`
   (draw calls and target switches per second) from
   `Executor::counts()`. No new hot-path timing; the accumulators
   already existed in `FullPresentation`. This is the last
@@ -1465,20 +1465,20 @@ first, then 60 where the device allows — with no fabricated numbers.
   2026-12-08 13:36 Manila; build 34 / `fab5bec3`; session from
   05:33:02 UTC, 163 active seconds, busiest frame 105 217 vertices):
   - **Effects pass (`ffx_ms`) is the zoomed-in construction/D-gun
-    cost — the user's particle discovery, confirmed:** at
+    cost â€” the user's particle discovery, confirmed:** at
     `nano>=100`, ffx mean 75.5 ms vs 7.2 ms at `nano=0`
     (corr(nano, ffx) = 0.763, the strongest correlation);
-    worst seconds 120–124 ms at zoom100=400 with fbuild ~8 ms,
-    fstage ~6–19 ms, fexec ~2 ms. Mechanism in code: distortion
+    worst seconds 120â€“124 ms at zoom100=400 with fbuild ~8 ms,
+    fstage ~6â€“19 ms, fexec ~2 ms. Mechanism in code: distortion
     pass (`Pass::world`) does `SDL_RenderReadPixels` of the
     effect bounds (**waiting for the card**), converts, processes
-    pixels on CPU, re-uploads — cost ∝ bounds area. D-gun fire
+    pixels on CPU, re-uploads â€” cost âˆ bounds area. D-gun fire
     and nano lathes are heat sources, so they trigger it.
-  - **Second regime at zoomed-out overview** (t≈90–110 s,
-    zoom100≈43): fbuild ~55–59 ms + fstage ~57–65 ms dominate
+  - **Second regime at zoomed-out overview** (tâ‰ˆ90â€“110 s,
+    zoom100â‰ˆ43): fbuild ~55â€“59 ms + fstage ~57â€“65 ms dominate
     (~120 ms combined) even at `nano=0`; fexec ~10 ms,
-    ecalls ~2 400–2 800/s. Executor execution itself is cheap
-    in both regimes (fexec 1.5–11 ms throughout).
+    ecalls ~2 400â€“2 800/s. Executor execution itself is cheap
+    in both regimes (fexec 1.5â€“11 ms throughout).
   - Overall TA06: 13.1 FPS avg; construction 7.0 FPS. No
     improvement claimed (diagnostics build, as designed).
 - **TA07 correction (this push):** on Android, when the effects
@@ -1494,17 +1494,17 @@ first, then 60 where the device allows — with no fabricated numbers.
   2026-12-08 15:04 Manila; build 35 / `1de2d00e`; session from
   07:02:38 UTC, 69 active seconds, busiest frame 75 797 vertices):
   - **Construction seconds improved:** `nano>=100` present
-    132.3 → 98.6 ms, `pdraw` 121.9 → 90.3 ms, `ffx` 75.5 → 58.3 ms
-    mean, FPS 7.0 → 9.4 (TA06 → TA07, different session lengths/
+    132.3 â†’ 98.6 ms, `pdraw` 121.9 â†’ 90.3 ms, `ffx` 75.5 â†’ 58.3 ms
+    mean, FPS 7.0 â†’ 9.4 (TA06 â†’ TA07, different session lengths/
     scenes, so treat as directional). Idle also better
-    (present 60.5 → 39.0 ms). This is the first measured
+    (present 60.5 â†’ 39.0 ms). This is the first measured
     construction-present improvement in the series.
-  - **But worst zoomed-in seconds still spike:** ffx 106–127 ms
-    at zoom100 343–400 with small bounds (below the 1/8 area
-    threshold) — the readback *sync wait*, not area, dominates
+  - **But worst zoomed-in seconds still spike:** ffx 106â€“127 ms
+    at zoom100 343â€“400 with small bounds (below the 1/8 area
+    threshold) â€” the readback *sync wait*, not area, dominates
     there. corr(nano, ffx) still 0.775.
 - **TA08 correction (this push):** on Android the light-pass
-  fallback also applies whenever zoom ≥ 2.0 (distortion readback
+  fallback also applies whenever zoom â‰¥ 2.0 (distortion readback
   only survives at low zoom with small bounds). Same fidelity
   tradeoff as TA07, extended to close-up views where TA07
   TALogs still spiked. Overview fbuild/fstage (~120 ms at
@@ -1513,31 +1513,31 @@ first, then 60 where the device allows — with no fabricated numbers.
 - **TA08 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 15:35 Manila; build 36 / `b9beb479`; session from
   07:32:47 UTC, 95 active seconds, busiest frame only 22 106
-  vertices — a focused zoomed-in test):
+  vertices â€” a focused zoomed-in test):
   - **Worst-case ffx fell, means are not comparable:** worst
-    construction second ffx 126.6 (TA07) → 98.8 ms (TA08);
-    `nano>=100` means ffx 58.3 → 94.0 ms and FPS 9.4 → 6.7 are
-    *not* an apples-to-apples regression claim — TA08's session
-    was sustained zoom≈3.3 construction (zoom100 326–331 in
+    construction second ffx 126.6 (TA07) â†’ 98.8 ms (TA08);
+    `nano>=100` means ffx 58.3 â†’ 94.0 ms and FPS 9.4 â†’ 6.7 are
+    *not* an apples-to-apples regression claim â€” TA08's session
+    was sustained zoomâ‰ˆ3.3 construction (zoom100 326â€“331 in
     nearly every bucket) vs TA07's mixed zoom. corr(nano, ffx)
     = 0.913, the strongest yet. Idle seconds: 20.1 FPS.
   - **Light pass is still expensive at close zoom:** ffx ~94 ms
-    mean in construction seconds even with no readback — the
+    mean in construction seconds even with no readback â€” the
     per-pixel composition over the bounds (plus surface fill +
     texture upload) dominates once the sync wait is removed.
 - **TA09 correction (this push):** Android effects-pass governor
-  — if the previous frame's effects pass took >40 ms, skip the
+  â€” if the previous frame's effects pass took >40 ms, skip the
   pass for the next 30 frames, then probe again
   (`effects_cooldown` in `FullPresentation`). Heavy effect
   moments thus cost occasional skipped lighting frames instead
-  of sustained 90–125 ms frames; light moments are unaffected.
+  of sustained 90â€“125 ms frames; light moments are unaffected.
   Desktop unchanged. Overview fbuild/fstage follows after TA09
   TALogs. No improvement claimed until measured.
 - **TA09 governor superseded same day by the bulk fix (next
-  bullet):** TA07 (area cap) → TA08 (zoom gate) → TA09 (skip
+  bullet):** TA07 (area cap) â†’ TA08 (zoom gate) â†’ TA09 (skip
   governor) were incremental thresholds chasing one root cost:
   the CPU effects pass itself (readback + per-pixel composition
-  over the bounds, 75–124 ms at zoomed-in views). The user
+  over the bounds, 75â€“124 ms at zoomed-in views). The user
   correctly flagged these as inefficient piecemeal fixes.
 - **Bulk fix (this push, published as TA09):** on Android the
   Full presenter's effects pass is skipped outright
@@ -1546,63 +1546,63 @@ first, then 60 where the device allows — with no fabricated numbers.
   stages still draw via the normal batches; only the CPU
   lighting/heat-distortion overlay is dropped on Android, as
   a lowest-preset mobile port drops it. Desktop unchanged.
-  Expected: `ffx_ms` ≈ 0 at all zooms on Android. Published
-  as the next counter number (TA09) — the governor build
+  Expected: `ffx_ms` â‰ˆ 0 at all zooms on Android. Published
+  as the next counter number (TA09) â€” the governor build
   (commit `abd5df8a`, CI run 48012190522) is not published and
   consumes no number. No improvement claimed until TALogs.
-- **TA10 changes (this push):** far-zoom append culls on Android —
-  sprite/lit-sprite emits whose screen size is under 1×1 px are
+- **TA10 changes (this push):** far-zoom append culls on Android â€”
+  sprite/lit-sprite emits whose screen size is under 1Ã—1 px are
   skipped (saves fog-cover work and page lookups per sprite),
   particle pixel-squares under 1 px are skipped, and water
   moved-art terrain re-appends are skipped below zoom 0.75
   (ripples are sub-pixel there). All invisible at those zooms;
   desktop unchanged. Targets the TA06/TA09 overview regime
-  (`fbuild`+`fstage` ~120–230 ms at zoom 0.29–0.47). Terrain/fog
+  (`fbuild`+`fstage` ~120â€“230 ms at zoom 0.29â€“0.47). Terrain/fog
   batch caching proper remains the following candidate if
   culls are insufficient. No improvement claimed until TALogs.
 - **TA09 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 16:35 Manila; build 38 / `51e5fc45`; session from
   08:31:33 UTC, 171 active seconds, busiest frame 191 606
   vertices / 41 372 sprites):
-  - **Bulk skip confirmed:** `ffx_ms` ≈ 0.0–0.1 ms in all seconds
+  - **Bulk skip confirmed:** `ffx_ms` â‰ˆ 0.0â€“0.1 ms in all seconds
     (worst second in session: 0.08 ms). Construction
-    (`nano>=100`): present 129.9 → **46.5 ms**, pdraw
-    121.1 → 38.6 ms, **FPS 6.7 → 17.1** vs TA08 (and 7.0 in TA06).
-    corr(nano, present) = −0.008 (was 0.73–0.91): construction
+    (`nano>=100`): present 129.9 â†’ **46.5 ms**, pdraw
+    121.1 â†’ 38.6 ms, **FPS 6.7 â†’ 17.1** vs TA08 (and 7.0 in TA06).
+    corr(nano, present) = âˆ’0.008 (was 0.73â€“0.91): construction
     no longer costs present time at zoomed-in views. This is
     the largest measured improvement in the series, with the
     honest caveat of differing session composition (TA09 ran
-    zoom≈3.0 construction throughout vs TA08's sustained zoom).
+    zoomâ‰ˆ3.0 construction throughout vs TA08's sustained zoom).
   - **Remaining bound is the zoomed-out overview:** at
-    zoom100≈29–47 (t≈80–90 s) fbuild+fstage reach ~230 ms
+    zoom100â‰ˆ29â€“47 (tâ‰ˆ80â€“90 s) fbuild+fstage reach ~230 ms
     combined (present up to 257 ms, 3.5 FPS) even at `nano=0`.
     Next correction (TA10): cache terrain/fog batch appends
     keyed by camera/zoom/fog state (static overview rebuilds
     identical batches every frame), and/or far-zoom stage
-    reductions — targeted after inspecting the append sites.
+    reductions â€” targeted after inspecting the append sites.
 - **TA10 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 17:54 Manila; build 39 / `c3770cb4`; session from
   09:50:29 UTC, 205 active seconds, busiest frame 36 257 vertices):
-  - **Construction gains from TA09 retained:** `ffx_ms` ≈0.1 ms
+  - **Construction gains from TA09 retained:** `ffx_ms` â‰ˆ0.1 ms
     throughout; `nano>=100` present 54.0 ms / 13.7 FPS (TA09:
-    46.5 ms / 17.1 FPS — different session, units_drawn grew to
+    46.5 ms / 17.1 FPS â€” different session, units_drawn grew to
     12 and draw/upload rose slightly); corr(nano, present)
     = 0.059. No construction regression from the culls.
   - **Overview culls unproven:** the session never zoomed out
-    (zoom100 stayed 218–361; no zoom<100 segment), so the TA09
-    overview worst case (fbuild+fstage ~230 ms at zoom100≈29)
+    (zoom100 stayed 218â€“361; no zoom<100 segment), so the TA09
+    overview worst case (fbuild+fstage ~230 ms at zoom100â‰ˆ29)
     has no TA10 comparison. Worst TA10 fbuild/fstage seconds
-    are ~30/38 ms at zoom ≈2.5.
+    are ~30/38 ms at zoom â‰ˆ2.5.
   - A zoomed-out hold segment (~1 min at zoom100 <100) is
     needed to validate TA10; terrain/fog batch caching remains
     the following candidate if culls prove insufficient there.
-- **TA11 changes (this push):** (1) planning-site cull — feature
-  sprites under 2×2 screen px at the current scale are not
+- **TA11 changes (this push):** (1) planning-site cull â€” feature
+  sprites under 2Ã—2 screen px at the current scale are not
   planned on Android (saves compose blits *and* stage emits/
   uploads, unlike TA10's presenter-side cull); (2) Android
   scaled frame at 85% of the window (`scaled_frame_size` no
   longer returns empty under `OA_TOUCH_FIRST` on Android; safe
-  insets now always applied) — every pixel-proportional cost
+  insets now always applied) â€” every pixel-proportional cost
   (compose draw, batch spans, uploads, fragments) shrinks ~28%,
   at slight upscale softness. Desktop unchanged. Batch caching
   of terrain/fog appends deferred: fbuild already fell to
@@ -1614,7 +1614,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   10:06:57 UTC, 26 active seconds all at zoom100<100, busiest
   frame 210 914 vertices / 45 623 sprites):
   - **fbuild collapsed at overview:** mean 10.6 ms (TA09 overview
-    worst seconds ~118 ms) — water moved-art skip + sprite
+    worst seconds ~118 ms) â€” water moved-art skip + sprite
     culls removed most batch-build work at far zoom.
   - **Remaining overview cost is stages + CPU compose:**
     `fstage_ms` mean 59.7 ms (worst 102 ms), `draw_ms` mean
@@ -1632,8 +1632,8 @@ first, then 60 where the device allows — with no fabricated numbers.
   - **Overview improved on the cull/scale targets:** at
     zoom100<100 (n=20 vs TA10 retest n=22), mean FPS 9.27 vs 7.66
     (median 8.2 vs 7.1), `draw_ms` mean 27.2 vs 47.0 (median 28.9
-    vs 49.1, −41%), `fstage_ms` mean 39.6 vs 59.7 (median 39.6 vs
-    62.7, −37%) — despite TA11’s busiest frame being denser
+    vs 49.1, âˆ’41%), `fstage_ms` mean 39.6 vs 59.7 (median 39.6 vs
+    62.7, âˆ’37%) â€” despite TA11â€™s busiest frame being denser
     (56 096 vs 45 623 sprites).
   - **`fbuild`/`fexec` higher at overview, scene-confounded:**
     mean 22.1/12.2 vs TA10 retest 10.6/7.6, with `ecalls` median
@@ -1642,10 +1642,10 @@ first, then 60 where the device allows — with no fabricated numbers.
     to the TA11 changes; terrain/fog batch caching during pans
     is the next candidate if a static-hold comparison confirms
     build cost.
-  - **Construction retained:** nano≥100 at zoom≥200 median
-    16.3 FPS (TA10 session mean 13.7, TA09 17.5), `ffx_ms` ≤0.1
+  - **Construction retained:** nanoâ‰¥100 at zoomâ‰¥200 median
+    16.3 FPS (TA10 session mean 13.7, TA09 17.5), `ffx_ms` â‰¤0.1
     throughout, corr(nano, present) = 0.059. No regression.
-  - Physical window still logs 2712×1220 (scaled frame is the
+  - Physical window still logs 2712Ã—1220 (scaled frame is the
     render target underneath); touch accuracy / 85% upscale
     softness are user judgments, not in the logs.
 - **TA12 changes (this push): diagnostics sub-split, no behavior
@@ -1673,11 +1673,11 @@ first, then 60 where the device allows — with no fabricated numbers.
   - **`fbterr` owns the timed build at overview:** `fbuild_ms`
     mean 23.1 = terrain 11.5 + fog 4.0 + residual 7.4 (moved-art
     and painter quads ~0). The moved-target path replans at
-    texel zoom ≥1, so far levels/mosaics do not apply and level-0
+    texel zoom â‰¥1, so far levels/mosaics do not apply and level-0
     tiles append over the whole visible map (~25k tiles at
     zoom 0.16).
-  - **Residual scales with the water-art grid:** at zoom≥200 the
-    untimed residual is 13.5 of fbuild's 14.4 ms — ~12.0 ms
+  - **Residual scales with the water-art grid:** at zoomâ‰¥200 the
+    untimed residual is 13.5 of fbuild's 14.4 ms â€” ~12.0 ms
     constant at static zoom 257, less at zoom 397 (smaller rect),
     ~5.5 median at overview. `art_motion` runs every frame in the
     build region untimed, and its result was empty in every TA12
@@ -1685,9 +1685,9 @@ first, then 60 where the device allows — with no fabricated numbers.
     with no sea in rect, and at zooms where Android already culls
     its only terrain consumer.
   - Timers caused no regression (same scene scale as TA11;
-    session variance only). `ffx_ms` still ≈0.06.
+    session variance only). `ffx_ms` still â‰ˆ0.06.
 - **TA13 changes (this push):** (1) `art_motion` pre-check in
-  `renderer_water_classic.cpp` — if no attribute cell in the rect
+  `renderer_water_classic.cpp` â€” if no attribute cell in the rect
   (widened by grid spacing, cell, and the depth row's sea offset)
   is below sea level, return the empty motion without building
   the sine/depth grid. Semantics-preserving: those points' depth
@@ -1702,22 +1702,22 @@ first, then 60 where the device allows — with no fabricated numbers.
   2026-12-08 20:57 Manila; build 45 / `d33b3bbb`; session from
   12:55:42 UTC, 44 active seconds, busiest frame 249 218 vertices
   / 54 100 sprites at zoom 0.17):
-  - **Art-motion skip confirmed, residual owned:** at zoom≥200
-    `fbart_ms` is 0.02–0.03 (pre-check only), `fbuild_ms` fell
-    14.42 → 1.57 mean and the untimed residual 13.5 → 0.67;
-    present 54.0 → 34.6 ms, FPS 14.1 → 19.7 (nano≥100 at zoom≥200:
-    13.9 → 19.8 FPS). Where the rect has sea and zoom >0.25 the
-    grid still computes (`fbart` up to 4.5 ms at zoom 0.77) —
+  - **Art-motion skip confirmed, residual owned:** at zoomâ‰¥200
+    `fbart_ms` is 0.02â€“0.03 (pre-check only), `fbuild_ms` fell
+    14.42 â†’ 1.57 mean and the untimed residual 13.5 â†’ 0.67;
+    present 54.0 â†’ 34.6 ms, FPS 14.1 â†’ 19.7 (nanoâ‰¥100 at zoomâ‰¥200:
+    13.9 â†’ 19.8 FPS). Where the rect has sea and zoom >0.25 the
+    grid still computes (`fbart` up to 4.5 ms at zoom 0.77) â€”
     intended, the stages use it there.
   - **`stemit` split:** zoomed-in stage cost is model emit
-    (`stmod` 18.4 of 22.3 ms at zoom≥200; sprites 3.0, water 0.7).
+    (`stmod` 18.4 of 22.3 ms at zoomâ‰¥200; sprites 3.0, water 0.7).
     At overview sprites own it (`stspr` mean 24.2 / median 28.2,
     `stmod` 11.4, `stwt` median 2.1 with shore-second spikes to
     ~27 ms), plus ~3.6 ms loop overhead (`stres`: the extra
     sea-bed scan over the whole draw list when no surface draws).
   - Overview totals like TA12 (present ~91 ms; the art saving
     there is small because detail=0 already skipped the grid at
-    zoom≤0.25 and the remaining grid seconds are sea views).
+    zoomâ‰¤0.25 and the remaining grid seconds are sea views).
 - **TA14 changes (this push): emit-loop fast paths, all
   semantics-preserving.** (1) `greyed_cover` single-tile fast
   path in `full_fog.cpp`: a rect inside one wholly seen tile
@@ -1725,7 +1725,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   loop reached the same result through its one iteration). (2)
   Sprite cell cache in `SpriteFrame::Impl`: the last resolved
   (key, mode) cell is reused while no page was evicted since it
-  was placed — feature rows repeat frames, so the page hash
+  was placed â€” feature rows repeat frames, so the page hash
   lookup, card-page hook, and duplicate `placed` record happen
   once; finish()'s eviction take-back makes a stale reuse
   unable to draw. (3) Emit loop single pass when no water
@@ -1733,7 +1733,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   construction, so the list emits in order with shadows/surface
   inserted at the ground-pass boundary instead of scanning the
   whole list beforehand. `stmod` deep work (polygon gather/
-  clip pipeline) and terrain batch caching remain queued —
+  clip pipeline) and terrain batch caching remain queued â€”
   stmod is now the top zoomed-in bucket and needs its own
   measured pass.
 - **TA14 device measurement** (TALogs via rclone `gdrive:TALogs`,
@@ -1742,33 +1742,33 @@ first, then 60 where the device allows — with no fabricated numbers.
   / 56 198 sprites at zoom 0.17, **zero sprite-page overflow
   drops**):
   - **Sprite fast paths work at overview:** zoom<100 `stspr_ms`
-    mean 18.31 (median 21.66) vs TA13 24.23 (28.20), −24%;
+    mean 18.31 (median 21.66) vs TA13 24.23 (28.20), âˆ’24%;
     `stres` 2.99 vs 3.64 mean (single-pass loop); present mean
     83.4 vs 91.3 ms, FPS mean 9.65 vs 8.83. Cleanest subset
     zoom<25 is flatter (stspr 26.4 vs 29.0, present ~96 vs ~99)
-    — small n and shore seconds (`stwt` spikes to 28.8 ms at
+    â€” small n and shore seconds (`stwt` spikes to 28.8 ms at
     zoom 0.39 near sea) dominate the variance there.
   - **Zoomed-in unchanged as designed:** present 33.7 ms / FPS
-    20.3 at zoom≥200 (TA13: 34.6 / 19.7); nano≥100 zoom≥200
+    20.3 at zoomâ‰¥200 (TA13: 34.6 / 19.7); nanoâ‰¥100 zoomâ‰¥200
     20.4 FPS. `stmod` still owns it: 17.1 of 19.9 ms `stemit`.
   - No wrong-cell or overflow artifacts in the log (0 overflow
     lines); cell-cache eviction guard held.
 - **TA14 + Enhanced/Lighter settings test** (TALogs via rclone
   `gdrive:TALogs`, 2026-12-08 21:48 Manila; build 46; session
   from 13:45:24 UTC, 61 active seconds; preferences file grew
-  10653 → 10806 bytes): the log shows the renderer switched to
+  10653 â†’ 10806 bytes): the log shows the renderer switched to
   **Software** in the menu (`graphics: renderer Software` at
   ~83 s in, before the match), so the Full presenter never ran
   (`fbuild/fstage/fexec/ecalls` all 0; `present_ms` ~10 ms from
   dirty-band upload + finishing, `draw_ms` ~30 ms CPU canvas).
   Whether by the user's hand or the settings dialog flow, this
   is a presenter A/B, not a clean Enhanced-only test:
-  - Zoom≥200 (n=33): present 10.0 vs TA14 33.7 ms, FPS 23.1 vs
-    20.3 despite `draw_ms` 30.0 vs 11.3 — net frame faster.
-  - Zoom 50–99 (n=13, the deepest this session went; **no
+  - Zoomâ‰¥200 (n=33): present 10.0 vs TA14 33.7 ms, FPS 23.1 vs
+    20.3 despite `draw_ms` 30.0 vs 11.3 â€” net frame faster.
+  - Zoom 50â€“99 (n=13, the deepest this session went; **no
     zoom<50 seconds**): present 12.6 ms, FPS 17.9 vs TA14's
-    ~47–71 ms present at the same zooms.
-  - Deep overview (zoom≈16) on Software is **untested** — the
+    ~47â€“71 ms present at the same zooms.
+  - Deep overview (zoomâ‰ˆ16) on Software is **untested** â€” the
     next device run must hold zoom100<25 on Software before
     any default-renderer change. Enhanced/Lighter's own effect
     is confounded by the presenter switch (body LOD also
@@ -1779,11 +1779,11 @@ first, then 60 where the device allows — with no fabricated numbers.
   were set deliberately in that session; full zoom-out is
   unavailable on Software. Confirmed in code:
   `detail_zoom_floor()` (`runtime_camera.cpp`) returns
-  `kMinFullBattlefieldZoom` (0.5/3 ≈ 0.167) only under
-  `full_presentation()`, else `kMinBattlefieldZoom` (0.5) —
+  `kMinFullBattlefieldZoom` (0.5/3 â‰ˆ 0.167) only under
+  `full_presentation()`, else `kMinBattlefieldZoom` (0.5) â€”
   Software and Hardware 2D both floor at zoom 0.5, so neither
   can replace the Full presenter for deep overview. Software
-  remains a valid user preference for zoom≥0.5 play (faster
+  remains a valid user preference for zoomâ‰¥0.5 play (faster
   present), just not a default. Defaults already use dots for
   far units (`zoomed_out_units{dots}`,
   `zoomed_out_after{unit_size}`), so the untested lever is
@@ -1797,24 +1797,24 @@ first, then 60 where the device allows — with no fabricated numbers.
   started as Legacy 3D; a 13:55:32 UTC stub session had 0
   active seconds):
   - **Deep overview (zoom<25, n=11):** present mean 84.5 vs
-    TA14-default 96.5 ms (−12%), FPS 8.79 vs 7.55, `stmod`
-    9.61 vs 11.07 (−13%), `stemit` total 37.8 vs 46.6 ms.
+    TA14-default 96.5 ms (âˆ’12%), FPS 8.79 vs 7.55, `stmod`
+    9.61 vs 11.07 (âˆ’13%), `stemit` total 37.8 vs 46.6 ms.
     Directionally positive for body LOD, within scene variance.
   - **Zoomed-in unchanged:** present 33.5 vs 33.7 ms, FPS
-    20.4 vs 20.3 at zoom≥200 (large units → full-quality LOD;
+    20.4 vs 20.3 at zoomâ‰¥200 (large units â†’ full-quality LOD;
     thread-gather tradeoff not visible either way).
   - Overview <100 overall: present 78.3 vs 83.4 ms. Remaining
     deep-zoom costs: `stspr` ~21.5, `fbterr` ~14.2, `fexec`
-    ~13.4, `stmod` ~9.6 ms — Enhanced/Lighter alone does not
+    ~13.4, `stmod` ~9.6 ms â€” Enhanced/Lighter alone does not
     reach 30 FPS at overview. Whether Enhanced was actually
     on in this session is unconfirmed (no settings lines in
-    the log; prefs 10806 → 10807 bytes).
+    the log; prefs 10806 â†’ 10807 bytes).
 - **TA15 changes (this push): SDL_GPU probe + settings in stats +
   texture cache.** (1) `open_device` (`renderer_live_gpu.cpp`):
   after the two existing creation failures, log the SDL GPU
   driver list, then retry device creation with the SDL 3.4
   optional-feature properties disabled (clip distance, depth
-  clamping, indirect-first-instance, anisotropy — all-off, then
+  clamping, indirect-first-instance, anisotropy â€” all-off, then
   clip+depth only). This is the documented workaround for
   Android Vulkan drivers lacking those features (SDL issue
   #13046; PR #13016 in SDL 3.4, bundled here). A device made
@@ -1828,7 +1828,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   self-describe settings. (3) Texture placement cache in
   `ModelDrawScratch` (last sprite+flat+bright reused while no
   page evicted) + `prefer_body_page` already-preferred early
-  out — a unit's polygons share one texture, so placement runs
+  out â€” a unit's polygons share one texture, so placement runs
   once per run of repeats instead of per polygon. Scissor/mesh
   caches were scoped and dropped (~0.1 ms class, not worth the
   churn); terrain batch caching waits on the probe verdict.
@@ -1838,57 +1838,57 @@ first, then 60 where the device allows — with no fabricated numbers.
   - **GPU device created:** `gpu device retry with optional
     features disabled: created`, renderer asked and started as
     Full 3D, and `Full 3D self-check: 1152 vertices placed in
-    163 ms, as the processor places them` — placement matches.
+    163 ms, as the processor places them` â€” placement matches.
     The Mali driver lacked an optional feature; disabling
     features unblocked creation (SDL issue #13046 pattern).
   - **But no turned-view frame ran:** all 78 active seconds
     have `fbuild>0` (Full presenter over Legacy canvas); the
     live GPU renderer only presents turned views, which need
     the **Unlocked camera** setting + a tilted angle. Next
-    device test: Graphics → Unlocked camera on (Renderer Full
+    device test: Graphics â†’ Unlocked camera on (Renderer Full
     3D already set), tilt the view, share TALogs.
   - **Settings now self-describe:** every stats line reads
-    `enh=0 light=1 rend=3` — **Enhanced Mode was off** in all
+    `enh=0 light=1 rend=3` â€” **Enhanced Mode was off** in all
     recent tests (Lighter far units on but inert without it),
     so the TA14-enhanced deep-zoom delta was variance, and
     the Enhanced+Lighter test is still outstanding.
   - TA15 build vs TA14 (same settings, Full presenter):
-    zoom≥200 present 30.8 vs 33.7 ms, FPS 23.1 vs 20.3
+    zoomâ‰¥200 present 30.8 vs 33.7 ms, FPS 23.1 vs 20.3
     (texture cache + variance); overview present 83.7 ms
-    (n=15) vs 83.4 — texture cache is minor at overview as
+    (n=15) vs 83.4 â€” texture cache is minor at overview as
   scoped. No overflow drops.
 - **TA15 long session, twist attempt** (TALogs via rclone
   `gdrive:TALogs`, 2026-12-08 22:50 Manila; build 48; session
   from 14:35:59 UTC, 207 active seconds, `enh=0 light=1
   rend=3`): device retry created again, renderer Full 3D, but
   **zero turned-view seconds** (all 207 active seconds are
-  Full presenter, `fbuild>0`) — on TA15 the two-finger twist
+  Full presenter, `fbuild>0`) â€” on TA15 the two-finger twist
   is ignored outside photo mode and the tablet layout has no
   photo-mode entry, exactly the gap TA16 closes. Session
-  otherwise matches TA15 baselines (zoom≥200 present ~31 ms).
-  Awaiting TA16 (twist → `orbit_live_view`) TALogs with the
+  otherwise matches TA15 baselines (zoomâ‰¥200 present ~31 ms).
+  Awaiting TA16 (twist â†’ `orbit_live_view`) TALogs with the
   view actually turned.
 - **TA16 device measurement** (TALogs via rclone `gdrive:TALogs`,
   2026-12-08 23:09 Manila; build 49 / `788668d3`; session from
   15:08:03 UTC, 36 active seconds, `enh=0 light=1 rend=3`):
   - **Twist works:** device created again via retry, self-check
-    passed (1152 verts, 146 ms), and from t≈3.3 s the user
-    twisted — 34 of 36 active seconds are live-renderer frames
-    (`fbuild=0`, `ecalls=0`, `present_ms` ~7–9 ms).
+    passed (1152 verts, 146 ms), and from tâ‰ˆ3.3 s the user
+    twisted â€” 34 of 36 active seconds are live-renderer frames
+    (`fbuild=0`, `ecalls=0`, `present_ms` ~7â€“9 ms).
   - **But CPU scene prep is catastrophic on phone:**
-    `draw_ms` ~420–520 ms every live frame (1282 ms first live
+    `draw_ms` ~420â€“520 ms every live frame (1282 ms first live
     frame), FPS ~2. The live path builds its GPU scene
     (terrain mesh + flattened models) on the CPU per frame in
     the draw phase; present itself is cheap. Full-presenter
-    seconds before the twist: present ~30 ms, FPS ~20–25.
+    seconds before the twist: present ~30 ms, FPS ~20â€“25.
   - Next: sub-time the live scene build (terrain generation vs
     model flattening vs uploads) and cache what's static
     (terrain mesh per map/rect); the turned view is unusable
     at 2 FPS regardless of the fast present.
 - **TA16 second session + RA2 reference inspection**
   (2026-12-08 ~23:15 Manila): the 15:13:22 UTC session (build
-  49, 33 active seconds, `enh=1 light=1 rend=3` — Enhanced
-  finally on) twisted at t≈3.3 s; 32/33 seconds live, `draw_ms`
+  49, 33 active seconds, `enh=1 light=1 rend=3` â€” Enhanced
+  finally on) twisted at tâ‰ˆ3.3 s; 32/33 seconds live, `draw_ms`
   mean 590 ms (worse at overview: live zoom<100 present 54 ms),
   FPS ~1.6. Enhanced did not rescue live prep. RA2 reference
   (user's `RA2AndroidPort-private`, newest branch
@@ -1897,7 +1897,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   show a **cached terrain draw list** (painter order, projected
   positions, texture slots resolved once per map/palette;
   per frame only viewport culling + `SDL_RenderCopy` per
-  visible tile: 0.2–0.6 ms/frame on the same POCO model),
+  visible tile: 0.2â€“0.6 ms/frame on the same POCO model),
   prewarmed/pinned texture cache, and stage timers everywhere.
   Their known remaining cost is per-frame dynamic draw-order
   sort/allocations. TA17+ candidates from this: terrain list /
@@ -1907,7 +1907,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   The two-finger twist now only turns the view in normal play
   when the Unlocked camera setting is on (snapshot via
   `TouchSettingsSeen.unlocked_camera`) with a turned-view
-  renderer asked — the setting is the toggle the user asked
+  renderer asked â€” the setting is the toggle the user asked
   for (off = no angle changing in normal play; photo mode
   twist unchanged). Render-scale as a user setting (100/85/70,
   replacing the hardcoded Android 85%) is queued next with the
@@ -1956,12 +1956,12 @@ first, then 60 where the device allows — with no fabricated numbers.
     Note the tradeoff: body LOD on disables thread-gather
     (`prepare_start`/`take_prepared` return false), so net
     effect must be measured, not assumed.
-  - Ranked next steps: (A) zero-code device test — enable
-    Enhanced Mode + Graphics → Lighter far units, TALogs
+  - Ranked next steps: (A) zero-code device test â€” enable
+    Enhanced Mode + Graphics â†’ Lighter far units, TALogs
     compare `stmod`/`stspr` (expected overview win, zoomed-in
     neutral); (B) SDL_GPU probe build toward the Full 3D path
     (structural fix if the Mali driver negotiates); (C) queued
-    local work — `stmod` per-draw overhead caches, terrain
+    local work â€” `stmod` per-draw overhead caches, terrain
     batch caching for static cameras; (D) only after A
     measures well, consider defaulting Enhanced+Lighter on for
     Android (picture-changing: markers/LOD are visible).
@@ -1973,7 +1973,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   Lighter far units, enum position) + `rscale=` in frame stats;
   touch-first players' own file defaults to 85% (named files and
   desktop stay 100%, so existing behavior is preserved until the
-  user changes it — engine optimization instead of a forced
+  user changes it â€” engine optimization instead of a forced
   resolution cut, per user request). (2) Terrain segment cache in
   the moved-target branch of `present_full_match_layers` (RA2
   draw-list pattern): a repeated identical key (map/atlas/camera/
@@ -1981,7 +1981,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   vertices + indices instead of re-appending every tile; the cache
   only populates on a repeat, so pans pay nothing beyond the key
   compare. Cache cleared in `free_full_presentation`. (3) Dedicated
-  launcher icon: PIL-generated star/chevron mipmaps (mdpi–xxxhdpi,
+  launcher icon: PIL-generated star/chevron mipmaps (mdpiâ€“xxxhdpi,
   round + square), adaptive icon (color background + vector star
   foreground), manifest `android:icon`/`roundIcon` (none before).
   Live scene-build caching remains queued behind its sub-timers.
@@ -2006,7 +2006,7 @@ first, then 60 where the device allows — with no fabricated numbers.
   `start` markers without `destroyed` are detected on the next launcher
   visit and surfaced ("previous game session ended unexpectedly") with the
   launcher fully usable. Successful rendering evidence still requires a
-  device run — SDL/renderer init alone is not claimed as gameplay.
+  device run â€” SDL/renderer init alone is not claimed as gameplay.
 - **Revoked permission / moved folder:** the stored selection is
   re-validated on every resume; PLAY disables itself when validation fails.
 
@@ -2014,11 +2014,11 @@ first, then 60 where the device allows — with no fabricated numbers.
 
 - Host JVM unit tests (`GameFilesTest`, JUnit 4) cover archive recognition,
   validation outcomes, discovery preference/depth/skip rules,
-  tree-document-id → device-path mapping (including unmappable provider
+  tree-document-id â†’ device-path mapping (including unmappable provider
   ids), path redaction and incomplete-session detection. CI runs
   `:app:testDebugUnitTest` before the APK build.
 - CI results for this change (verified 2026-12-07): "Android ARM64 APK" run
-  `47832413414` on `android-development` (`a84eed7a`) — **success**:
+  `47832413414` on `android-development` (`a84eed7a`) â€” **success**:
   launcher unit tests pass, ARM64 debug APK builds and is published as
   artifact `total-annihilation-android-arm64-debug` (id 16065714206,
   expires 2026-12-21). The first attempt (`47831469078`) failed on
@@ -2393,7 +2393,9 @@ debuggable stack; the release switch stays opt-in and untested until
 that is understood.
 
 AA on/off A/B: AA on measured 15.30 FPS, p50 56.69 ms, gpu_total
-10.48 ms. The AA-off runs did not run at first: the engine refused the
+10.48 ms; AA off 15.11 FPS, p50 57.38 ms, gpu 9.75 ms - 4x MSAA
+costs about 0.7 ms, so it is not the GPU cost and stays on.
+The AA-off runs did not run at first: the engine refused the
 preferences file ("malformed" then "duplicate game preference entry" -
 PowerShell stripped the quotes, then the override duplicated a bench
 key). The harness now replaces a key the bench already sets instead of
