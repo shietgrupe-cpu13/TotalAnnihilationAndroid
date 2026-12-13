@@ -2293,3 +2293,19 @@ models, the ground index rebuild, and the simulation itself.
   was measured before and did not move it.
 - Shaders are compiled once at setup; SDL GPU and the driver cache the
   pipelines. Nothing per-frame to cache there.
+
+### Alternating repeated A/B and device monitors (2026-12-13)
+- The harness now samples the phone while a scene plays (temperature,
+  thermal status, CPU busy and frequencies, free memory, any GPU frequency)
+  into monitors.json, and `ab` plays two engine argument sets alternately
+  (order reversed each repeat) and compares the sides' medians. `--engine-args`
+  passes extra engine arguments; --no-cache-ground-cells / --no-cache-ground-cuts
+  turn off what is on by default.
+- First A/B (93eb7479, turning, 2 repeats a side, 60 s each), drawing threads
+  4 vs 6: fps 2.07 -> 2.26, p50 506.3 -> 482.2, p95 603.4 -> 597.3,
+  scene_build 266.9 -> 240.1, terrain 111.1 -> 101.7, sprites 59.8 -> 55.2,
+  validate 15.3 -> 11.5, picking 18.5 -> 15.3. Temperature at most 38.4 C,
+  thermal status 0, CPU busy 37-42%: no throttling, so the six-thread
+  default is confirmed with repeats and thermal evidence.
+- Four more turning scenes (view files only): turning-close, turning-high,
+  turning-wide, turning-slow.
