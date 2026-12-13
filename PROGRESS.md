@@ -2340,3 +2340,44 @@ models, the ground index rebuild, and the simulation itself.
   logged frame 311.6 ms, 1731 tiles). Fix e88ab7ea: once
   kept_ground_runs_out, the packing and the cut take the rest in the frames
   left, as the card send already did - same ground, same picture, sooner.
+
+## Checkpoint (2026-12-14)
+
+State: branch android-development, head b4d39d84 (everything below pushed;
+PROGRESS.md also on Drive, folder 1RbP8Om81toY4dLF16lfkXwPwXzarcp7-).
+
+Releases: TA30 is the official release (optimized native APK,
+TAAndroidOfficial.apk, SHA-256 4E0B4B9E...B67B, verified by read-back).
+The tag list was cleaned: one rolling `nightly` release (TANightly.apk,
+tag moved to the newest testing build) plus TA30 plus the v0.x history
+tags. Going forward nightlies replace the `nightly` release in place.
+
+Measured on the Poco X7 Pro (turning, 60 s, thermal status 0):
+- Debug APK through the batch: 1.37 -> 2.27 FPS (p50 724 -> 484 ms).
+- Optimized native APK (-O2, assertions kept): 16.45 FPS, p50 52.7;
+  turning-wide 17.32, p50 52.0. This is the real speed.
+- Six drawing threads vs four (alternating repeats): fps 2.07 -> 2.26.
+- Spike fix (e88ab7ea): worst logged frame 311 -> 231 ms; the worst is
+  now the first measured frame (the initial view's 1731 tile packs).
+
+Done this session (each exact by construction, unit tested where it
+caches, and measured where the phone could): ground cell cache, plot cut
+cache (default on), parallel vertex validation, ground index on the pool
+(bucket passes banded; prepared on the free pool when a surface effect is
+present), terrain survey in bands, sprite fog-grid/axes/frame-bounds
+reuse, more threads by default, ahead-pipeline finish acceleration, hole
+fixes (stale revision reverted; cut memory bounded; cuts kept by picture
+rows only), plus harness features: monitor.py (thermal/CPU/memory per
+run), ab (alternating repeated A/B with medians), diagnose, --engine-args,
+--preference on the device lane, and four new turning scenes.
+
+Open next:
+1. Release-mode APK (-O2 + NDEBUG + LTO, run 49091706768, staged at
+   E:\Temp\ta-release-apk) not yet measured: the last device run of it had
+   no manifest (the app had been reinstalled; the phone then went away).
+2. AA on/off A/B (4x MSAA share of gpu_total ~10.8 ms) not yet run.
+3. The p99 tail's remaining spike is the first-frame initial pack.
+4. The cut cache's scene test still wants one green CI run
+   (app-renderer-live-scene, 300 s Debug guard).
+5. GPU report ranked: backpressure in submit+wait, MSAA work, the
+   lights-surface second geometry pass, per-frame vertex/model uploads.
