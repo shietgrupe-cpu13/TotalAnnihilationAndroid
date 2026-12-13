@@ -140,13 +140,21 @@ class CompareTest(unittest.TestCase):
 
 
 class PreferencesTest(unittest.TestCase):
-    def test_extra_lines_are_appended_last(self):
+    def test_a_bench_key_is_replaced_not_duplicated(self):
         import harness
 
+        bench = harness.preferences_text([])
         text = harness.preferences_text(['"open-annihilation.anti-aliasing" "0"'])
-        # The override comes after the bench's own lines, so it wins.
-        self.assertTrue(text.startswith(harness.preferences_text([])))
-        self.assertEqual(text.splitlines()[-1], '"open-annihilation.anti-aliasing" "0"')
+        # The engine refuses a file that sets one key twice.
+        self.assertEqual(text.count('"open-annihilation.anti-aliasing"'), 1)
+        self.assertIn('"open-annihilation.anti-aliasing" "0"', text.splitlines())
+        self.assertEqual(len(text.splitlines()), len(bench.splitlines()))
+
+    def test_a_new_key_is_appended(self):
+        import harness
+
+        text = harness.preferences_text(['"open-annihilation.test-only" "1"'])
+        self.assertEqual(text.splitlines()[-1], '"open-annihilation.test-only" "1"')
 
 
 class DiagnoseTest(unittest.TestCase):

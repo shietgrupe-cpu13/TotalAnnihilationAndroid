@@ -439,16 +439,43 @@ def _running(adb: str, serial: str, package: str) -> bool:
     return False
 
 
+def preference_key(line: str) -> str:
+    """The key a preferences line sets, as the quoted first word.
+
+    @param line one preferences line, `"key" "value"`
+    @return the key between its quotes, or the whole line when unquoted
+    """
+    line = line.strip()
+    if line.startswith('"'):
+        end = line.find('"', 1)
+        if end > 0:
+            return line[: end + 1]
+    return line
+
+
 def preferences_text(lines: list[str]) -> str:
-    """The bench's preferences with extra lines appended.
+    """The bench's preferences with extra lines applied over them.
+
+    A line whose key the bench already sets replaces that line: the
+    engine refuses a preferences file that sets one key twice.
 
     @param lines the extra preferences lines, as the command line gives them
     @return the preferences file's text
     """
-    text = (ROOT / "tools" / "bench" / "preferences.conf").read_text(encoding="utf-8")
+    text_lines = (ROOT / "tools" / "bench" / "preferences.conf").read_text(
+        encoding="utf-8"
+    ).splitlines()
     for line in lines:
-        text += line.rstrip("\n") + "\n"
-    return text
+        line = line.rstrip("\n")
+        key = preference_key(line)
+        replaced = False
+        for index, existing in enumerate(text_lines):
+            if preference_key(existing) == key:
+                text_lines[index] = line
+                replaced = True
+        if not replaced:
+            text_lines.append(line)
+    return "\n".join(text_lines) + "\n"
 
 
 def _run_device(args, scene: scene_catalog.Scene) -> int:
