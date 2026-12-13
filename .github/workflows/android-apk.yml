@@ -53,8 +53,12 @@ jobs:
           # Entries saved with compiler_check=none (build step) only hit
           # entries saved the same way; keep this prefix when the pinned
           # NDK version in the install step ever changes.
-          key: ccache-android-arm64-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'platforms/android/app/build.gradle') }}
+          # One lineage per native configuration: a release or optimised
+          # build compiles with other flags, so sharing one lineage would
+          # let it evict the debug cache (and itself) on every switch.
+          key: ccache-android-arm64-${{ inputs.release_native && 'release' || inputs.optimized_native && 'optimized' || 'debug' }}-${{ hashFiles('CMakeLists.txt', 'cmake/**', 'src/**', 'platforms/android/app/build.gradle') }}
           restore-keys: |
+            ccache-android-arm64-${{ inputs.release_native && 'release' || inputs.optimized_native && 'optimized' || 'debug' }}-
             ccache-android-arm64-
       - uses: actions/cache@v4
         with:
