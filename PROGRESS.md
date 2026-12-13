@@ -2323,3 +2323,12 @@ models, the ground index rebuild, and the simulation itself.
   -O2 without NDEBUG. Every number before this was an unoptimised (-O0)
   build: ~7x slower than what players run. The remaining CPU stages are now
   small in absolute terms; the frame is 52.7 ms at the median.
+- **Optimized build, wide scene (6f3ccafa):** turning-wide fps 17.32,
+  p50 52.0, p95 105.6, p99 145.2, terrain 13.2, foundations 11.7; 35.2 C,
+  thermal status 0. In the optimized build the far zoom is no worse than
+  the close one - the CPU stages are no longer what bounds the frame.
+- **The next bottleneck, from the optimized run's slow frame:** the p99
+  spikes (223 ms once in 83 frames) are an atlas churn - 1731 terrain tiles
+  packed in one frame against 36 on average - when a new ground revision
+  needs many tiles at once. The ground-ahead pipeline exists to spread that
+  packing; whether it engages in this scene is the next question.
