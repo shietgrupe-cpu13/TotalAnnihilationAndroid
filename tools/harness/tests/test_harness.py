@@ -127,6 +127,17 @@ class CompareTest(unittest.TestCase):
         self.assertTrue(report["comparable"])
         self.assertAlmostEqual(report["metrics"]["result.fps"]["percent"], 100.0)
 
+    def test_medians_of_repeats(self):
+        slow = manifest(run_id="run-1")
+        slow.bench["result"]["fps"] = 8.0
+        middle = manifest(run_id="run-2")
+        fast = manifest(run_id="run-3")
+        fast.bench["result"]["fps"] = 16.0
+        medians = results.medians([slow, middle, fast])
+        # The middle run's value, whatever order the repeats came in.
+        self.assertEqual(medians["result.fps"], 8.8)
+        self.assertEqual(results.medians([]), {})
+
 
 class ViewTest(unittest.TestCase):
     def test_overrides_keep_comments_and_other_keys(self):
