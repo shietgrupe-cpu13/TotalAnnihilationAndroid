@@ -2391,12 +2391,14 @@ void write_startup_line(std::string_view text) {
                 result.benchmark_suite, result.benchmark_runs, choice, error
             ))
             throw std::runtime_error(error);
-        for (const auto& [name, member] : kFlagOptions)
+        for (const auto& [name, member, value] : kFlagOptions) {
+            (void)value;
             if (result.*member && member != &Options::benchmark_check &&
                 (std::string_view(name).starts_with("--check-") || name == "--headless-check"))
                 throw std::runtime_error(
                     std::string("--benchmark-suite cannot be used with ") + std::string(name)
                 );
+        }
         const std::pair<bool, const char*> refused[] = {
             {!result.battle_benchmark_report.empty(), "--battle-benchmark"},
             {result.benchmark_frames.has_value(), "--benchmark"},
@@ -2427,11 +2429,13 @@ void write_startup_line(std::string_view text) {
         );
     }
     if (!result.battle_benchmark_report.empty()) {
-        for (const auto& [name, member] : kFlagOptions)
+        for (const auto& [name, member, value] : kFlagOptions) {
+            (void)value;
             if (std::string_view(name).starts_with("--check-") && result.*member)
                 throw std::runtime_error(
                     std::string("--battle-benchmark cannot be used with ") + std::string(name)
                 );
+        }
         // The stage scenario plays the preferences' skirmish and its stage:
         // the stage places the armies, so the layout options have no part.
         const bool staged = result.benchmark_scenario == "stage";
