@@ -2381,3 +2381,31 @@ Open next:
    (app-renderer-live-scene, 300 s Debug guard).
 5. GPU report ranked: backpressure in submit+wait, MSAA work, the
    lights-surface second geometry pass, per-frame vertex/model uploads.
+
+## Progress after the checkpoint (2026-12-14, head 370bc15e)
+
+Release-mode APK: confirmed broken, not the reinstall. After the app
+data was wiped, the spike build measured fine again (14.67 FPS), but the
+release-mode APK (-O2 + NDEBUG + LTO) still starts, shows the game
+surface and writes no engine log at all, then dies silently. Local
+diagnosis is trying a Release+LTO host build to reproduce it with a
+debuggable stack; the release switch stays opt-in and untested until
+that is understood.
+
+AA on/off A/B: AA on measured 15.30 FPS, p50 56.69 ms, gpu_total
+10.48 ms. The AA-off runs did not run at first: the engine refused the
+preferences file ("malformed" then "duplicate game preference entry" -
+PowerShell stripped the quotes, then the override duplicated a bench
+key). The harness now replaces a key the bench already sets instead of
+appending it (370bc15e, unit tested), and the AA-off rerun is the first
+clean A/B of MSAA's share.
+
+CI: the Portable build lane has no green run in recent history; it is
+red across platforms from many unrelated failures (licensing-check,
+boneyards-font-atlas, engine-layout, app-card-capture, and on Linux a
+sealed-key test link that does not resolve registry::valid_key_id from
+the signing archive). The scene test's green run is blocked on that
+lane; fixing it is a separate cleanup, not a performance blocker.
+
+Harness: --preference now applies on the device lane and replaces the
+bench's own key (both unit tested).
