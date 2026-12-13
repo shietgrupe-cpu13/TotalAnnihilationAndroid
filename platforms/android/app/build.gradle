@@ -61,6 +61,16 @@ android {
                     arguments "-DCMAKE_C_FLAGS_DEBUG=-O2 -g1",
                         "-DCMAKE_CXX_FLAGS_DEBUG=-O2 -g1"
                 }
+                // -PoaNativeRelease goes the last step: the same debug variant
+                // with NDEBUG (assertions compiled out, as a release build has
+                // them) and link-time optimisation, for the frame rate of a
+                // release build without its packaging. Takes precedence over
+                // oaNativeOptimized.
+                if (project.hasProperty("oaNativeRelease")) {
+                    arguments "-DCMAKE_C_FLAGS_DEBUG=-O2 -g1 -DNDEBUG",
+                        "-DCMAKE_CXX_FLAGS_DEBUG=-O2 -g1 -DNDEBUG",
+                        "-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON"
+                }
                 // CI restores a ccache (see android-apk.yml): where ccache
                 // is named, it launches the native compile so unchanged
                 // translation units come from cache instead of recompiling.

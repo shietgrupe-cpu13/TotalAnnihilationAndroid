@@ -8,6 +8,10 @@ on:
         description: "Build the native library optimised (-O2, assertions kept)"
         type: boolean
         default: false
+      release_native:
+        description: "Build the native library as a release (-O2, NDEBUG, LTO)"
+        type: boolean
+        default: false
   push:
     branches: [android-development]
     paths:
@@ -130,7 +134,7 @@ jobs:
           CCACHE_SLOPPINESS: include_file_mtime
           # -PoaNativeOptimized builds the native library optimised (see
           # build.gradle); the workflow's optimized_native input sets it.
-          OPTIMIZED: ${{ inputs.optimized_native && '-PoaNativeOptimized' || '' }}
+          OPTIMIZED: ${{ inputs.optimized_native && '-PoaNativeOptimized' || '' }} ${{ inputs.release_native && '-PoaNativeRelease' || '' }}
         run: |
           ccache --set-config=max_size=3G
           ccache --set-config=direct_mode=false
