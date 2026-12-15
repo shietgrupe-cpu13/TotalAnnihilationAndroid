@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // The touch controls' model: the device class, the layouts at 1180x820,
-// 852x393 and 956x440, the latches, the radial, the hit tests and the
-// left-handed mirror; with a gamepad, the Steam Deck's 1280x800 screen at
-// each Control size, the slim pad HUD, the FORCE chip, badges that never
-// move a control, the build and group rings, the pad's hints, badges and
-// help lines, the texts the two-meaning labels are looked up by, and the
-// banner's titles in the language shown.
+// 852x393 and 956x440, the moved phone control cluster, the latches, the
+// radial, the hit tests and the left-handed mirror; with a gamepad, the Steam
+// Deck's 1280x800 screen at each Control size, the slim pad HUD, the FORCE
+// chip, badges that never move a control, the build and group rings, the pad's
+// hints, badges and help lines, the texts the two-meaning labels are looked up
+// by, and the banner's titles in the language shown.
 #include "oa/test/check.hpp"
 #include "oa/ui/touch_hud.hpp"
 
@@ -549,6 +549,74 @@ void phone_layout_is_pinned() {
     OA_CHECK(
         frame.panel_sheet.y - safe.y ==
         safe.y + safe.height - (frame.panel_sheet.y + frame.panel_sheet.height)
+    );
+}
+
+/// Checks the phone's movable control cluster: the range that keeps it on the battlefield, the
+/// moved layout, the picks at the moved controls, the clamp at both edges, the mirrored move
+/// and the scaling.
+void phone_cluster_moves_and_clamps() {
+    const hud::Viewport viewport = phone_852();
+    hud::HudState state = match_state();
+    state.rail_count = hud::rail_capacity(viewport);
+    const hud::Frame at_rest = hud::lay_out(viewport, state);
+    // The cluster (120 to 328 points down, 67 to 171 across) moves from 8 points right of
+    // the safe left to the safe area's edges.
+    const hud::ClusterOffsetRange range = hud::cluster_offset_range(viewport);
+    OA_CHECK(range.min.x == -8 && range.max.x == 622);
+    OA_CHECK(range.min.y == -120 && range.max.y == 44);
+    // A tablet lays out no cluster to move.
+    const hud::ClusterOffsetRange tablet_range = hud::cluster_offset_range(tablet_viewport());
+    OA_CHECK(tablet_range.min.x == 0 && tablet_range.max.x == 0);
+    OA_CHECK(tablet_range.min.y == 0 && tablet_range.max.y == 0);
+
+    state.cluster_offset = {100, 20};
+    const hud::Frame moved = hud::lay_out(viewport, state);
+    OA_CHECK(same(find(moved, Control::build_drawer), {167, 140, 104, 44}));
+    OA_CHECK(same(find(moved, Control::queue), {167, 192, 50, 50}));
+    OA_CHECK(same(find(moved, Control::add), {221, 192, 50, 50}));
+    OA_CHECK(same(find(moved, Control::clear), {167, 246, 50, 50}));
+    OA_CHECK(same(find(moved, Control::select_menu), {221, 246, 50, 50}));
+    OA_CHECK(same(find(moved, Control::zoom_out), {167, 304, 50, 44}));
+    OA_CHECK(same(find(moved, Control::zoom_in), {221, 304, 50, 44}));
+    // The minimap does not move with the buttons, and the clear area starts right of them.
+    OA_CHECK(same(moved.minimap, at_rest.minimap));
+    OA_CHECK(same(moved.clear, {283, 76, 426, 236}));
+    // Picks follow the controls: QUEUE at its new place, nothing where it was.
+    const auto found = hud::hit(moved, {192, 217}, 0);
+    OA_CHECK(found.has_value() && found->control == Control::queue);
+    OA_CHECK(!hud::hit(moved, {92, 197}, 0).has_value());
+
+    // A move past an edge is clamped, so the cluster stays inside the battlefield.
+    state.cluster_offset = {10000, 10000};
+    const hud::Frame far = hud::lay_out(viewport, state);
+    OA_CHECK(same(find(far, Control::build_drawer), {689, 164, 104, 44}));
+    OA_CHECK(same(find(far, Control::zoom_in), {743, 328, 50, 44}));
+    state.cluster_offset = {-10000, -10000};
+    const hud::Frame near = hud::lay_out(viewport, state);
+    OA_CHECK(same(find(near, Control::build_drawer), {59, 0, 104, 44}));
+    OA_CHECK(same(find(near, Control::zoom_out), {59, 164, 50, 44}));
+    const hud::ClusterOffset far_move = hud::clamped_cluster_offset(viewport, {10000, 10000});
+    OA_CHECK(far_move.x == 622 && far_move.y == 44);
+    const hud::ClusterOffset near_move = hud::clamped_cluster_offset(viewport, {-10000, -10000});
+    OA_CHECK(near_move.x == -8 && near_move.y == -120);
+    const hud::ClusterOffset kept_move = hud::clamped_cluster_offset(viewport, {100, 20});
+    OA_CHECK(kept_move.x == 100 && kept_move.y == 20);
+
+    // Left-handed, the moved cluster is mirrored with the rest.
+    hud::Viewport left = viewport;
+    left.left_handed = true;
+    state.cluster_offset = {100, 20};
+    const hud::Frame mirror = hud::lay_out(left, state);
+    OA_CHECK(
+        same(find(mirror, Control::queue), hud::mirrored(find(moved, Control::queue), viewport))
+    );
+    // Three pixels a point triples the moved controls too.
+    const hud::Viewport dense = phone_viewport(852 * 3, 393 * 3, {59 * 3, 0, 59 * 3, 21 * 3}, 3.0f);
+    const hud::Frame large = hud::lay_out(dense, state);
+    OA_CHECK(same(find(large, Control::queue), times(find(moved, Control::queue), 3)));
+    OA_CHECK(
+        same(find(large, Control::build_drawer), times(find(moved, Control::build_drawer), 3))
     );
 }
 
@@ -2157,6 +2225,7 @@ int main() {
     tablet_clear_area_avoids_the_controls();
     tablet_placement_and_sheets();
     phone_layout_is_pinned();
+    phone_cluster_moves_and_clamps();
     phone_rail_fits_the_height();
     phone_clear_area_avoids_the_controls();
     phone_drawer_lays_out_its_cells();

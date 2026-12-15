@@ -29,7 +29,8 @@ inline constexpr std::string_view interface_words[] = {
     "ATTACK: the selection attacks the unit or ground at the held point.",
     "BLAST",
     "BUILD",
-    "BUILD: opens the builder's build pages, or the orders page for other units.",
+    "BUILD: opens the builder's build pages, or the orders page for other units. Hold to move the "
+    "controls.",
     "BUILD: shows the build pages.",
     "BUILD: shows the builder's build pages.",
     "BUILDERS",

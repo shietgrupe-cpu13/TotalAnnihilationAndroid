@@ -251,7 +251,8 @@ RowContext row_context(const Dialog& dialog) noexcept {
         dialog.steam_deck_panel_hz,
         dialog.library_link && dialog.kind == DialogKind::engine,
         dialog.file_type_switches,
-        !dialog.played_mod.empty()
+        !dialog.played_mod.empty(),
+        dialog.chosen.touch_cluster_offset != TouchClusterOffset{},
     };
 }
 

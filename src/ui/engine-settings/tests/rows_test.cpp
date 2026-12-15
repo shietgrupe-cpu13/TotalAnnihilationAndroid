@@ -70,7 +70,7 @@ struct Expected {
 // choices are those of a dialog of the engine's settings opened over the
 // defaults: Language offers System default and the built-in languages.
 // clang-format off
-constexpr std::array<Expected, 153> kExpected{{
+constexpr std::array<Expected, 154> kExpected{{
     {Setting::path_search, RowKind::slider, "Pathfinding cycles", 1, 1, 8, 0, 0, false, Lock::in_game, &Locks::path_search},
     {Setting::wheel_zoom, RowKind::toggle, "Mouse wheel zoom", 1, 1, 0, 0, 0, false, Lock::none, nullptr},
     {Setting::max_zoom_out, RowKind::choice, "Maximum zoom out", 1, 1, 7, 200, 0, false, Lock::none, nullptr},
@@ -102,6 +102,7 @@ constexpr std::array<Expected, 153> kExpected{{
     {Setting::touch_haptics, RowKind::toggle, "Haptics", 1, 1, 0, 0, 0, false, Lock::none, nullptr},
     {Setting::touch_left_handed, RowKind::toggle, "Left-handed layout", 1, 1, 0, 0, 0, false, Lock::none, nullptr},
     {Setting::touch_control_size, RowKind::levels, "Control size", 1, 1, 3, 53, 3, false, Lock::none, nullptr},
+    {Setting::touch_cluster_offset, RowKind::text, "Touch controls", 1, 1, 0, 0, 0, false, Lock::none, nullptr},
     {Setting::pad_scheme, RowKind::levels, "Scheme", 1, 1, 2, 60, 2, false, Lock::none, nullptr},
     {Setting::pad_right_trackpad, RowKind::levels, "Right trackpad", 1, 1, 2, 51, 2, false, Lock::none, nullptr},
     {Setting::pad_pointer_speed, RowKind::slider, "Pointer speed", 1, 1, 26, 0, 0, false, Lock::none, nullptr},

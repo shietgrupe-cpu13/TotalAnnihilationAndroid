@@ -344,6 +344,20 @@ void read_word(
         setting = choice_of_word(words, found->second).value_or(setting);
 }
 
+/// Returns the offset a stored "x,y" text holds.
+///
+/// @param text the text
+/// @return the offset; nothing unless the whole text is two whole numbers around a comma
+std::optional<TouchClusterOffset> offset_of_text(std::string_view text) noexcept {
+    const auto x = leading_number(text);
+    if (!x || x->length >= text.size() || text[x->length] != ',')
+        return std::nullopt;
+    const auto y = leading_number(text.substr(x->length + 1));
+    if (!y || x->length + 1 + y->length != text.size())
+        return std::nullopt;
+    return TouchClusterOffset{static_cast<int32_t>(x->value), static_cast<int32_t>(y->value)};
+}
+
 /// Writes or erases a setting kept as a word, as write_settings describes.
 ///
 /// @param[in,out] values the preferences
@@ -937,6 +951,10 @@ EngineSettings read_settings(
         if (const auto number = stored_number(values, entry.key))
             settings.*entry.member = *number > 0;
     read_word(values, key::touch_control_size, control_size_words, settings.touch_control_size);
+    if (const auto found = values.find(std::string{key::touch_cluster_offset});
+        found != values.end())
+        if (const auto offset = offset_of_text(found->second))
+            settings.touch_cluster_offset = *offset;
     read_word(values, key::pad_scheme, scheme_words, settings.pad_scheme);
     read_word(values, key::pad_right_trackpad, right_trackpad_words, settings.pad_right_trackpad);
     if (const auto number = stored_number(values, key::pad_pointer_speed))
@@ -1707,6 +1725,15 @@ void write_settings(
         opened.touch_control_size,
         chosen.touch_control_size,
         defaults.touch_control_size,
+        restored
+    );
+    store(
+        values,
+        key::touch_cluster_offset,
+        std::to_string(chosen.touch_cluster_offset.x) + "," +
+            std::to_string(chosen.touch_cluster_offset.y),
+        chosen.touch_cluster_offset != opened.touch_cluster_offset,
+        chosen.touch_cluster_offset == defaults.touch_cluster_offset,
         restored
     );
     store_word(

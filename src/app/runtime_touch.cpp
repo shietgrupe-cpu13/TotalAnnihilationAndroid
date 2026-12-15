@@ -300,6 +300,7 @@ look_signature(const hud::HudState& state, const hud::Viewport& viewport, uint64
     );
     look.add(static_cast<uint64_t>(viewport.device));
     look.add(static_cast<uint64_t>(viewport.left_handed));
+    look.add(hud::Rect{state.cluster_offset.x, state.cluster_offset.y, 0, 0});
     const uint64_t flags = (static_cast<uint64_t>(state.in_match) << 0U) |
                            (static_cast<uint64_t>(state.paused) << 1U) |
                            (static_cast<uint64_t>(state.menu_open) << 2U) |
@@ -686,7 +687,8 @@ uint64_t TouchDispatchAccess::now_ns(const Runtime& runtime) {
 void TouchDispatchAccess::read_settings(Runtime& runtime) {
     namespace settings = oa::ui::engine_settings;
     const auto& chosen = runtime.engine_settings();
-    auto& seen = runtime.touch_state().dispatch.settings;
+    auto& state = runtime.touch_state();
+    auto& seen = state.dispatch.settings;
     seen.drag = chosen.touch_drag;
     seen.hold_ms = std::clamp(
         chosen.touch_hold_ms, settings::lowest_touch_hold_ms, settings::highest_touch_hold_ms
@@ -695,6 +697,31 @@ void TouchDispatchAccess::read_settings(Runtime& runtime) {
     seen.haptics = chosen.touch_haptics;
     seen.left_handed = chosen.touch_left_handed;
     seen.unlocked_camera = chosen.unlocked_camera;
+    seen.cluster_offset = {
+        static_cast<int>(chosen.touch_cluster_offset.x),
+        static_cast<int>(chosen.touch_cluster_offset.y)
+    };
+    // A finger moving the cluster keeps the place it has dragged it to.
+    const bool moving = std::any_of(
+        state.dispatch.fingers.begin(),
+        state.dispatch.fingers.end(),
+        [](const ClaimedFinger& finger) { return finger.moving_cluster; }
+    );
+    if (!moving)
+        state.hud.cluster_offset = seen.cluster_offset;
+}
+
+void TouchDispatchAccess::save_cluster_offset(Runtime& runtime, hud::ClusterOffset offset) {
+    namespace settings = oa::ui::engine_settings;
+    auto& chosen = runtime.engine_settings_state().current;
+    chosen.touch_cluster_offset = {offset.x, offset.y};
+    const std::string key{settings::key::touch_cluster_offset};
+    if (offset.x == 0 && offset.y == 0)
+        runtime.preference_values_.erase(key);
+    else
+        runtime.preference_values_[key] = std::to_string(offset.x) + "," + std::to_string(offset.y);
+    runtime.preferences_dirty_ = true;
+    runtime.flush_preferences();
 }
 
 gestures::Thresholds TouchDispatchAccess::thresholds(const Runtime& runtime, bool battlefield) {

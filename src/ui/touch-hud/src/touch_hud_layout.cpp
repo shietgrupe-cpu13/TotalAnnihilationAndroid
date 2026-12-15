@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: The Open Annihilation Authors; see COPYRIGHT
 // SPDX-License-Identifier: GPL-3.0-only
 
-// The tablet and phone layouts, the slim pad HUD, the phone rail's
-// capacity, the clear area, the rings' controls, the group ring's place and
-// the left-handed mirror (touch_hud.hpp). Every size is in points, turned
-// into canvas pixels with Viewport::px_per_point; every control lies inside
-// the safe area.
+// The tablet and phone layouts, the phone control cluster's move, the slim
+// pad HUD, the phone rail's capacity, the clear area, the rings' controls, the
+// group ring's place and the left-handed mirror (touch_hud.hpp). Every size is
+// in points, turned into canvas pixels with Viewport::px_per_point; every
+// control lies inside the safe area.
 #include "oa/ui/touch_hud.hpp"
 
 #include "touch_hud_rects.hpp"
@@ -315,6 +315,58 @@ PhoneGeometry phone_geometry(const Builder& builder, bool banner_shown) noexcept
                            builder.px(banner_shown ? banner_height : pill_height);
     geometry.chips_y = geometry.bottom - builder.px(edge_points) - builder.px(phone_chip_height);
     return geometry;
+}
+
+/// The phone's left column controls, before the cluster's move: the minimap and the buttons
+/// under it.
+struct PhoneColumn {
+    Rect minimap{};  ///< the minimap's well
+    Rect build{};    ///< BUILD or ORDERS
+    Rect queue{};    ///< QUEUE
+    Rect add{};      ///< ADD
+    Rect clear{};    ///< CLEAR
+    Rect select{};   ///< SELECT ▾
+    Rect zoom_out{}; ///< zoom −
+    Rect zoom_in{};  ///< zoom +
+};
+
+/// Returns the phone's left column controls for a geometry.
+///
+/// @param builder the units
+/// @param geometry the phone's geometry
+/// @return the controls, right-handed and unmoved
+PhoneColumn phone_column(const Builder& builder, const PhoneGeometry& geometry) noexcept {
+    PhoneColumn column{};
+    const int x = geometry.column_x;
+    const int wide = builder.px(minimap_side);
+    const int cell = builder.px(phone_cell);
+    const int second = x + cell + builder.px(phone_gap);
+    column.minimap = {x, geometry.top + builder.px(edge_points), wide, wide};
+    column.build = {
+        x, bottom_of(column.minimap) + builder.px(phone_group_gap), wide, builder.px(build_height)
+    };
+    const int latch_y = bottom_of(column.build) + builder.px(phone_group_gap);
+    const int clear_y = latch_y + cell + builder.px(phone_gap);
+    const int zoom_y = clear_y + cell + builder.px(phone_group_gap);
+    column.queue = {x, latch_y, cell, cell};
+    column.add = {second, latch_y, cell, cell};
+    column.clear = {x, clear_y, cell, cell};
+    column.select = {second, clear_y, cell, cell};
+    column.zoom_out = {x, zoom_y, cell, builder.px(zoom_height)};
+    column.zoom_in = {second, zoom_y, cell, builder.px(zoom_height)};
+    return column;
+}
+
+/// Returns the rectangle the phone's movable control cluster covers.
+///
+/// @param column the column
+/// @return the smallest rectangle holding ORDERS, QUEUE, ADD, CLEAR, SELECT and the zoom
+Rect cluster_rect(const PhoneColumn& column) noexcept {
+    Rect cluster = column.build;
+    for (const Rect& rect :
+         {column.queue, column.add, column.clear, column.select, column.zoom_out, column.zoom_in})
+        cluster = rects::united(cluster, rect);
+    return cluster;
 }
 
 /// Returns a builder for a viewport, with its units.
@@ -1066,28 +1118,28 @@ void lay_out_phone(
     span_left = geometry.left;
     span_right = geometry.right;
     const bool drawer_open = state.sheet == Sheet::drawer;
-    const int x = geometry.column_x;
-    const int wide = builder.px(minimap_side);
-    const int cell = builder.px(phone_cell);
-    const int second = x + cell + builder.px(phone_gap);
 
-    // Left column: minimap, BUILD, QUEUE ADD, CLEAR SELECT, zoom − +.
-    const Rect minimap{x, geometry.top + builder.px(edge_points), wide, wide};
-    const Rect build{
-        x, bottom_of(minimap) + builder.px(phone_group_gap), wide, builder.px(build_height)
+    // Left column: minimap, BUILD, QUEUE ADD, CLEAR SELECT, zoom − +. The buttons under the
+    // minimap move together by the player's offset, kept inside the battlefield.
+    const PhoneColumn column = phone_column(builder, geometry);
+    const ClusterOffset move = clamped_cluster_offset(builder.viewport, state.cluster_offset);
+    const int move_x = builder.px(static_cast<float>(move.x));
+    const int move_y = builder.px(static_cast<float>(move.y));
+    const auto moved = [move_x, move_y](Rect rect) {
+        rect.x += move_x;
+        rect.y += move_y;
+        return rect;
     };
-    const int latch_y = bottom_of(build) + builder.px(phone_group_gap);
-    const int clear_y = latch_y + cell + builder.px(phone_gap);
-    const int zoom_y = clear_y + cell + builder.px(phone_group_gap);
-    builder.frame.minimap = drawer_open ? Rect{} : minimap;
-    builder.add(Control::build_drawer, 0, build, Layer::base);
-    builder.add(Control::queue, 0, {x, latch_y, cell, cell}, Layer::base);
-    builder.add(Control::add, 0, {second, latch_y, cell, cell}, Layer::base);
-    builder.add(Control::clear, 0, {x, clear_y, cell, cell}, Layer::base);
-    const Rect select{second, clear_y, cell, cell};
+    builder.frame.minimap = drawer_open ? Rect{} : column.minimap;
+    builder.add(Control::build_drawer, 0, moved(column.build), Layer::base);
+    builder.add(Control::queue, 0, moved(column.queue), Layer::base);
+    builder.add(Control::add, 0, moved(column.add), Layer::base);
+    builder.add(Control::clear, 0, moved(column.clear), Layer::base);
+    const Rect select = moved(column.select);
     builder.add(Control::select_menu, 0, select, Layer::base);
-    builder.add(Control::zoom_out, 0, {x, zoom_y, cell, builder.px(zoom_height)}, Layer::base);
-    builder.add(Control::zoom_in, 0, {second, zoom_y, cell, builder.px(zoom_height)}, Layer::base);
+    builder.add(Control::zoom_out, 0, moved(column.zoom_out), Layer::base);
+    builder.add(Control::zoom_in, 0, moved(column.zoom_in), Layer::base);
+    const Rect cluster = moved(cluster_rect(column));
 
     // PAUSE and MENU, then the rail under them with MORE last.
     builder.add(Control::pause, 0, geometry.pause, Layer::base);
@@ -1163,7 +1215,8 @@ void lay_out_phone(
         Layer::base
     );
 
-    const int middle_left = closed.column_right + builder.px(strip_inset);
+    const int middle_left =
+        std::max(closed.column_right, right_of(cluster)) + builder.px(strip_inset);
     const int middle_right = geometry.rail_x - builder.px(strip_inset);
     if (state.placement.active)
         add_placement(
@@ -1525,6 +1578,38 @@ uint8_t rail_capacity(const Viewport& viewport) noexcept {
         return 0;
     const int slots = (room + builder.px(phone_gap)) / step;
     return static_cast<uint8_t>(std::clamp(slots, 0, static_cast<int>(max_rail_slots) - 1));
+}
+
+ClusterOffsetRange cluster_offset_range(const Viewport& viewport) noexcept {
+    ClusterOffsetRange range{};
+    if (viewport.device != DeviceClass::phone)
+        return range;
+    const Builder builder = make_builder(viewport);
+    const PhoneGeometry geometry = phone_geometry(builder, false);
+    const Rect cluster = cluster_rect(phone_column(builder, geometry));
+    const Rect safe = rects::safe_area(viewport);
+    const float px_per_point = builder.px_per_point;
+    // The fewest points that still reach a distance, and the most that do not pass it.
+    const auto at_least = [px_per_point](int pixels) {
+        return static_cast<int>(std::ceil(static_cast<float>(pixels) / px_per_point));
+    };
+    const auto at_most = [px_per_point](int pixels) {
+        return static_cast<int>(std::floor(static_cast<float>(pixels) / px_per_point));
+    };
+    range.min.x = at_least(safe.x - cluster.x);
+    range.max.x = at_most(right_of(safe) - right_of(cluster));
+    range.min.y = at_least(safe.y - cluster.y);
+    range.max.y = at_most(bottom_of(safe) - bottom_of(cluster));
+    return range;
+}
+
+ClusterOffset clamped_cluster_offset(const Viewport& viewport, ClusterOffset offset) noexcept {
+    const ClusterOffsetRange range = cluster_offset_range(viewport);
+    // A cluster larger than the safe area keeps its left and top edge inside.
+    const auto keep = [](int value, int low, int high) {
+        return low > high ? low : std::clamp(value, low, high);
+    };
+    return {keep(offset.x, range.min.x, range.max.x), keep(offset.y, range.min.y, range.max.y)};
 }
 
 Frame lay_out(const Viewport& viewport, const HudState& state) noexcept {

@@ -64,7 +64,10 @@ float over it:
 
 - **Left column**: the **minimap**; **BUILD**, which opens the build
   drawer (**ORDERS** for a unit that builds nothing); **QUEUE** and
-  **ADD**; **CLEAR** and **SELECT ▾**; zoom **−** and **+**.
+  **ADD**; **CLEAR** and **SELECT ▾**; zoom **−** and **+**. Hold **ORDERS**
+  and drag to move these buttons; they follow the finger, stay inside the
+  battlefield, and keep the place when moved there, until a hold moves them
+  again. A tap still opens the drawer.
 - **Top**: a compact resource strip, and under it a status pill that says
   what a tap would do now ("TAP: MOVE · ENEMY: ATTACK"); **PAUSE** and
   **MENU** at the top right.
@@ -294,6 +297,7 @@ The OA settings gain a **Touch** section while the touch controls are on:
 | Haptics | On or off: a tap of the device's haptics as a hold starts, a box starts, a site is refused or a factory's queue goes down | `open-annihilation.touch-haptics` |
 | Left-handed layout | Mirrors the touch controls left to right; the tablet's side panel stays | `open-annihilation.touch-left-handed` |
 | Control size | Standard, Large or Larger: the touch controls at 1, 1.25 or 1.5 times their size in points, the 3.1c screen kept as it is; a Steam Deck starts at Larger | `open-annihilation.touch-control-size` |
+| Control cluster | Where a hold on ORDERS left the phone's buttons, in points; its row shows while they are away from their place | `open-annihilation.touch-cluster-offset` |
 
 Each takes effect at once.
 

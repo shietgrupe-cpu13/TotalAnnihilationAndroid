@@ -1126,6 +1126,8 @@ iPhone and an iPad, on a touch screen once a finger touches it, and with
 - **Control size**, Standard, Large or Larger, Standard by default: how
   large the touch controls are drawn; the game's own screens keep their
   size.
+- **Touch controls**, shown once a hold on ORDERS has moved the phone's
+  buttons: where they were moved to, in points.
 
 [Touch controls](touch-controls.md#touch-settings) describes them with the
 gestures they change.

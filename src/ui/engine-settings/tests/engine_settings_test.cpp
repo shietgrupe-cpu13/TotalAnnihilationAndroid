@@ -1759,6 +1759,30 @@ void the_touch_settings_round_trip_and_restore() {
     CHECK(settings::read_settings(values, players_own_on_linux, false) == defaults);
 }
 
+void the_cluster_move_reads_writes_and_restores() {
+    CHECK(settings::key::touch_cluster_offset == "open-annihilation.touch-cluster-offset");
+    const auto defaults = settings::default_settings({});
+    CHECK(defaults.touch_cluster_offset == settings::TouchClusterOffset{});
+    // Two whole numbers around a comma; anything else is the place.
+    const auto moved = read_one(settings::key::touch_cluster_offset, "12,-34");
+    CHECK(moved.touch_cluster_offset.x == 12 && moved.touch_cluster_offset.y == -34);
+    for (const char* text : {"", "12", "12,", ",34", "12,34,5", "12, 34", "a,b"})
+        CHECK(
+            read_one(settings::key::touch_cluster_offset, text).touch_cluster_offset ==
+            settings::TouchClusterOffset{}
+        );
+    // Written when changed, read back, and erased at the default and on Restore defaults.
+    auto chosen = defaults;
+    chosen.touch_cluster_offset.x = 12;
+    chosen.touch_cluster_offset.y = -34;
+    Values values;
+    settings::write_settings(values, defaults, chosen, defaults, false);
+    CHECK(values.at(std::string{settings::key::touch_cluster_offset}) == "12,-34");
+    CHECK(settings::read_settings(values, {}, false) == chosen);
+    settings::write_settings(values, chosen, defaults, defaults, true);
+    CHECK(!values.contains(std::string{settings::key::touch_cluster_offset}));
+}
+
 void the_backups_switch_is_off_by_default_and_round_trips() {
     CHECK(settings::key::game_files_backed_up == "open-annihilation.game-files-backed-up");
     settings::Inputs own_mac = players_own_on_linux;
@@ -4192,6 +4216,7 @@ int main() {
     developer_mode_and_its_overrides_are_kept_under_the_profiles_id();
     the_touch_settings_default_alike_everywhere();
     the_touch_settings_read_their_words_and_drop_others();
+    the_cluster_move_reads_writes_and_restores();
     the_hold_delay_is_held_to_its_range_and_stops();
     the_touch_settings_round_trip_and_restore();
     the_backups_switch_is_off_by_default_and_round_trips();

@@ -231,6 +231,9 @@ enum class Setting : uint8_t {
     /// Control size: a strip of Standard, Large and Larger, in Touch and in
     /// Controller
     touch_control_size,
+    /// Touch controls: where the control cluster was moved to, a text row
+    /// shown while it is not in its place
+    touch_cluster_offset,
     pad_scheme, ///< Scheme: a strip of Trackpads and Sticks
     /// Right trackpad: a strip of the pointer's two ways, Relative and
     /// Absolute
