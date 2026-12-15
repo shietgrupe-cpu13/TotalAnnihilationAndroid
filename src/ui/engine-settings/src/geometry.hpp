@@ -1152,13 +1152,18 @@ struct RowContext {
     /// Controls lists Key layout with the mod being played
     /// (Dialog::played_mod). Off, that row is left out.
     bool played_mod{};
+    /// Touch lists where the control cluster was moved to while it is not
+    /// at its place (EngineSettings::touch_cluster_offset). Off, that row is
+    /// left out.
+    bool cluster_moved{};
 };
 
 /// Returns what a dialog shows beyond each setting's own rows and lines.
 ///
 /// @param dialog the dialog
 /// @return its Steam Input notice, its Steam Deck's screen rate, whether
-///     Language links to the Library, and whether System lists the switches
+///     Language links to the Library, whether System lists the switches, and
+///     whether Touch shows the control cluster's move
 [[nodiscard]] RowContext row_context(const Dialog& dialog) noexcept;
 
 /// Tells whether a setting's hint lines are its status, as its row spec

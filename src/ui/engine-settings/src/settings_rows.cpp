@@ -208,6 +208,15 @@ constexpr std::array<Setting, 6> kTouchRows{
     Setting::touch_left_handed,
     Setting::touch_control_size,
 };
+/// Touch's rows while the control cluster is away from its place: where it
+/// was moved to, under the size it is drawn at.
+constexpr std::array<Setting, kTouchRows.size() + 1> kTouchMovedRows = [] {
+    std::array<Setting, kTouchRows.size() + 1> rows{};
+    for (std::size_t index = 0; index < kTouchRows.size(); ++index)
+        rows[index] = kTouchRows[index];
+    rows.back() = Setting::touch_cluster_offset;
+    return rows;
+}();
 /// Controller's rows: the scheme, the right trackpad's pointer, the right
 /// stick and the gyro, what the pad feels and shows, the mirror, then the
 /// rows it shares with Touch.
@@ -2156,6 +2165,22 @@ std::string touch_latches_hint(const SettingsModel& model, std::size_t line) {
     return line_of({"A tapped QUEUE, ADD or x5 stays on until it is tapped again."}, line);
 }
 
+/// Returns where the touch control cluster was moved to, for its row's value: empty at its
+/// place, else the points right and down.
+std::string touch_cluster_value(const SettingsModel& model) {
+    if (model.settings == nullptr)
+        return {};
+    const TouchClusterOffset& offset = model.settings->touch_cluster_offset;
+    if (offset.x == 0 && offset.y == 0)
+        return {};
+    return std::to_string(offset.x) + ", " + std::to_string(offset.y);
+}
+
+/// Returns a line of the control cluster's hint.
+std::string touch_cluster_hint(const SettingsModel&, std::size_t line) {
+    return line_of({"Hold ORDERS in a match to move the controls."}, line);
+}
+
 /// Returns a line of Scheme's hint, by the scheme.
 std::string pad_scheme_hint(const SettingsModel& model, std::size_t line) {
     if (model.settings->pad_scheme == pad_controls::Scheme::sticks)
@@ -3178,6 +3203,10 @@ constexpr std::array<SettingRow, kSettingCount> kDeclared{{
                          LevelStrip<ControlSize, 3, control_size_choices, &E::touch_control_size, kControlSizeCaptions, &table_word<control_size_words, ControlSize>>::stepper(),
                          control_size_level_width,
                          {"The size of the touch controls; the game's own screens keep theirs."})},
+    {.setting = S::touch_cluster_offset,
+     .spec = changing(kit::text<SettingsModel>("touch-cluster-offset", "Touch controls",
+                                               &touch_cluster_value),
+                      &touch_cluster_hint, &lines<1>)},
     {.setting = S::pad_scheme,
      .spec = changing(kit::levels("pad-scheme", "Scheme",
                                   LevelStrip<pad_controls::Scheme, 2, kSchemeChoices, &E::pad_scheme, kSchemeCaptions, &table_word<scheme_words, pad_controls::Scheme>>::stepper(),
@@ -3683,6 +3712,7 @@ constexpr std::array<std::string_view, kSettingCount> kSettingNames{
     "touch-haptics",
     "touch-left-handed",
     "touch-control-size",
+    "touch-cluster-offset",
     "pad-scheme",
     "pad-right-trackpad",
     "pad-pointer-speed",
@@ -4088,6 +4118,8 @@ section_settings(Page page, const SectionHooks* section, const RowContext& conte
             return std::span<const Setting>(kSteamInputControllerRows);
         if (page == Page::language && context.library_link)
             return std::span<const Setting>(kLanguageLibraryRows);
+        if (page == Page::touch && context.cluster_moved)
+            return std::span<const Setting>(kTouchMovedRows);
         if (page == Page::controls && context.played_mod)
             return std::span<const Setting>(kControlsModRows);
         return page_settings(page);

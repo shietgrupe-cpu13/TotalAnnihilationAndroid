@@ -54,6 +54,12 @@ struct ClaimedFinger {
     bool build_button{};  ///< the gadget is a unit or weapon build button
     /// Photo mode: the photo panel took the landing, so later moves stay on the panel.
     bool panel{};
+    /// A hold on the phone's ORDERS button moves the control cluster: the move it began
+    /// with, in points, and the canvas point the finger grabbed it at.
+    bool moving_cluster{};
+    oa::ui::touch_hud::ClusterOffset cluster_start{}; ///< the cluster's move when the drag began
+    float cluster_grab_x{};                           ///< canvas point the drag began at
+    float cluster_grab_y{};                           ///< canvas point the drag began at
 };
 
 /// The most fingers the dispatcher keeps claimed at once.
@@ -68,6 +74,8 @@ struct TouchSettingsSeen {
     bool haptics{true};     ///< haptics are played
     bool left_handed{};     ///< the controls are mirrored
     bool unlocked_camera{}; ///< the turned view's angles are unlocked (twist gate)
+    /// The phone control cluster's move, points.
+    oa::ui::touch_hud::ClusterOffset cluster_offset{};
 };
 
 /// The dispatcher's own state.
@@ -147,6 +155,11 @@ struct TouchDispatchAccess {
     ///
     /// @param runtime the runtime
     static void read_settings(Runtime& runtime);
+    /// Saves the phone control cluster's move in the settings and writes the preferences.
+    ///
+    /// @param runtime the runtime
+    /// @param offset the move, points
+    static void save_cluster_offset(Runtime& runtime, oa::ui::touch_hud::ClusterOffset offset);
     /// Returns the thresholds a recogniser uses now.
     ///
     /// @param runtime the runtime

@@ -118,6 +118,7 @@ the locks a running game puts on them (`settings_locks`).
 | | Haptics | Off, On | On | `open-annihilation.touch-haptics` |
 | | Left-handed layout | Off, On | Off | `open-annihilation.touch-left-handed` |
 | | Control size, also in Controller | Standard, Large, Larger (the touch layer's points 1, 1.25 or 1.5 times) | Standard; Larger on a Steam Deck with the player's own preferences file | `open-annihilation.touch-control-size` (`standard`, `large` or `larger`) |
+| | Touch controls: where a hold on ORDERS left the cluster, shown while it is away from its place | x, y in points | At its place | `open-annihilation.touch-cluster-offset` (`x,y`) |
 | Controller, listed only once a gamepad has sent input in the run | Scheme | Trackpads, Sticks | Trackpads | `open-annihilation.pad-scheme` (`trackpads` or `sticks`) |
 | | Right trackpad | Relative, Absolute (the pointer's two ways) | Relative | `open-annihilation.pad-right-trackpad` (`relative` or `absolute`) |
 | | Pointer speed | 50% to 300%, steps of 10% | 100% | `open-annihilation.pad-pointer-speed` |

@@ -250,6 +250,9 @@ inline constexpr std::string_view touch_haptics = "open-annihilation.touch-hapti
 inline constexpr std::string_view touch_left_handed = "open-annihilation.touch-left-handed";
 /// "standard", "large" or "larger" (EngineSettings::touch_control_size).
 inline constexpr std::string_view touch_control_size = "open-annihilation.touch-control-size";
+/// "x,y", whole points (EngineSettings::touch_cluster_offset): where the phone's touch
+/// control cluster was moved to.
+inline constexpr std::string_view touch_cluster_offset = "open-annihilation.touch-cluster-offset";
 /// "trackpads" or "sticks" (EngineSettings::pad_scheme).
 inline constexpr std::string_view pad_scheme = "open-annihilation.pad-scheme";
 /// "relative" or "absolute" (EngineSettings::pad_right_trackpad).
@@ -1705,6 +1708,13 @@ enum class SpeakChat : uint8_t {
     all,   ///< chat, whispers and pages
 };
 
+/// Where the player moved the phone's touch control cluster, in points from its place.
+struct TouchClusterOffset {
+    int32_t x{}; ///< points right of its place; negative moves it left
+    int32_t y{}; ///< points below its place; negative moves it up
+    friend bool operator==(const TouchClusterOffset&, const TouchClusterOffset&) = default;
+};
+
 /// The settings, as the dialog shows them and the game puts them in effect.
 struct EngineSettings {
     /// Uses the enhanced rules preset from the next game.
@@ -1782,6 +1792,8 @@ struct EngineSettings {
     bool touch_haptics{true};                              ///< Haptics
     bool touch_left_handed{};                              ///< Left-handed layout
     ControlSize touch_control_size{ControlSize::standard}; ///< Control size
+    /// Where the phone's control cluster was moved to, points; zero is its place.
+    TouchClusterOffset touch_cluster_offset{};
     /// Scheme (Controller).
     oa::ui::pad_controls::Scheme pad_scheme{oa::ui::pad_controls::Scheme::trackpads};
     /// Right trackpad (Controller).
@@ -2311,7 +2323,9 @@ void follow_acceleration_with_unset_effects(
 /// "low", "high"; "zoom", "pointer", "nothing"; "off", "right-pad",
 /// "right-stick", "always"; "off", "light", "strong"; "automatic",
 /// "steam-deck", "xbox", "playstation", "nintendo", "off"), and any other
-/// value gives the default; Pointer speed and Gyro speed read as numbers,
+/// value gives the default; the control cluster's move reads as two whole
+/// numbers around a comma, and any other text gives its place. Pointer
+/// speed and Gyro speed read as numbers,
 /// held to their ranges and put on their nearest stops (half a step rounds
 /// up); Trackpad glide, Magnetism and Left-handed read as every switch does.
 /// Maximum zoom out reads "automatic", "whole-map", "1/32", "1/16", "1/8",

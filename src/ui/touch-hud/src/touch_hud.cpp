@@ -502,7 +502,8 @@ std::string_view control_help(Control control, uint8_t index) noexcept {
     case Control::menu:
         return "MENU: opens the game menu.";
     case Control::build_drawer:
-        return "BUILD: opens the builder's build pages, or the orders page for other units.";
+        return "BUILD: opens the builder's build pages, or the orders page for other units. "
+               "Hold to move the controls.";
     case Control::zoom_out:
         return "Zoom out: shows more of the battlefield.";
     case Control::zoom_in:

@@ -845,6 +845,21 @@ void TouchDispatchAccess::finger_moved(Runtime& runtime, std::size_t slot, uint6
     auto& finger = state.dispatch.fingers[slot];
     switch (finger.target) {
     case TouchTarget::control: {
+        if (finger.moving_cluster) {
+            // The cluster follows the finger, in whole points, kept inside the battlefield.
+            // Mirrored controls move the other way across the screen.
+            const float px_per_point = std::max(state.viewport.px_per_point, 0.01F);
+            float dx = (finger.x - finger.cluster_grab_x) / px_per_point;
+            if (state.viewport.left_handed)
+                dx = -dx;
+            const float dy = (finger.y - finger.cluster_grab_y) / px_per_point;
+            const hud::ClusterOffset wanted{
+                finger.cluster_start.x + static_cast<int>(std::lround(dx)),
+                finger.cluster_start.y + static_cast<int>(std::lround(dy))
+            };
+            state.hud.cluster_offset = hud::clamped_cluster_offset(state.viewport, wanted);
+            return;
+        }
         if (finger.slid_off)
             return;
         // Off the control and its reach, the press is taken back.
@@ -902,6 +917,11 @@ void TouchDispatchAccess::finger_lifted(
     switch (finger.target) {
     case TouchTarget::control: {
         release_look(runtime, finger.control);
+        if (finger.moving_cluster) {
+            // The lift places the cluster where it was dragged to, and keeps it.
+            save_cluster_offset(runtime, runtime.touch_state().hud.cluster_offset);
+            return;
+        }
         if (finger.control.control == hud::Control::force) {
             hold_force(runtime, false);
             return;
@@ -1414,6 +1434,23 @@ bool TouchDispatchAccess::control_hold(
         return true;
     case hud::Control::build_wedge:
         return build_wedge_hold(runtime, control);
+    case hud::Control::build_drawer: {
+        // The phone's ORDERS button: a hold moves the control cluster, so the lift opens no
+        // drawer.
+        auto& fingers = runtime.touch_state().dispatch.fingers;
+        for (ClaimedFinger& finger : fingers)
+            if (finger.target == TouchTarget::control &&
+                finger.control.control == control.control &&
+                finger.control.index == control.index) {
+                finger.moving_cluster = true;
+                finger.cluster_start = runtime.touch_state().hud.cluster_offset;
+                finger.cluster_grab_x = finger.x;
+                finger.cluster_grab_y = finger.y;
+                break;
+            }
+        runtime.play_haptic(Haptic::hold_started);
+        return true;
+    }
     case hud::Control::more_item:
         // SELF-DESTRUCT · HOLD runs its own timer.
         if (control.index == static_cast<uint8_t>(hud::MoreItem::self_destruct))
@@ -1430,7 +1467,6 @@ bool TouchDispatchAccess::control_hold(
     case hud::Control::next_unit:
     case hud::Control::info:
     case hud::Control::menu:
-    case hud::Control::build_drawer:
     case hud::Control::order_slot:
     case hud::Control::more:
         break;

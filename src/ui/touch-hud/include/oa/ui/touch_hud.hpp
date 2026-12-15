@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // The touch controls' model: the device class, the tablet and phone layouts
-// in points, the QUEUE, ADD and x5 latches, the radial order menu, the sheets,
-// the banner, the status line, the tip and the hit tests, and the gamepad's
-// part of them: the slim pad HUD, the FORCE chip, the button badges, the
-// build and group rings and the pad's hints. Pure: no SDL and no runtime
-// (docs/touch-controls.md). Geometry is in canvas pixels, computed from
-// points with Viewport::px_per_point.
+// in points, the phone control cluster's move, the QUEUE, ADD and x5 latches,
+// the radial order menu, the sheets, the banner, the status line, the tip and
+// the hit tests, and the gamepad's part of them: the slim pad HUD, the FORCE
+// chip, the button badges, the build and group rings and the pad's hints.
+// Pure: no SDL and no runtime (docs/touch-controls.md). Geometry is in canvas
+// pixels, computed from points with Viewport::px_per_point.
 #pragma once
 
 #include <array>
@@ -60,6 +60,21 @@ struct Viewport {
     /// The match layout the overlays go beside: on a tablet its chrome (left, top, bottom,
     /// hud_width, bottom_bar_y()); on a phone its battlefield is the whole canvas.
     MatchLayout chrome{};
+};
+
+/// A move of the phone's control cluster (ORDERS, QUEUE, ADD, CLEAR, SELECT and the zoom
+/// buttons) from its place, in points: the player drags the cluster with a hold on ORDERS.
+struct ClusterOffset {
+    int x{}; ///< points right of its place; negative moves it left
+    int y{}; ///< points below its place; negative moves it up
+    friend bool operator==(const ClusterOffset&, const ClusterOffset&) = default;
+};
+
+/// The moves the phone's control cluster may take, in points, so that it stays inside the
+/// battlefield's safe area.
+struct ClusterOffsetRange {
+    ClusterOffset min{}; ///< the furthest left and up
+    ClusterOffset max{}; ///< the furthest right and down
 };
 
 /// The latching modifiers.
@@ -518,6 +533,8 @@ struct HudState {
     bool has_selection{};     ///< units are selected
     bool builder_selected{};  ///< BUILD is labelled BUILD, else ORDERS
     bool build_page_loaded{}; ///< (layout) the 3.1c panel shows a build page (tablet x5)
+    /// (layout) the phone control cluster's move from its place, in points.
+    ClusterOffset cluster_offset{};
     LatchMode latch_mode{LatchMode::stay_on};   ///< the Touch setting QUEUE and ADD
     Latches latches{};                          ///< QUEUE, ADD and x5
     std::array<Pressed, max_pressed> pressed{}; ///< controls under resting fingers
@@ -581,6 +598,19 @@ struct Frame {
 /// @param viewport the canvas
 /// @return the slots that fit
 [[nodiscard]] uint8_t rail_capacity(const Viewport& viewport) noexcept;
+/// Returns the moves the phone's control cluster may take, in points: enough for every control
+/// of it to stay inside the battlefield's safe area. A tablet's range is zero.
+///
+/// @param viewport the canvas
+/// @return the lowest and highest moves
+[[nodiscard]] ClusterOffsetRange cluster_offset_range(const Viewport& viewport) noexcept;
+/// Returns a move of the phone's control cluster kept within cluster_offset_range.
+///
+/// @param viewport the canvas
+/// @param offset the move asked for, in points
+/// @return the move, in points
+[[nodiscard]] ClusterOffset
+clamped_cluster_offset(const Viewport& viewport, ClusterOffset offset) noexcept;
 /// Lays out every control the state shows, for the device class and handedness.
 ///
 /// @param viewport the canvas

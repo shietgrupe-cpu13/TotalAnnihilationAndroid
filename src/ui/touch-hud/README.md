@@ -33,6 +33,13 @@ against it; the drawing reads both. The gamepad dispatcher writes
   where the battlefield overlays go.
 - `rail_capacity` gives how many phone rail slots fit, MORE included; the
   app fills `HudState::rail` and `rail_count` from it.
+- `cluster_offset_range` gives the moves the phone's control cluster
+  (ORDERS, QUEUE, ADD, CLEAR, SELECT and the zoom buttons) may take in
+  points, and `clamped_cluster_offset` keeps a move inside that range, so
+  the cluster stays on the battlefield. `HudState::cluster_offset` is the
+  player's move, applied to those buttons in `lay_out`; the minimap stays
+  where it is, and the mirrored layout mirrors the moved cluster with the
+  rest.
 - `Latches` keeps QUEUE, ADD and x5: a press is active at once; a lift
   before the hold delay that no action used toggles the latch; a longer or
   used press only held it. In one-action mode a latch turns off after the
@@ -111,6 +118,10 @@ against it; the drawing reads both. The gamepad dispatcher writes
   buttons three across, then INFO and SELF-DESTRUCT · HOLD).
 - Group chips that do not fit their row shrink to 44 pt, then the highest
   groups are left out; STORE (+) and SELECT always show.
+- The phone's control cluster moves by `HudState::cluster_offset`, in
+  points, kept by `clamped_cluster_offset` so every one of its buttons stays
+  inside the safe area; the minimap does not move. Control size scales the
+  move with the buttons, and the left-handed layout mirrors it with them.
 - The placement bar sits centred on the bottom line; when controls are in
   its way it moves right of them, or above them when that does not fit, and
   tries again from there. On a tablet the banner is centred on the
@@ -174,7 +185,8 @@ window sizes (portrait and landscape tablets, a 640x480 desktop, small and
 large phones, canvases at 2 and 3 pixels a point) in both hands with every
 sheet and the radial, the scaling at
 3 pixels a point, the same frame for states that differ only in looks, the
-left-handed mirror, the latches, the radial, the hit tests and every
+left-handed mirror, the moved control cluster with its picks and clamp,
+the latches, the radial, the hit tests and every
 control's texts. With a gamepad it checks the Steam Deck's 1280x800 screen
 at Control size 1, 1.25 and 1.5 (always the tablet layout, nothing off the
 screen), the slim pad HUD's pinned places, FORCE in the thumb column, that
