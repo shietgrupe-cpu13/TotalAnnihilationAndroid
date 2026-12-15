@@ -2472,3 +2472,19 @@ bench's own key (both unit tested).
   ground_sprites 5.1, sprites 3.1, ds_plan 6.9, overlay_on_card 3.6,
   gpu_total 6.2. The next target is the per-unit render path, not the
   terrain.
+
+## Touch panning fixed, 2026-12-15 (eef46707e)
+
+- The phone was classified as a tablet: Android reports the window at the
+  display's own pixel density (2712x1220), whose shorter side crosses the
+  460-point line, so a one-finger drag took the tablet's selection box.
+  touch_phone_class now converts the window to points with the display
+  scale when the window size equals the pixel size. The owner confirmed on
+  the phone: one-finger swipe pans, hold-then-drag boxes, pinch zooms.
+- FPS: the cheap levers are measured out (threads saturated at 6, MSAA
+  ~0.7 ms, release = optimized, plan/picking already parallel). The next
+  real win is structural: draw the ground from the cached per-cell cuts
+  with source spans for untouched regions instead of materialising the
+  whole ~1M-vertex ground into band lists, joining it and re-remembering
+  its points every frame (the cut/join/keep block). Later: overlay-on-card
+  reuse and the serial part of scene_build (pool averages ~1.7 threads).
