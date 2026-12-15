@@ -2452,3 +2452,12 @@ bench's own key (both unit tested).
   Sub-stages: plan 0.18, join 1.25, keep 0.90; so the ground-ahead cut is
   about 5.7 ms of the rest. Next targets: the cut (per-cell source check
   plus copy) and the ahead cut's per-frame budget.
+
+## Threads A/B, 2026-12-15 (alternating repeats, optimized instrumented APK)
+
+- baseline (6 threads): 13.34, 13.03 FPS; p50 63.10, 64.85.
+- candidate (8 threads): 11.80, 13.20 FPS; p50 62.15, 63.36.
+- Inconclusive: p50 slightly better with 8, FPS median worse (one run
+  with a 234 ms p95 outlier). The 6-thread default stays.
+- Same scene read 15.3-16.5 FPS in earlier sessions and 13.0-13.5 today:
+  a session swing of ~15%. Only differences inside one A/B count.
