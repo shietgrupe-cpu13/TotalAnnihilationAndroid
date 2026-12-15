@@ -2461,3 +2461,14 @@ bench's own key (both unit tested).
   with a 234 ms p95 outlier). The 6-thread default stays.
 - Same scene read 15.3-16.5 FPS in earlier sessions and 13.0-13.5 today:
   a session swing of ~15%. Only differences inside one A/B count.
+
+## Still vs turning camera, 2026-12-15 (same APK and scene, turn_rate 0 vs 6)
+
+- still: 19.09 FPS, p50 52.1, p95 60.0, p99 65.5 (no spike tail).
+- turning: 12.53 FPS, p50 66.8, p95 133.9, p99 291.4.
+- When still every world cache hits: terrain_bands 0.00, foundations_cut
+  0.00, picking 2.54 (the same projection), scene_build 20 vs 41.
+- What remains in the still frame (41 ms): models 7.6, unit_shadows 5.6,
+  ground_sprites 5.1, sprites 3.1, ds_plan 6.9, overlay_on_card 3.6,
+  gpu_total 6.2. The next target is the per-unit render path, not the
+  terrain.
