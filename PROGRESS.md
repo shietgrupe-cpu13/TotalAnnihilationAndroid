@@ -2411,3 +2411,27 @@ lane; fixing it is a separate cleanup, not a performance blocker.
 
 Harness: --preference now applies on the device lane and replaces the
 bench's own key (both unit tested).
+
+## Later on 2026-12-15 (head ae42fd62)
+
+- Upstream checked (open-annihilation/open-annihilation): only three
+  commits on renderer_live_scene.cpp since the fork point, none about
+  performance; the signing link code is identical there. Nothing to
+  borrow for our issues.
+- The old release APK's "silent failure" was not a crash: the captured
+  logcat shows MainActivity going to onPause and the app's LauncherActivity
+  (first-run import screen) coming up, then our own force-stop killing the
+  process. A fresh release-mode APK from HEAD is the real test.
+- This PC cannot compile the engine: the MSVC install has no Windows SDK
+  headers (stddef.h), so local builds fail; only CI builds. Release-mode
+  diagnosis goes through CI APKs.
+- Foundations split into sub-stages (foundations_plan/join/keep) and
+  pushed. One -O0 run (the push lane's default unoptimised build, 1.32 FPS -
+  not a regression) showed foundations 230.9 = cut 166.5 + cards 24.9 +
+  rest 39.5, with plan 2.0, join 8.4, keep 12.4; terrain_bands 438.9
+  dominates at -O0. An optimised instrumented APK was built
+  (49485083600) for the real numbers.
+- ccache lineages are now per native configuration (b303645c): the shared
+  lineage had been evicting itself at 3G/3G against GitHub's 10G limit.
+- Pending on the phone: release-head run and opt-instr run
+  (20261215-release-head, 20261215-opt-instr).
