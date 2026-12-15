@@ -481,6 +481,18 @@ struct Runtime::LiveRenderer {
         renderer_live_overlay::Packed packed{};
         std::vector<uint8_t> words{};
         std::vector<uint8_t> bands{};
+
+        /// What the last composition was made from, so that a frame whose
+        /// overlay is the same as the last one's converts and packs nothing
+        /// and sends the card nothing again (send_turned_overlay).
+        struct Held {
+            bool valid{};
+            renderer_live_overlay::Content content{};
+            /// The canvas the words were converted from, 3 bytes a pixel.
+            std::vector<uint8_t> canvas{};
+        };
+
+        Held held{};
     };
 
     Overlay overlay{};
@@ -701,35 +713,90 @@ void Runtime::take_turned_picture() {
 bool Runtime::send_turned_overlay(std::string& error) {
     auto& live = *live_renderer_;
     auto& held = live.overlay;
+    auto& last = held.held;
     const uint32_t width = match_world_cpu_.width;
     const uint32_t height = match_world_cpu_.height;
-    held.words.resize(std::size_t{width} * height * 4);
-    held.bands.assign(platform::job_pool::bands_of_rows(height, xrgb_band_rows), 0);
-    convert_rgb24_keyed_overlay_argb(
-        match_world_cpu_.rgb.data(),
-        held.key,
-        width,
-        height,
-        held.words.data(),
-        std::size_t{width} * 4,
-        nullptr,
-        held.bands,
-        draw_pool_.get()
-    );
-    renderer_live_overlay::pack(held.operations, width, height, held.packed);
     const bool palette = match_palette_ != oa::PaletteBytes{};
-    return live.turned([&](auto& parts) {
+    const std::span<const uint8_t> palette_bytes =
+        palette ? std::span<const uint8_t>(match_palette_) : std::span<const uint8_t>{};
+    const std::array<uint8_t, 256>* gamma = gamma_identity_ ? nullptr : &gamma_table_;
+    const std::size_t canvas_bytes = std::size_t{width} * height * 3U;
+    const uint32_t bands = platform::job_pool::bands_of_rows(height, xrgb_band_rows);
+    // What this overlay is made from, besides its canvas.
+    renderer_live_overlay::Content content;
+    content.width = width;
+    content.height = height;
+    content.key = held.key;
+    content.palette.assign(palette_bytes.begin(), palette_bytes.end());
+    content.gamma = gamma != nullptr;
+    if (gamma != nullptr)
+        content.gamma_table = *gamma;
+    content.operations = held.operations;
+    // The words are the canvas's by its key alone, before the display gamma:
+    // a canvas of the same size and key keeps the bands that did not change,
+    // and only the bands that differ are converted again.
+    held.words.resize(std::size_t{width} * height * 4U);
+    const bool same_canvas_terms =
+        last.valid && last.content.width == width && last.content.height == height &&
+        last.content.key == content.key && last.canvas.size() == canvas_bytes;
+    bool canvas_held = false;
+    if (same_canvas_terms) {
+        held.bands.resize(bands);
+        std::vector<uint8_t> changed(bands, 0);
+        convert_changed_rgb24_keyed_overlay_argb(
+            match_world_cpu_.rgb.data(),
+            last.canvas.data(),
+            held.key,
+            width,
+            height,
+            held.words.data(),
+            std::size_t{width} * 4U,
+            nullptr,
+            held.bands,
+            changed,
+            draw_pool_.get()
+        );
+        canvas_held =
+            std::all_of(changed.begin(), changed.end(), [](uint8_t band) { return band == 0; });
+    } else {
+        held.bands.assign(bands, 0);
+        convert_rgb24_keyed_overlay_argb(
+            match_world_cpu_.rgb.data(),
+            held.key,
+            width,
+            height,
+            held.words.data(),
+            std::size_t{width} * 4U,
+            nullptr,
+            held.bands,
+            draw_pool_.get()
+        );
+        last.canvas.assign(match_world_cpu_.rgb.begin(), match_world_cpu_.rgb.end());
+    }
+    const bool operations_held = last.valid && last.content.width == width &&
+                                 last.content.height == height &&
+                                 last.content.operations == held.operations;
+    if (!operations_held)
+        renderer_live_overlay::pack(held.operations, width, height, held.packed);
+    // The card holds the canvas, the operations, the palette and the gamma
+    // of the last composition: the draw is made again over the picture, and
+    // nothing is sent.
+    const bool inputs_held =
+        canvas_held && renderer_live_overlay::same_content(last.content, content);
+    last.content = std::move(content);
+    last.valid = true;
+    const bool composed = live.turned([&](auto& parts) {
         using Parts = std::remove_cvref_t<decltype(parts)>;
         const typename Parts::Overlay painted{
-            held.words,
-            held.bands,
-            xrgb_band_rows,
-            &held.packed,
-            palette ? std::span<const uint8_t>(match_palette_) : std::span<const uint8_t>{},
-            gamma_identity_ ? nullptr : &gamma_table_
+            held.words, held.bands, xrgb_band_rows, &held.packed, palette_bytes, gamma, inputs_held
         };
         return Parts::compose_overlay(parts.gpu, painted, error) == Parts::Result::success;
     });
+    // What the card holds is not known after a failure: the next overlay is
+    // sent whole.
+    if (!composed)
+        last.valid = false;
+    return composed;
 }
 
 SDL_Texture* Runtime::compose_turned_overlay() {

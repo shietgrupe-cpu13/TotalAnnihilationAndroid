@@ -108,6 +108,28 @@ inline constexpr uint32_t operations_per_row = 1024;
 /// Words a row of the lists' table holds.
 inline constexpr uint32_t list_words_per_row = 4096;
 
+/// What a composition is made from besides the canvas: the picture's size,
+/// the colour the canvas was cleared to, the palette lines are reduced to,
+/// the display gamma, and the operations on the picture, in their order.
+struct Content {
+    uint32_t width{};
+    uint32_t height{};
+    std::array<uint8_t, 3> key{};
+    std::vector<uint8_t> palette{};         ///< palette_entry_bytes an entry; empty for none
+    bool gamma{};                           ///< whether a gamma table applies
+    std::array<uint8_t, 256> gamma_table{}; ///< read only when `gamma` holds
+    std::vector<Operation> operations{};    ///< in the order made
+};
+
+/// Tells whether two contents give one overlay: the same size, key, palette,
+/// gamma and operations. A canvas is not part of it: compare canvases by
+/// their bands, as convert_changed_rgb24_keyed_overlay_argb does.
+///
+/// @param a one content
+/// @param b another
+/// @return true when every part is equal
+[[nodiscard]] bool same_content(const Content& a, const Content& b) noexcept;
+
 /// The operations laid out as the card reads them.
 struct Packed {
     /// texels_per_operation RGBA texels an operation, operations_per_row a

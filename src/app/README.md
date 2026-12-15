@@ -3664,7 +3664,11 @@ prompts, Settings › Updates and the headers name one state with one size.
   itself, `app-renderer-live-gpu` the card's composition to the
   processor's, and `native-live-renderer` draws every turned frame it checks
   both ways and finds them the same through the display gamma
-  (`draw_turned_frame_both_ways`). The
+  (`draw_turned_frame_both_ways`). A frame whose canvas is the one last
+  converted, band for band, and whose key, operations, palette, gamma and
+  size are the same, converts nothing, packs nothing and sends the card
+  nothing again; the card still draws the overlay over its picture, which
+  is the frame's view and changes with it. The
   Runtime keeps a [job pool](../platform/job-pool/README.md)
   (`draw_pool_`) that this conversion, the terrain fill, the fog, the
   battlefield's draws (`world_draws.hpp`), the effects' light and heat

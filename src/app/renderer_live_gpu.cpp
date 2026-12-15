@@ -3792,6 +3792,11 @@ Result compose_overlay(Context& context, const Overlay& overlay, std::string& er
     const uint32_t list_rows =
         (list_words + overlay_layout::list_words_per_row - 1) / overlay_layout::list_words_per_row;
     uint32_t colour_rows_held = held.colours ? overlay_colour_rows : 0;
+    // The tables hold what was last sent when they are already big enough:
+    // ensure_table then makes nothing again.
+    const bool tables_held = held.operations != nullptr && held.operation_rows >= operation_rows &&
+                             held.lists != nullptr && held.list_rows >= list_rows &&
+                             held.colours != nullptr;
     if (!ensure_table(
             device,
             held.operations,
@@ -3819,120 +3824,133 @@ Result compose_overlay(Context& context, const Overlay& overlay, std::string& er
         error = std::string("Create live GPU overlay tables: ") + SDL_GetError();
         return Result::failed;
     }
-    // The canvas's bands sent: each that holds an opaque pixel now or held
-    // one at the last overlay, so that the texture holds this canvas; every
-    // band once after the texture is made.
-    const bool whole = held.held_bands.size() != bands;
-    const auto sent = [&](uint32_t band) {
-        return whole || overlay.opaque_bands[band] != 0 || held.held_bands[band] != 0;
-    };
-    const uint32_t row_bytes = width * channels;
-    uint32_t canvas_bytes = 0;
-    for (uint32_t band = 0; band < bands; ++band)
-        if (sent(band))
-            canvas_bytes +=
-                (std::min(height, (band + 1) * band_rows) - band * band_rows) * row_bytes;
-    constexpr uint32_t word_bytes = sizeof(uint32_t);
-    const uint32_t operation_bytes = operation_rows * overlay_layout::operations_per_row *
-                                     overlay_layout::texels_per_operation * 4 * word_bytes;
-    const uint32_t list_bytes = list_rows * overlay_layout::list_words_per_row * word_bytes;
-    const uint32_t colour_bytes = overlay_colour_entries * overlay_colour_rows * word_bytes;
-    const uint32_t upload_bytes = canvas_bytes + operation_bytes + list_bytes + colour_bytes;
-    if (upload_bytes > held.upload_capacity) {
-        if (held.upload)
-            SDL_ReleaseGPUTransferBuffer(device, held.upload);
-        held.upload_capacity = 0;
-        SDL_GPUTransferBufferCreateInfo info{};
-        info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-        info.size = upload_bytes;
-        held.upload = SDL_CreateGPUTransferBuffer(device, &info);
-        if (!held.upload) {
-            error = std::string("Create live GPU overlay upload: ") + SDL_GetError();
-            return Result::failed;
-        }
-        held.upload_capacity = upload_bytes;
-    }
-    // Cycled, since the card may still be reading the last overlay's.
-    auto* upload = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device, held.upload, true));
-    if (!upload) {
-        error = std::string("Map live GPU overlay upload: ") + SDL_GetError();
-        return Result::failed;
-    }
-    // The canvas's bands, then the operations, the lists, the palette and
-    // the gamma; the tables' last rows past their words are left as they are.
-    uint32_t offset = 0;
-    for (uint32_t band = 0; band < bands; ++band) {
-        if (!sent(band))
-            continue;
-        const uint32_t first = band * band_rows;
-        const uint32_t bytes = (std::min(height, first + band_rows) - first) * row_bytes;
-        std::memcpy(upload + offset, overlay.canvas.data() + std::size_t{first} * row_bytes, bytes);
-        offset += bytes;
-    }
-    std::memcpy(upload + offset, packed->operations.data(), packed->operations.size() * word_bytes);
-    offset += operation_bytes;
-    std::memcpy(upload + offset, packed->lists.data(), packed->lists.size() * word_bytes);
-    offset += list_bytes;
-    std::array<uint32_t, overlay_colour_entries * overlay_colour_rows> colours{};
     const std::size_t entries = std::min<std::size_t>(
         overlay.palette.size() / overlay_layout::palette_entry_bytes, overlay_colour_entries
     );
-    for (std::size_t entry = 0; entry < entries; ++entry) {
-        const auto* at = overlay.palette.data() + entry * overlay_layout::palette_entry_bytes;
-        colours[entry] = uint32_t{at[0]} | uint32_t{at[1]} << 8 | uint32_t{at[2]} << 16;
-    }
-    for (uint32_t level = 0; level < overlay_colour_entries; ++level)
-        colours[overlay_colour_entries + level] = overlay.gamma ? (*overlay.gamma)[level] : level;
-    std::memcpy(upload + offset, colours.data(), colour_bytes);
-    SDL_UnmapGPUTransferBuffer(device, held.upload);
-
+    // The card holds the last overlay whole only when every texture it reads
+    // was made for this size and still holds what was sent.
+    const bool can_hold = overlay.inputs_held && tables_held && held.canvas != nullptr &&
+                          held.composed != nullptr && held.upload != nullptr &&
+                          held.held_bands.size() == bands;
     SDL_GPUCommandBuffer* command = SDL_AcquireGPUCommandBuffer(device);
     if (!command) {
         error = std::string("Acquire live GPU overlay: ") + SDL_GetError();
         return Result::failed;
     }
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(command);
-    if (!copy) {
-        error = std::string("Begin live GPU overlay upload: ") + SDL_GetError();
-        SDL_CancelGPUCommandBuffer(command);
-        return Result::failed;
-    }
-    // A run of neighbouring bands goes up at once.
-    offset = 0;
-    for (uint32_t band = 0; band < bands;) {
-        if (!sent(band)) {
-            ++band;
-            continue;
-        }
-        uint32_t end = band + 1;
-        while (end < bands && sent(end))
-            ++end;
-        const uint32_t first = band * band_rows;
-        const uint32_t rows = std::min(height, end * band_rows) - first;
-        const SDL_GPUTextureTransferInfo source{held.upload, offset, width, rows};
-        const SDL_GPUTextureRegion region{held.canvas, 0, 0, 0, first, 0, width, rows, 1};
-        SDL_UploadToGPUTexture(copy, &source, &region, false);
-        offset += rows * row_bytes;
-        band = end;
-    }
-    const auto upload_table =
-        [&](SDL_GPUTexture* table, uint32_t texels, uint32_t rows, uint32_t bytes) {
-            if (rows != 0) {
-                const SDL_GPUTextureTransferInfo source{held.upload, offset, texels, rows};
-                const SDL_GPUTextureRegion region{table, 0, 0, 0, 0, 0, texels, rows, 1};
-                SDL_UploadToGPUTexture(copy, &source, &region, false);
-            }
-            offset += bytes;
+    if (!can_hold) {
+        // The canvas's bands sent: each that holds an opaque pixel now or held
+        // one at the last overlay, so that the texture holds this canvas; every
+        // band once after the texture is made.
+        const bool whole = held.held_bands.size() != bands;
+        const auto sent = [&](uint32_t band) {
+            return whole || overlay.opaque_bands[band] != 0 || held.held_bands[band] != 0;
         };
-    upload_table(
-        held.operations,
-        overlay_layout::operations_per_row * overlay_layout::texels_per_operation,
-        operation_rows,
-        operation_bytes
-    );
-    upload_table(held.lists, overlay_layout::list_words_per_row, list_rows, list_bytes);
-    upload_table(held.colours, overlay_colour_entries, overlay_colour_rows, colour_bytes);
-    SDL_EndGPUCopyPass(copy);
+        const uint32_t row_bytes = width * channels;
+        uint32_t canvas_bytes = 0;
+        for (uint32_t band = 0; band < bands; ++band)
+            if (sent(band))
+                canvas_bytes +=
+                    (std::min(height, (band + 1) * band_rows) - band * band_rows) * row_bytes;
+        constexpr uint32_t word_bytes = sizeof(uint32_t);
+        const uint32_t operation_bytes = operation_rows * overlay_layout::operations_per_row *
+                                         overlay_layout::texels_per_operation * 4 * word_bytes;
+        const uint32_t list_bytes = list_rows * overlay_layout::list_words_per_row * word_bytes;
+        const uint32_t colour_bytes = overlay_colour_entries * overlay_colour_rows * word_bytes;
+        const uint32_t upload_bytes = canvas_bytes + operation_bytes + list_bytes + colour_bytes;
+        if (upload_bytes > held.upload_capacity) {
+            if (held.upload)
+                SDL_ReleaseGPUTransferBuffer(device, held.upload);
+            held.upload_capacity = 0;
+            SDL_GPUTransferBufferCreateInfo info{};
+            info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+            info.size = upload_bytes;
+            held.upload = SDL_CreateGPUTransferBuffer(device, &info);
+            if (!held.upload) {
+                error = std::string("Create live GPU overlay upload: ") + SDL_GetError();
+                return Result::failed;
+            }
+            held.upload_capacity = upload_bytes;
+        }
+        // Cycled, since the card may still be reading the last overlay's.
+        auto* upload = static_cast<uint8_t*>(SDL_MapGPUTransferBuffer(device, held.upload, true));
+        if (!upload) {
+            error = std::string("Map live GPU overlay upload: ") + SDL_GetError();
+            return Result::failed;
+        }
+        // The canvas's bands, then the operations, the lists, the palette and
+        // the gamma; the tables' last rows past their words are left as they are.
+        uint32_t offset = 0;
+        for (uint32_t band = 0; band < bands; ++band) {
+            if (!sent(band))
+                continue;
+            const uint32_t first = band * band_rows;
+            const uint32_t bytes = (std::min(height, first + band_rows) - first) * row_bytes;
+            std::memcpy(
+                upload + offset, overlay.canvas.data() + std::size_t{first} * row_bytes, bytes
+            );
+            offset += bytes;
+        }
+        std::memcpy(
+            upload + offset, packed->operations.data(), packed->operations.size() * word_bytes
+        );
+        offset += operation_bytes;
+        std::memcpy(upload + offset, packed->lists.data(), packed->lists.size() * word_bytes);
+        offset += list_bytes;
+        std::array<uint32_t, overlay_colour_entries * overlay_colour_rows> colours{};
+        for (std::size_t entry = 0; entry < entries; ++entry) {
+            const auto* at = overlay.palette.data() + entry * overlay_layout::palette_entry_bytes;
+            colours[entry] = uint32_t{at[0]} | uint32_t{at[1]} << 8 | uint32_t{at[2]} << 16;
+        }
+        for (uint32_t level = 0; level < overlay_colour_entries; ++level)
+            colours[overlay_colour_entries + level] =
+                overlay.gamma ? (*overlay.gamma)[level] : level;
+        std::memcpy(upload + offset, colours.data(), colour_bytes);
+        SDL_UnmapGPUTransferBuffer(device, held.upload);
+
+        SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(command);
+        if (!copy) {
+            error = std::string("Begin live GPU overlay upload: ") + SDL_GetError();
+            SDL_CancelGPUCommandBuffer(command);
+            return Result::failed;
+        }
+        // A run of neighbouring bands goes up at once.
+        offset = 0;
+        for (uint32_t band = 0; band < bands;) {
+            if (!sent(band)) {
+                ++band;
+                continue;
+            }
+            uint32_t end = band + 1;
+            while (end < bands && sent(end))
+                ++end;
+            const uint32_t first = band * band_rows;
+            const uint32_t rows = std::min(height, end * band_rows) - first;
+            const SDL_GPUTextureTransferInfo source{held.upload, offset, width, rows};
+            const SDL_GPUTextureRegion region{held.canvas, 0, 0, 0, first, 0, width, rows, 1};
+            SDL_UploadToGPUTexture(copy, &source, &region, false);
+            offset += rows * row_bytes;
+            band = end;
+        }
+        const auto upload_table =
+            [&](SDL_GPUTexture* table, uint32_t texels, uint32_t rows, uint32_t bytes) {
+                if (rows != 0) {
+                    const SDL_GPUTextureTransferInfo source{held.upload, offset, texels, rows};
+                    const SDL_GPUTextureRegion region{table, 0, 0, 0, 0, 0, texels, rows, 1};
+                    SDL_UploadToGPUTexture(copy, &source, &region, false);
+                }
+                offset += bytes;
+            };
+        upload_table(
+            held.operations,
+            overlay_layout::operations_per_row * overlay_layout::texels_per_operation,
+            operation_rows,
+            operation_bytes
+        );
+        upload_table(held.lists, overlay_layout::list_words_per_row, list_rows, list_bytes);
+        upload_table(held.colours, overlay_colour_entries, overlay_colour_rows, colour_bytes);
+        SDL_EndGPUCopyPass(copy);
+        held.held_bands.assign(overlay.opaque_bands.begin(), overlay.opaque_bands.begin() + bands);
+    }
     namespace text = oa::present;
     const std::array<uint32_t, 16> parameters{
         packed->tiles_across,
@@ -3978,7 +3996,6 @@ Result compose_overlay(Context& context, const Overlay& overlay, std::string& er
         error = std::string("Submit live GPU overlay: ") + SDL_GetError();
         return Result::failed;
     }
-    held.held_bands.assign(overlay.opaque_bands.begin(), overlay.opaque_bands.begin() + bands);
     return Result::success;
 }
 

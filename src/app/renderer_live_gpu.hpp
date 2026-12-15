@@ -707,6 +707,10 @@ struct Overlay {
     std::span<const uint8_t> palette{};
     /// The display gamma's table; null for a gamma of 1.
     const std::array<uint8_t, 256>* gamma{};
+    /// Whether the card already holds this canvas, these operations, this
+    /// palette and this gamma from the last composition: then the overlay is
+    /// drawn again over the picture, and nothing is sent.
+    bool inputs_held{};
 };
 
 /// Adds what the processor painted over the turned view to the picture the

@@ -254,11 +254,50 @@ void tiles_list_operations() {
     OA_CHECK(packed.count == 0 && packed.lists.empty() && packed.tiles_across == 0);
 }
 
+/// Two contents are the same only when every part that makes the overlay is:
+/// size, key, palette, gamma and the operations in their order.
+void content_identity() {
+    overlay::Content base;
+    base.width = 40;
+    base.height = 30;
+    base.key = {1, 2, 3};
+    base.palette = {10, 20, 30, 0, 40, 50, 60, 0};
+    base.gamma = true;
+    for (std::size_t level = 0; level < base.gamma_table.size(); ++level)
+        base.gamma_table[level] = static_cast<uint8_t>(level);
+    base.operations = {
+        {1, 2, 3, 4, overlay::Kind::blend, {5, 6, 7}, 8, 0},
+        {9, 10, 11, 1, overlay::Kind::letter, {12, 13, 14}, 15, 1}
+    };
+    OA_CHECK(overlay::same_content(base, base));
+
+    const auto differs = [&](auto change) {
+        auto other = base;
+        change(other);
+        return !overlay::same_content(base, other);
+    };
+    OA_CHECK(differs([](overlay::Content& other) { ++other.width; }));
+    OA_CHECK(differs([](overlay::Content& other) { ++other.height; }));
+    OA_CHECK(differs([](overlay::Content& other) { other.key[2] ^= 0xff; }));
+    OA_CHECK(differs([](overlay::Content& other) { other.palette.push_back(0); }));
+    OA_CHECK(differs([](overlay::Content& other) { other.gamma = false; }));
+    OA_CHECK(differs([](overlay::Content& other) { other.gamma_table[7] ^= 0xff; }));
+    OA_CHECK(differs([](overlay::Content& other) { other.operations.pop_back(); }));
+    OA_CHECK(differs([](overlay::Content& other) { other.operations[0].amount += 1; }));
+    // A gamma table is read only when a gamma applies.
+    auto no_gamma = base;
+    no_gamma.gamma = false;
+    auto other_table = no_gamma;
+    other_table.gamma_table[3] ^= 0xff;
+    OA_CHECK(overlay::same_content(no_gamma, other_table));
+}
+
 } // namespace
 
 int main() {
     paints_as_the_painters();
     no_palette_keeps_colours();
     tiles_list_operations();
+    content_identity();
     return oa::test::check_exit_status();
 }

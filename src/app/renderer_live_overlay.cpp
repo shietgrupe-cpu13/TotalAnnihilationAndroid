@@ -161,6 +161,12 @@ void compose(
             );
 }
 
+bool same_content(const Content& a, const Content& b) noexcept {
+    return a.width == b.width && a.height == b.height && a.key == b.key && a.palette == b.palette &&
+           a.gamma == b.gamma && (!a.gamma || a.gamma_table == b.gamma_table) &&
+           a.operations == b.operations;
+}
+
 void pack(std::span<const Operation> operations, uint32_t width, uint32_t height, Packed& packed) {
     packed.operations.clear();
     packed.lists.clear();
