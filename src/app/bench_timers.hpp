@@ -41,6 +41,9 @@ enum class Stage : uint8_t {
     foundations_cut,   ///< the ground bands cut at the plots, summed over the drawing threads
     foundations_cards, ///< the ground cards' and shadows' lists cut at the plots
     foundations_rest, ///< the plots' planning, the cut ground's taking and listing, the ground ahead's cut
+    foundations_plan, ///< the plots' planning, the recut choice and the ground ahead's plan
+    foundations_join, ///< the ground bands' lists joined into one ground
+    foundations_keep, ///< the cut ground kept and its points remembered
     models,           ///< the units' and features' models
     projectiles,           ///< the projectiles
     sprites,               ///< the effect cards standing up
@@ -119,6 +122,9 @@ inline constexpr std::array<StageName, stage_count> stage_names{
      {"foundations_cut", true},
      {"foundations_cards", true},
      {"foundations_rest", true},
+     {"foundations_plan", true},
+     {"foundations_join", true},
+     {"foundations_keep", true},
      {"models", true},
      {"projectiles", true},
      {"sprites", true},

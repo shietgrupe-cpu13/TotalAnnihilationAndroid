@@ -10937,7 +10937,9 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     if (ground_bands != 0)
         passes.ground_source = 0;
     const auto ahead_cut = plan_ground_ahead_cut(scene.ground_ahead, plots);
-    times.foundations += pass_clock(timing) - start;
+    const uint64_t planned = pass_clock(timing) - start;
+    times.foundations += planned;
+    bench_timers::add_nanoseconds(bench_timers::Stage::foundations_plan, planned);
     // The terrain's cut, the shadows read from the units' pictures, and the
     // cut of the ground drawn ahead.
     platform::job_pool::run_bands(
@@ -11045,7 +11047,9 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     standing_ground.revision =
         cut_before ? scene.cut_revision : (kept && ground_bands == 0 ? source : 0);
     const bool list_ground_beside = cut_before || cut_now || (ground_kept && ground_bands == 0);
-    times.foundations += pass_clock(timing) - start;
+    const uint64_t joined = pass_clock(timing) - start;
+    times.foundations += joined;
+    bench_timers::add_nanoseconds(bench_timers::Stage::foundations_join, joined);
     // The shadows' materials packed among the frame's own, as far as one
     // that goes with the other materials.
     start = pass_clock(timing);
@@ -11341,7 +11345,9 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             scene.cut_revision = scene.ground_revision;
             remember_ground_points(scene, scene.cut_ground, scene.cut_revision, in.pool);
         }
-        times.foundations += pass_clock(timing) - start;
+        const uint64_t kept_time = pass_clock(timing) - start;
+        times.foundations += kept_time;
+        bench_timers::add_nanoseconds(bench_timers::Stage::foundations_keep, kept_time);
     }
     const std::size_t models_first = listed;
     const auto take_models = [&] {
