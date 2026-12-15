@@ -397,6 +397,18 @@ bool decode_rle_rows(
     });
 }
 
+bool decode_rle_rows_mask(
+    uint8_t* dst,
+    int32_t pitch,
+    const Rect32& dst_rect,
+    std::span<const uint8_t> stream,
+    const Rect32& src_rect
+) noexcept {
+    return walk_rle_rows(dst, pitch, dst_rect, stream, src_rect, [](uint8_t* out, uint8_t) {
+        *out = 1;
+    });
+}
+
 bool decode_rle_rows_blended(
     uint8_t* dst,
     int32_t pitch,

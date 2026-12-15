@@ -630,6 +630,22 @@ Sprite& copy_silhouette(ModelRenderer& renderer, const Sprite& image);
 /// @return the silhouette size and hotspot, with a 2-pixel margin
 [[nodiscard]] ImageFrame measure_shadow_bounds(const sim::model_runtime::Instance& instance);
 
+/// The region of a bridge's surface one model's draw can touch.
+///
+/// The region holds the model's own draw and its cached image; with shadows
+/// drawn it holds the ground shadow too, both the image's silhouette and a
+/// building's cached shadow. Nothing is drawn outside it, so a frame that
+/// draws no shadow is never allowed for its shadow's pixels.
+///
+/// @param renderer drawing context, whose camera and origin place the model
+/// @param model the model
+/// @param ground terrain height under the unit, pixels
+/// @param shadows the frame draws shadows
+/// @return the region, inclusive bridge pixels, with a margin around the draws
+[[nodiscard]] Rect32 model_draw_region(
+    const ModelRenderer& renderer, const ModelRef& model, int32_t ground, bool shadows
+);
+
 /// Fills the sheared silhouette of the cached visible pieces with colour 0.
 ///
 /// @param[in,out] target sprite with a depth plane

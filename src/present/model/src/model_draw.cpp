@@ -918,7 +918,66 @@ void copy_image(const present::SpriteBuffer& from, present::SpriteBuffer& to) {
             to.pixels.data() + (static_cast<const uint8_t*>(from.sprite.aux) - from.pixels.data());
 }
 
+// Grows a region to hold a rectangle, reading its packed fields into locals.
+void include_region(Rect32& region, int32_t x, int32_t y, int32_t width, int32_t height) noexcept {
+    const int32_t left = region.x1;
+    const int32_t top = region.y1;
+    const int32_t right = region.x2;
+    const int32_t bottom = region.y2;
+    region.x1 = std::min(left, x);
+    region.y1 = std::min(top, y);
+    region.x2 = std::max(right, x + width);
+    region.y2 = std::max(bottom, y + height);
+}
+
 } // namespace
+
+Rect32 model_draw_region(
+    const ModelRenderer& renderer, const ModelRef& model, int32_t ground, bool shadows
+) {
+    const Unit& unit = *model.unit;
+    const int32_t camera_x = static_cast<int32_t>(static_cast<uint32_t>(renderer.camera_x) << 16);
+    const int32_t camera_z = static_cast<int32_t>(static_cast<uint32_t>(renderer.camera_y) << 16);
+    const int32_t x = hi(wrap_sub(unit.position.x, camera_x)) + renderer.origin_x;
+    const int32_t z = hi(wrap_sub(unit.position.z, camera_z)) + renderer.origin_y;
+    const int32_t unit_y = z - (hi(unit.position.y) >> 1);
+    const int32_t shadow_x = x + shadow_offset_x;
+    const int32_t shadow_y = z - (ground >> 1);
+    Rect32 region{x, unit_y, x, unit_y};
+    const ImageFrame frame = measure_model_bounds(*model.instance, nullptr);
+    include_region(region, x - frame.origin_x, unit_y - frame.origin_y, frame.width, frame.height);
+    if (shadows) {
+        include_region(
+            region, shadow_x - frame.origin_x, shadow_y - frame.origin_y, frame.width, frame.height
+        );
+        const ImageFrame shear = measure_shadow_bounds(*model.instance);
+        include_region(
+            region, shadow_x - shear.origin_x, shadow_y - shear.origin_y, shear.width, shear.height
+        );
+    }
+    for (const Sprite* sprite : {&model.state->image.sprite, &model.state->shadow.sprite}) {
+        if (sprite->data == nullptr)
+            continue;
+        if (sprite == &model.state->image.sprite || shadows)
+            include_region(
+                region,
+                x - sprite->origin_x,
+                unit_y - sprite->origin_y,
+                sprite->width,
+                sprite->height
+            );
+        if (shadows)
+            include_region(
+                region,
+                shadow_x - sprite->origin_x,
+                shadow_y - sprite->origin_y,
+                sprite->width,
+                sprite->height
+            );
+    }
+    constexpr int32_t margin = 16;
+    return {region.x1 - margin, region.y1 - margin, region.x2 + margin, region.y2 + margin};
+}
 
 bool prepare_model_image(
     ModelRenderer& renderer,
@@ -1738,19 +1797,13 @@ bool ground_shadow(
                                             depth[i] > static_cast<uint8_t>(clear_at_or_below));
     } else if (source.encoding == OA_SPRITE_ROW_RLE) {
         // A row-RLE stream draws every pixel its literals and runs write,
-        // whatever their colour: decoded over two different fills, a pixel
-        // either changed is one it writes.
+        // whatever their colour, and skips the rest: one pass marks them.
         const std::span<const uint8_t> stream(buffer.pixels);
         const Rect32 rectangle{0, 0, source.width - 1, source.height - 1};
-        thread_local std::vector<uint8_t> low;
-        thread_local std::vector<uint8_t> high;
-        low.assign(count, 0x00);
-        high.assign(count, 0xff);
-        if (!present::decode_rle_rows(low.data(), source.width, rectangle, stream, rectangle) ||
-            !present::decode_rle_rows(high.data(), source.width, rectangle, stream, rectangle))
+        if (!present::decode_rle_rows_mask(
+                shadow.coverage.data(), source.width, rectangle, stream, rectangle
+            ))
             return false;
-        for (std::size_t i = 0; i < count; ++i)
-            shadow.coverage[i] = low[i] != 0x00 || high[i] != 0xff;
     } else {
         return false;
     }

@@ -449,51 +449,6 @@ void include(oa::Rect32& region, int32_t x, int32_t y, int32_t width, int32_t he
     region.y2 = std::max(bottom, y + height);
 }
 
-// Bridge region a unit draw can touch: its model, cached image and ground
-// shadow, from the last transforms plus a margin.
-oa::Rect32 unit_region(
-    const model_render::ModelRenderer& renderer, const model_render::ModelRef& model, int32_t ground
-) {
-    const oa::Unit& unit = *model.unit;
-    const int32_t x = high_word(wrapping_sub(unit.position.x, camera_fixed(renderer.camera_x))) +
-                      renderer.origin_x;
-    const int32_t z = high_word(wrapping_sub(unit.position.z, camera_fixed(renderer.camera_y))) +
-                      renderer.origin_y;
-    const int32_t unit_y = z - (high_word(unit.position.y) >> 1);
-    const int32_t shadow_x = x + model_render::shadow_offset_x;
-    const int32_t shadow_y = z - (ground >> 1);
-    oa::Rect32 region{x, unit_y, x, unit_y};
-    const auto frame = model_render::measure_model_bounds(*model.instance, nullptr);
-    include(region, x - frame.origin_x, unit_y - frame.origin_y, frame.width, frame.height);
-    include(
-        region, shadow_x - frame.origin_x, shadow_y - frame.origin_y, frame.width, frame.height
-    );
-    const auto shear = model_render::measure_shadow_bounds(*model.instance);
-    include(
-        region, shadow_x - shear.origin_x, shadow_y - shear.origin_y, shear.width, shear.height
-    );
-    for (const oa::Sprite* sprite : {&model.state->image.sprite, &model.state->shadow.sprite}) {
-        if (sprite->data == nullptr)
-            continue;
-        include(
-            region, x - sprite->origin_x, unit_y - sprite->origin_y, sprite->width, sprite->height
-        );
-        include(
-            region,
-            shadow_x - sprite->origin_x,
-            shadow_y - sprite->origin_y,
-            sprite->width,
-            sprite->height
-        );
-    }
-    return {
-        region.x1 - kModelRegionMargin,
-        region.y1 - kModelRegionMargin,
-        region.x2 + kModelRegionMargin,
-        region.y2 + kModelRegionMargin
-    };
-}
-
 /// Returns the part of a bridge region over the map the view shows.
 ///
 /// The bridge's pixels are the map pixels from the renderer's camera on,
@@ -663,6 +618,8 @@ struct UnitPlanFrame {
     bool defer_geometry{};
     /// An explicit Enhanced Full prototype may draw owned Q30 root-prefix recipes.
     bool root_prefix_enabled{};
+    /// The frame draws shadows, so a unit's draw may reach its shadow pixels.
+    bool shadows{};
 };
 
 /// Checks a completed copy's ownership and storage before replacing its raw pose.
@@ -986,14 +943,15 @@ void give_spare_vertices(UnitPlans& plans, ModelDraw& drawn) {
     plans.spare_vertices.pop_back();
 }
 
-/// Returns the bridge region a model's draw may touch (unit_region), from
-/// its last transforms.
+/// Returns the bridge region a model's draw may touch (model_draw_region),
+/// from its last transforms.
 ///
 /// @param[in,out] models the match's renderer state
 /// @param renderer the renderer, whose camera and origin place the model
 /// @param live_world the live renderer draws the frame's list
 /// @param model the model
 /// @param level how finely it is drawn
+/// @param shadows the frame draws shadows
 /// @return the region; an empty one where the live renderer draws a model
 ///     at the game's pixels, which takes no part of the bridge. Sampled
 ///     plans keep it, for the bounds their finer images are prepared in.
@@ -1002,11 +960,21 @@ oa::Rect32 model_region(
     const model_render::ModelRenderer& renderer,
     bool live_world,
     const model_render::ModelRef& model,
-    model_render::UnitSupersampling level
+    model_render::UnitSupersampling level,
+    bool shadows
 ) {
     if (live_world && level == model_render::UnitSupersampling::off)
         return oa::Rect32{};
-    return unit_region(renderer, model, terrain_height(&models, model.unit->position));
+    // A supersampled plan chooses its level from the region's size, so it keeps
+    // the shadow's room even where the frame draws no shadow: the level must
+    // not change. Only a plan at the game's pixels may leave the shadow out.
+    const bool shadow_room = shadows || level != model_render::UnitSupersampling::off;
+    return model_render::model_draw_region(
+        renderer,
+        model,
+        shadow_room ? terrain_height(&models, model.unit->position) : 0,
+        shadow_room
+    );
 }
 
 /// Readies a model and works out its draw for the frame's list
@@ -1353,7 +1321,9 @@ void plan_unit_model(
             models.bridge,
             frame,
             plan.shown,
-            model_region(models, renderer, frame.live_world, plan.shown, frame.level),
+            model_region(
+                models, renderer, frame.live_world, plan.shown, frame.level, frame.shadows
+            ),
             plan.idle,
             frame.level,
             -1,
@@ -1377,7 +1347,7 @@ void plan_unit_model(
         models.bridge,
         frame,
         model,
-        model_region(models, renderer, frame.live_world, model, frame.level),
+        model_region(models, renderer, frame.live_world, model, frame.level, frame.shadows),
         plan.idle,
         frame.level,
         -1,
@@ -2840,6 +2810,10 @@ bool Runtime::draw_match_surface() {
         &models.projectile_shadow,
         match_zoom()
     );
+    // What a model's region must hold for its shadow: the frame draws one
+    // only with the shadow level and the player's shadow setting both on.
+    const bool shadow_extent =
+        shadows_drawn(draw_list) && (renderer.graphics_flags & model_render::graphics_shadows) != 0;
     {
         const auto& fixes = ui_rules().interface_fixes;
         renderer.moving_pieces_once_built =
@@ -2989,7 +2963,8 @@ bool Runtime::draw_match_surface() {
         drawing.deferred_geometry,
         drawing.root_prefix && full_presentation() && geometry_shadow_metadata &&
             !options_.debug_order_lines && world_record.game.debug_overlay == 0 &&
-            !models.preplanning_visibility.force_ordinary
+            !models.preplanning_visibility.force_ordinary,
+        shadow_extent
     };
     if (live_world && dots)
         for (auto& cache : models.transform_caches)
@@ -3047,7 +3022,12 @@ bool Runtime::draw_match_surface() {
             model,
             region_on_map(
                 model_region(
-                    models, renderer, live_world, model, model_render::UnitSupersampling::off
+                    models,
+                    renderer,
+                    live_world,
+                    model,
+                    model_render::UnitSupersampling::off,
+                    shadow_extent
                 ),
                 renderer,
                 map_width,
@@ -3517,6 +3497,9 @@ bool Runtime::draw_match_surface() {
     plan_work::Span unit_sites_span(plan_work::Phase::unit_sites, true);
     std::vector<uint16_t> units_to_draw;
     std::vector<oa::present::world_renderer::UnitDrawSite> unit_sites;
+    // At most one unit each: room for every slot, so a frame's fill does not grow them.
+    units_to_draw.reserve(world_record.unit_slot_count);
+    unit_sites.reserve(world_record.unit_slot_count);
     auto& unit_plans = models.unit_plans;
     std::size_t attached_units{};
     for (auto& slot : match_->world().slots) {
@@ -3790,7 +3773,14 @@ bool Runtime::draw_match_surface() {
         draw_list.stand_ins.push_back(preview.unit);
         add_model(
             model,
-            model_region(models, renderer, live_world, model, model_render::UnitSupersampling::off),
+            model_region(
+                models,
+                renderer,
+                live_world,
+                model,
+                model_render::UnitSupersampling::off,
+                shadow_extent
+            ),
             false,
             model_render::UnitSupersampling::off,
             static_cast<int32_t>(draw_list.stand_ins.size() - 1)

@@ -53,6 +53,30 @@ bool decode_rle_rows(
     const Rect32& src_rect
 ) noexcept;
 
+/// Marks the pixels of a rectangle a row-RLE stream writes.
+///
+/// Every destination pixel a fill or copy command writes, wholly or as the
+/// inside part of a command straddling the left edge, becomes 1; skipped
+/// pixels and pixels no command reaches keep what they held. One pass over
+/// the stream marks what decoding it twice over two different fills tells
+/// apart: a pixel is written exactly when the two decodes give it different
+/// values.
+///
+/// @param[in,out] dst destination bytes, one per pixel
+/// @param pitch destination bytes per row
+/// @param dst_rect destination; only its top-left corner (x1, y1) is used
+/// @param stream row-RLE stream starting at its first row
+/// @param src_rect inclusive rectangle of the sprite to mark
+/// @return true when every row of the rectangle was decoded (an empty
+///     rectangle decodes nothing); false as decode_rle_rows returns it
+bool decode_rle_rows_mask(
+    uint8_t* dst,
+    int32_t pitch,
+    const Rect32& dst_rect,
+    std::span<const uint8_t> stream,
+    const Rect32& src_rect
+) noexcept;
+
 /// Copies a raw rectangle, blending non-key pixels through a 256x256 table.
 ///
 /// Each drawn pixel becomes table[source * 256 + destination].

@@ -882,9 +882,28 @@ void test_shatter_fragment() {
 
 } // namespace
 
+// A model's bridge region holds its draw, and its shadow's only when the
+// frame draws shadows: the shadow lies five pixels right of the model, and
+// its ground lifts it on screen.
+void test_model_draw_region() {
+    Scene scene;
+    draw_linked_model(scene.renderer, &scene.screen.surface, scene.ref(), true);
+    const oa::Rect32 without = model_draw_region(scene.renderer, scene.ref(), 0, false);
+    CHECK(without.x1 == 74 && without.y1 == 74);
+    CHECK(without.x2 == 126 && without.y2 == 126);
+    const oa::Rect32 with = model_draw_region(scene.renderer, scene.ref(), 0, true);
+    CHECK(with.x1 == 74 && with.y1 == 74);
+    CHECK(with.x2 == 126 + shadow_offset_x && with.y2 == 126);
+    // The ground moves a shadow's rows alone, and only when shadows are drawn.
+    CHECK(model_draw_region(scene.renderer, scene.ref(), 40, false).y1 == 74);
+    const oa::Rect32 lifted = model_draw_region(scene.renderer, scene.ref(), 40, true);
+    CHECK(lifted.y1 == 74 - 20 && lifted.y2 == 126);
+}
+
 int main() {
     test_mobile_nanoframe_moving_pieces();
     test_bounds();
+    test_model_draw_region();
     test_image_planes();
     test_linked_draw();
     test_vehicle_shadow_at_altitude();

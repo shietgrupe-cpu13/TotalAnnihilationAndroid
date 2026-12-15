@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Characterisation of the row run-length sprite codec and the keyed table
-// copies: the row encoder, the four row-RLE rectangle decoders (plain,
-// blended, remapped, shaded) and the raw keyed copies (blended, shaded,
-// masked remap). Edge cases state their bytes; seeded sweeps check each
-// decode against the raw sprite it encodes and pin a digest of the result.
+// copies: the row encoder, the five row-RLE rectangle decoders (plain,
+// written mask, blended, remapped, shaded) and the raw keyed copies (blended,
+// shaded, masked remap). Edge cases state their bytes; seeded sweeps check
+// each decode against the raw sprite it encodes and pin a digest of the
+// result.
 //
 // The sweeps decode encoder output and the edge cases hand-written rows whose
 // commands cover the sprite width. test_malformed_streams feeds the decoders
@@ -255,6 +256,68 @@ void test_decode_rle_rows() {
     CHECK_EQ(mismatched, 0);
     CHECK(guards_hold(target, background));
     CHECK_EQ(digest_of(target.storage), 0x8FF79D55u);
+}
+
+/// Checks that the written-pixel mask marks exactly the pixels a decode writes.
+///
+/// The reference decodes the same stream twice over two fills: a pixel is
+/// written exactly when the two decodes give it different values.
+void test_decode_rle_rows_mask() {
+    // 4x2: skip 1, copy 2 (7, 8), skip 1 / fill 4 with 9.
+    const std::vector<uint8_t> stream = {5, 0, 0x03, 0x04, 7, 8, 0x03, 2, 0, 0x0E, 9};
+    const Rect32 whole{0, 0, 3, 1};
+    std::array<uint8_t, 8> mask{};
+    CHECK(decode_rle_rows_mask(mask.data(), 4, Rect32{0, 0, 0, 0}, stream, whole));
+    const std::array<uint8_t, 8> expected = {0, 1, 1, 0, 1, 1, 1, 1};
+    CHECK(mask == expected);
+
+    // Columns 2..3 of the same stream, where the copy and the fill resume.
+    mask = {};
+    CHECK(decode_rle_rows_mask(mask.data(), 2, Rect32{0, 0, 0, 0}, stream, Rect32{2, 0, 3, 1}));
+    const std::array<uint8_t, 8> clipped = {1, 0, 1, 1, 0, 0, 0, 0};
+
+    CHECK(mask == clipped);
+
+    // Random sprites through random rectangles, against the two-fill decode.
+    Random random{seed_decode};
+    int32_t mismatched = 0;
+    for (int32_t i = 0; i < sweep_sprites; ++i) {
+        const int32_t width = next_in(random, 1, 60);
+        const int32_t height = next_in(random, 1, 30);
+        const auto sprite = make_encoded_sprite(random, width, height);
+        const int32_t x1 = next_in(random, 0, sprite.width - 1);
+        const int32_t y1 = next_in(random, 0, sprite.height - 1);
+        const Rect32 rect{
+            x1, y1, next_in(random, x1, sprite.width - 1), next_in(random, y1, sprite.height - 1)
+        };
+        const int32_t w = rect.x2 - rect.x1 + 1;
+        const int32_t h = rect.y2 - rect.y1 + 1;
+        std::vector<uint8_t> low(static_cast<std::size_t>(w) * h, 0x00);
+        std::vector<uint8_t> high(static_cast<std::size_t>(w) * h, 0xff);
+        std::vector<uint8_t> marked(static_cast<std::size_t>(w) * h, 0x5a);
+        const bool decoded_low =
+            decode_rle_rows(low.data(), w, Rect32{0, 0, 0, 0}, sprite.stream, rect);
+        const bool decoded_high =
+            decode_rle_rows(high.data(), w, Rect32{0, 0, 0, 0}, sprite.stream, rect);
+        const bool decoded_mask =
+            decode_rle_rows_mask(marked.data(), w, Rect32{0, 0, 0, 0}, sprite.stream, rect);
+        CHECK(decoded_low == decoded_high && decoded_low == decoded_mask);
+        for (std::size_t at = 0; at < marked.size(); ++at) {
+            const bool written = low[at] != 0x00 || high[at] != 0xff;
+            const uint8_t want = written ? 1 : 0x5a;
+            mismatched += marked[at] != want ? 1 : 0;
+        }
+    }
+    CHECK_EQ(mismatched, 0);
+
+    // A malformed row marks the pixels drawn before the fault and reports it.
+    const std::vector<uint8_t> short_row = {2, 0, 0x00, 7, 2, 0, 0x0E, 9};
+    std::array<uint8_t, 8> partial{};
+    CHECK(
+        !decode_rle_rows_mask(partial.data(), 4, Rect32{0, 0, 0, 0}, short_row, Rect32{0, 0, 3, 1})
+    );
+    const std::array<uint8_t, 8> drawn = {1, 0, 0, 0, 0, 0, 0, 0};
+    CHECK(partial == drawn);
 }
 
 /// Checks the blended, remapped and shaded row-RLE decoders against their tables.
@@ -551,6 +614,7 @@ void test_keyed_table_copies() {
 int main() {
     test_encode_rle_row();
     test_decode_rle_rows();
+    test_decode_rle_rows_mask();
     test_decode_rle_rows_through_tables();
     test_malformed_streams();
     test_keyed_table_copies();
