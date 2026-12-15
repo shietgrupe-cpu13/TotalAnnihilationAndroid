@@ -2435,3 +2435,20 @@ bench's own key (both unit tested).
   lineage had been evicting itself at 3G/3G against GitHub's 10G limit.
 - Pending on the phone: release-head run and opt-instr run
   (20261215-release-head, 20261215-opt-instr).
+
+## Both device runs in, 2026-12-15 (optimized instrumented + release from HEAD)
+
+- release-head (NDEBUG+LTO, built from HEAD): measured 13.15 FPS, p50 62.5,
+  p95 146.5, p99 275.8.
+- opt-instr (-O2, assertions kept, foundations split): 13.45 FPS, p50 62.1,
+  p95 129.7, p99 307.0.
+- Release mode WORKS from HEAD (the old APK's failure was the launcher
+  screen) but is not faster than the optimized build within noise. Keep
+  the switch as an option; claim no win.
+- Both runs read ~13.2-13.5 FPS where earlier identical scenes read
+  15.3-16.5: a session/phone swing. Only alternating `ab` medians count
+  for claims like this.
+- Foundations at -O2: 18.81 = cut 8.95 + cards 1.78 + rest 8.08.
+  Sub-stages: plan 0.18, join 1.25, keep 0.90; so the ground-ahead cut is
+  about 5.7 ms of the rest. Next targets: the cut (per-cell source check
+  plus copy) and the ahead cut's per-frame budget.
