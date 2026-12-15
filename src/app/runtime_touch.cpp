@@ -1490,9 +1490,22 @@ bool Runtime::touch_phone_class() const {
     // The window's points in the touch layer's points: a larger Control size makes the window
     // smaller in them (1280x800 at Larger is 853x533, still a tablet).
     const float scale = std::max(touch_control_scale(), 0.001F);
+    // Some platforms (Android) report the window in pixels, not points: the
+    // window size equals the pixel size there. A 2712x1220 phone window is
+    // 834x375 points at 3.25, a phone; in pixels its shorter side would read
+    // as a tablet and a one-finger drag would take a box instead of panning.
+    int pixel_width = 0;
+    int pixel_height = 0;
+    float width = static_cast<float>(width_points);
+    float height = static_cast<float>(height_points);
+    if (SDL_GetWindowSizeInPixels(sdl_.window, &pixel_width, &pixel_height) &&
+        pixel_width == width_points && pixel_height == height_points) {
+        const float density = std::max(SDL_GetWindowDisplayScale(sdl_.window), 1.0F);
+        width /= density;
+        height /= density;
+    }
     return oa::ui::touch_hud::classify_device(
-               static_cast<int>(static_cast<float>(width_points) / scale),
-               static_cast<int>(static_cast<float>(height_points) / scale)
+               static_cast<int>(width / scale), static_cast<int>(height / scale)
            ) == oa::ui::touch_hud::DeviceClass::phone;
 }
 
