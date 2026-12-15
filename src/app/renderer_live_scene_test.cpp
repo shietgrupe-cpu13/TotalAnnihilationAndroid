@@ -1500,8 +1500,9 @@ void cached_cell_ground() {
 }
 
 /// A ground cut from kept cell cuts is the ground cut afresh: the same
-/// vertices in the same order, frame after frame as the picture and the
-/// plots move, and again after an edit, which empties the kept cells.
+/// vertices and points in the same order, frame after frame as the picture
+/// and the plots move, with nothing changed, and again after an edit or a
+/// fog change, which empty the kept cells.
 void cached_cut_ground() {
     constexpr uint32_t attributes = 16;
     constexpr uint32_t width = 200, height = 150;
@@ -1534,19 +1535,19 @@ void cached_cut_ground() {
     }
     units[0].position = {60 * fixed, 16 * fixed, 60 * fixed};
     units[1].position = {180 * fixed, 16 * fixed, 180 * fixed};
-    using Vertex = oa::app::renderer_live_gpu::Vertex;
     const auto same = [](const Fixture& a, const Fixture& b) {
         const auto& left = a.scene;
         const auto& right = b.scene;
         const auto same_bytes = [](const auto& one, const auto& other) {
             return one.size() == other.size() &&
                    (one.empty() ||
-                    std::memcmp(one.data(), other.data(), one.size() * sizeof(Vertex)) == 0);
+                    std::memcmp(one.data(), other.data(), one.size() * sizeof(one[0])) == 0);
         };
         return left.terrain_vertex_count == right.terrain_vertex_count &&
                same_bytes(left.vertices, right.vertices) &&
                same_bytes(left.ground_vertices, right.ground_vertices) &&
-               same_bytes(left.cut_ground, right.cut_ground);
+               same_bytes(left.cut_ground, right.cut_ground) &&
+               same_bytes(left.ground_points, right.ground_points);
     };
     Fixture plain, cached;
     make(plain, false);
@@ -1566,14 +1567,18 @@ void cached_cut_ground() {
         OA_CHECK(same(plain, cached));
     };
     build();
-    // The picture moves: the ground is listed again cell by cell, and the
-    // cells cut before are cut from what they kept.
-    for (int frame = 1; frame <= 2; ++frame) {
+    // Nothing changed: the kept ground and its cut are taken again, alike.
+    build();
+    // The picture moves and turns: the ground is listed again cell by cell,
+    // and the cells cut before are cut from what they kept.
+    for (int frame = 1; frame <= 4; ++frame) {
         for (Fixture* fixture : {&plain, &cached}) {
             auto& picture = fixture->inputs.clip_projection;
             picture[3] += 3 * frame;
             picture[7] -= 2 * frame;
             picture[0] = 1 + 0.01F * frame;
+            picture[2] = -1 - 0.02F * frame;
+            picture[6] = 0.5F - 0.01F * frame;
         }
         build();
     }
@@ -1581,12 +1586,32 @@ void cached_cut_ground() {
     for (const auto& row : cached.scene.ground_cells.rows)
         hits += row.cut_hits;
     OA_CHECK(hits > 0);
+    // The cached cut lists untouched cells as stretches of the ground it
+    // already holds, instead of copying them into the band list first.
+    std::size_t listed = 0, spanned = 0, from_ground = 0;
+    const auto bands =
+        std::min(cached.scene.passes.ground.size(), cached.scene.passes.ground_band_count);
+    for (std::size_t band = 0; band < bands; ++band) {
+        const auto& list = cached.scene.passes.ground[band];
+        listed += list.vertices.size();
+        for (const auto& span : list.cut_spans) {
+            spanned += span.vertices;
+            if (!span.kept)
+                from_ground += span.vertices;
+        }
+    }
+    OA_CHECK(from_ground > 0);
+    OA_CHECK(listed < spanned);
     // A structure moves: its new plots are a new generation, cut alike.
     units[1].position.x = 200 * fixed;
     build();
     // An edit empties the kept cells and their cuts: alike again.
     for (Fixture* fixture : {&plain, &cached})
         fixture->map.attributes[3].height += 5;
+    build();
+    // The fog changes the ground is drawn with: a changed source, alike.
+    for (Fixture* fixture : {&plain, &cached})
+        fixture->inputs.sight.mapping = true;
     build();
     // No plots: the ground is cut not at all, alike.
     for (auto& unit : units)

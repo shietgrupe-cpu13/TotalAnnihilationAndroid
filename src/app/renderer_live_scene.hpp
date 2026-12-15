@@ -220,6 +220,18 @@ struct GroundRun {
     uint32_t vertices{};     ///< how many vertices the cell listed
 };
 
+/// One stretch of a ground band's cut list: the vertices it lists from the
+/// placed ground, or from the cut a cell kept. A band's cut list is a
+/// sequence of these, in the order the band lists them, so that a cell no
+/// plot reached is listed without being copied first.
+struct GroundCutSpan {
+    uint32_t first{};    ///< where the stretch begins in its source
+    uint32_t vertices{}; ///< how many vertices it holds
+    /// It lists the band's kept cut vertices, at first in them; else the
+    /// placed ground, at first in it.
+    bool kept{};
+};
+
 /// One band of a frame's ground, rows of it drawn apart from the others on
 /// a drawing thread, into a list of its own: a row of tiles, or a row of
 /// the squares drawn far out. Until its tiles are packed and the band is
@@ -597,6 +609,10 @@ struct PassList {
     /// The list with the structures' plots cut into it, for what lies on
     /// the ground, cut as far as cut_from.
     std::vector<renderer_live_gpu::Vertex> cut_vertices{};
+    /// The cut list of a ground band, as stretches of the placed ground and
+    /// of the cut vertices kept for cells (GroundCutSpan), when it was cut
+    /// run by run; empty when vertices holds the whole list.
+    std::vector<GroundCutSpan> cut_spans{};
     std::size_t cut_from{};     ///< the vertices of the list cut so far
     bool cut{};                 ///< a plot reached the vertices cut so far
     uint64_t cut_nanoseconds{}; ///< for the bench: the time cutting them took

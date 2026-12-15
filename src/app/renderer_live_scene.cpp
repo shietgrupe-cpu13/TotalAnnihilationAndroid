@@ -2282,6 +2282,34 @@ uint64_t new_ground_revision() {
     return ++last;
 }
 
+/// Makes room for the compact coordinates of a ground of count vertices.
+/// A failed optional allocation leaves no points.
+///
+/// @param[in,out] scene the frame, keeping the points
+/// @param count how many vertices the ground holds
+/// @return true when every point has its room
+bool prepare_ground_points(Scene& scene, std::size_t count) {
+    scene.ground_points_revision = 0;
+    auto& points = scene.ground_points;
+    if (count == 0 || count > maximum_vertices)
+        return false;
+    try {
+        // Grow from empty rather than retaining a geometric capacity beyond
+        // the frame's vertex budget; there is only one coordinate cache.
+        if (count > points.capacity())
+            std::vector<GroundCoordinate>().swap(points);
+        points.resize(count);
+    } catch (const std::bad_alloc&) {
+        std::vector<GroundCoordinate>().swap(points);
+        return false;
+    }
+    if (points.capacity() > maximum_vertices) {
+        std::vector<GroundCoordinate>().swap(points);
+        return false;
+    }
+    return true;
+}
+
 /// Keeps exact coordinate bits while their newly generated ground is still hot.
 /// A failed optional allocation leaves every query on its original vertex span.
 ///
@@ -2297,24 +2325,9 @@ void remember_ground_points(
     uint64_t revision,
     platform::job_pool::Pool* pool = nullptr
 ) {
-    scene.ground_points_revision = 0;
+    if (revision == 0 || !prepare_ground_points(scene, ground.size()))
+        return;
     auto& points = scene.ground_points;
-    if (revision == 0 || ground.size() > maximum_vertices)
-        return;
-    try {
-        // Grow from empty rather than retaining a geometric capacity beyond
-        // the frame's vertex budget; there is only one coordinate cache.
-        if (ground.size() > points.capacity())
-            std::vector<GroundCoordinate>().swap(points);
-        points.resize(ground.size());
-    } catch (const std::bad_alloc&) {
-        std::vector<GroundCoordinate>().swap(points);
-        return;
-    }
-    if (points.capacity() > maximum_vertices) {
-        std::vector<GroundCoordinate>().swap(points);
-        return;
-    }
     constexpr std::size_t points_per_band = 16'384;
     const uint32_t bands =
         pool != nullptr && pool->threads() > 1
@@ -3842,6 +3855,7 @@ void take_ground_ahead(const Inputs& in, Scene& scene, const TerrainPlan& plan) 
             for (std::size_t band = 0; band < bands; ++band) {
                 auto& list = passes.ground[band];
                 std::swap(list.vertices, ahead.cut_bands[band].vertices);
+                list.cut_spans.clear();
                 list.cut = ahead.cut_bands[band].cut;
                 list.failure = nullptr;
             }
@@ -9867,6 +9881,7 @@ void clear_list(PassList& list, std::size_t end) {
     list.translucent_vertices.clear();
     list.translucent_ranges.clear();
     list.cut_vertices.clear();
+    list.cut_spans.clear();
     list.cut_from = 0;
     list.cut = false;
     list.cut_nanoseconds = 0;
@@ -10133,6 +10148,8 @@ void cut_list(const Plots& plots, PassList& list, bool timing) {
 /// @param[in,out] scene the frame, holding the kept cuts by tile row
 /// @param plots_generation the generation of plots
 /// @param[out] out where the cut triangles go, after what it holds already
+/// @param[out] spans the band's cut as stretches of the placed ground and of
+///     out, in order, when it is not null; null lists the band whole
 /// @return true when a plot reached any of the band's triangles
 bool cut_ground_runs(
     const Plots& plots,
@@ -10141,12 +10158,17 @@ bool cut_ground_runs(
     uint32_t shard_row,
     Scene& scene,
     uint64_t plots_generation,
-    std::vector<Vertex>& out
+    std::vector<Vertex>& out,
+    std::vector<GroundCutSpan>* spans = nullptr
 ) {
     bool reached{};
     GroundCellShard* shard = nullptr;
     if (shard_row < scene.ground_cells.rows.size())
         shard = &scene.ground_cells.rows[shard_row];
+    const auto note = [&spans](uint32_t first, std::size_t vertices, bool kept) {
+        if (spans != nullptr && vertices != 0)
+            spans->push_back({first, static_cast<uint32_t>(vertices), kept});
+    };
     for (const auto& run : runs) {
         const auto triangles =
             band_span.subspan(run.first_vertex - runs.front().first_vertex, run.vertices);
@@ -10167,15 +10189,21 @@ bool cut_ground_runs(
             }
         }
         if (kept != nullptr) {
-            if (kept->reached)
+            if (kept->reached) {
+                const auto first = out.size();
                 out.insert(out.end(), kept->cut.begin(), kept->cut.end());
-            else
+                note(static_cast<uint32_t>(first), out.size() - first, true);
+            } else if (spans != nullptr) {
+                note(run.first_vertex, triangles.size(), false);
+            } else {
                 out.insert(out.end(), triangles.begin(), triangles.end());
+            }
             reached = reached || kept->reached;
             continue;
         }
         const auto mark = out.size();
         const bool cut_reached = cut_plots(plots, triangles, false, out);
+        note(static_cast<uint32_t>(mark), out.size() - mark, true);
         reached = reached || cut_reached;
         if (shard != nullptr && row == shard_row && triangles.size() <= 1024) {
             constexpr std::size_t maximum_cuts = 1024;
@@ -10194,6 +10222,71 @@ bool cut_ground_runs(
         }
     }
     return reached;
+}
+
+/// Joins a cut ground's bands into one list, each band's cut copied once: the
+/// stretches it kept from the placed ground and those it kept from the cells'
+/// cuts (GroundCutSpan), or its whole list where it noted none. The compact
+/// coordinates of the joined vertices are kept in the same pass when the
+/// frame's point cache has room for them.
+///
+/// @param in the frame
+/// @param bands the bands' cut lists
+/// @param ground the placed ground the source stretches are of
+/// @param[out] vertices the joined list; what it held before is overwritten
+/// @param[in,out] points the frame, whose point cache is filled for the
+///     joined list, or null to keep none
+/// @return true when every joined vertex's point was kept
+bool join_ground_bands(
+    const Inputs& in,
+    std::span<const PassList> bands,
+    std::span<const Vertex> ground,
+    std::vector<Vertex>& vertices,
+    Scene* points = nullptr
+) {
+    std::vector<std::size_t> starts(bands.size() + 1);
+    for (std::size_t band = 0; band < bands.size(); ++band) {
+        std::size_t count = 0;
+        if (bands[band].cut_spans.empty()) {
+            count = bands[band].vertices.size();
+        } else {
+            for (const auto& span : bands[band].cut_spans)
+                count += span.vertices;
+        }
+        starts[band + 1] = starts[band] + count;
+    }
+    const bool keep_points = points != nullptr && prepare_ground_points(*points, starts.back());
+    auto* kept = keep_points ? &points->ground_points : nullptr;
+    reserve_room(vertices, starts.back());
+    vertices.resize(starts.back());
+    platform::job_pool::run_bands(in.pool, static_cast<uint32_t>(bands.size()), [&](uint32_t band) {
+        const auto first = starts[band];
+        auto listed = vertices.begin() + static_cast<std::ptrdiff_t>(first);
+        const auto copy = [&](const Vertex* source, std::size_t count) {
+            std::copy_n(source, count, listed);
+            if (kept != nullptr) {
+                auto point = kept->begin() + (listed - vertices.begin());
+                for (std::size_t index = 0; index < count; ++index) {
+                    std::memcpy(&point[index].x, &source[index].x, sizeof(float));
+                    std::memcpy(&point[index].z, &source[index].z, sizeof(float));
+                    std::memcpy(&point[index].height, &source[index].height, sizeof(float));
+                }
+            }
+            listed += count;
+        };
+        const auto& list = bands[band];
+        if (list.cut_spans.empty()) {
+            if (!list.vertices.empty())
+                copy(list.vertices.data(), list.vertices.size());
+            return;
+        }
+        for (const auto& span : list.cut_spans) {
+            const std::span<const Vertex> source =
+                span.kept ? std::span<const Vertex>(list.vertices) : ground;
+            copy(source.data() + span.first, span.vertices);
+        }
+    });
+    return keep_points;
 }
 
 /// Takes a pass's list into the frame once the passes before it are in:
@@ -10986,7 +11079,8 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
                             rband->shard_row,
                             scene,
                             scene.cut_plots_generation,
-                            list.vertices
+                            list.vertices,
+                            &list.cut_spans
                         );
                     } else {
                         list.cut = cut_plots(plots, triangles, false, list.vertices);
@@ -11020,6 +11114,7 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
     // passes, which find it where it is kept.
     start = pass_clock(timing);
     bool ground_cut{};
+    bool cut_points{};
     std::span<const Vertex> cut_ground = ground;
     const bool cut_now = kept && ground_bands != 0;
     if (cut_before) {
@@ -11029,18 +11124,26 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
         // is kept for none.
         scene.cut_source = 0;
         scene.ground_points_revision = 0;
-        list_bands(in, std::span(passes.ground).first(ground_bands), scene.cut_ground);
+        cut_points = join_ground_bands(
+            in, std::span(passes.ground).first(ground_bands), ground, scene.cut_ground, &scene
+        );
         for (std::size_t band = 0; band < ground_bands; ++band)
             ground_cut |= passes.ground[band].cut;
         cut_ground = scene.cut_ground;
     } else if (ground_bands != 0) {
         scene.listed_ground_revision = 0;
-        scene.vertices.clear();
-        for (std::size_t band = 0; band < ground_bands; ++band) {
-            const auto& cut = passes.ground[band];
-            scene.vertices.insert(scene.vertices.end(), cut.vertices.begin(), cut.vertices.end());
-            ground_cut |= cut.cut;
-        }
+        join_ground_bands(
+            in, std::span(passes.ground).first(ground_bands), ground, scene.cut_ground
+        );
+        // The joined cut takes the place of the ground listed afresh, and
+        // the cut kept for the frames after, which was the kept ground's, is
+        // gone with it.
+        std::swap(scene.vertices, scene.cut_ground);
+        scene.cut_source = 0;
+        scene.cut_revision = 0;
+        scene.cut_plots.clear();
+        for (std::size_t band = 0; band < ground_bands; ++band)
+            ground_cut |= passes.ground[band].cut;
         cut_ground = scene.vertices;
     }
     scene.terrain_vertex_count = cut_ground.size();
@@ -11343,7 +11446,10 @@ void run_passes(const Inputs& in, Scene& scene, bool ground_kept, std::size_t ah
             scene.cut_plots = std::move(plots.plots);
             scene.cut_source = source;
             scene.cut_revision = scene.ground_revision;
-            remember_ground_points(scene, scene.cut_ground, scene.cut_revision, in.pool);
+            if (cut_points)
+                scene.ground_points_revision = scene.cut_revision;
+            else
+                remember_ground_points(scene, scene.cut_ground, scene.cut_revision, in.pool);
         }
         const uint64_t kept_time = pass_clock(timing) - start;
         times.foundations += kept_time;
