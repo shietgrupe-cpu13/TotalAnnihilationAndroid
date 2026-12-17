@@ -58,6 +58,10 @@ constexpr int64_t composite_max_pixels = 16 * 1024 * 1024;
 constexpr double light_input_scale = 0.01;
 // Largest image the arena allocators hand out.
 constexpr int64_t image_max_pixels = 16 * 1024 * 1024;
+// The fold that gives a ground shadow's shape its identity: equal widths,
+// heights and coverage bytes give the same value.
+constexpr uint64_t shadow_digest_start = 0xcbf29ce484222325ULL;
+constexpr uint64_t shadow_digest_multiplier = 0x100000001b3ULL;
 
 int32_t hi(int32_t value) noexcept {
     return static_cast<int16_t>(static_cast<uint32_t>(value) >> 16);
@@ -766,6 +770,91 @@ void set_model_light(ModelRenderer& renderer, int32_t x, int32_t y, int32_t z) n
 ImageFrame
 measure_model_bounds(const sim::model_runtime::Instance& instance, const FixedVector3* offset) {
     return measure_bounds_at(instance, offset, 1);
+}
+
+namespace {
+
+constexpr uint64_t bounds_digest_start = 0xcbf29ce484222325ULL;
+constexpr uint64_t bounds_digest_multiplier = 0x100000001b3ULL;
+
+bool same_rotation(
+    sim::model_runtime::RotationWords first, sim::model_runtime::RotationWords second
+) noexcept {
+    return first.xy == second.xy && first.xz == second.xz && first.yz == second.yz;
+}
+
+// Folds the pieces' flags, which decide which pieces a measurement sees. It
+// reads them every call: a visibility change keeps the instance's revisions.
+uint64_t piece_flags_digest(const sim::model_runtime::Instance& instance) noexcept {
+    uint64_t digest = bounds_digest_start;
+    for (const auto& piece : instance.pieces())
+        digest = (digest ^ piece.flags) * bounds_digest_multiplier;
+    return digest;
+}
+
+// Tells whether a kept measurement was worked out from the instance's
+// current model, completed geometry, pose, root rotation, piece flags and
+// piece count. A revision of zero is untracked, so nothing is reused.
+bool bounds_memo_matches(
+    const ModelState::BoundsMemo& memo, const sim::model_runtime::Instance& instance, uint64_t flags
+) noexcept {
+    return memo.valid && instance.materialization_revision() != 0 &&
+           instance.pose_revision() != 0 && memo.model == instance.model_handle().get() &&
+           memo.materialization == instance.materialization_revision() &&
+           memo.pose == instance.pose_revision() &&
+           memo.pieces == static_cast<uint32_t>(instance.pieces().size()) && memo.flags == flags &&
+           same_rotation(memo.root, instance.built_root());
+}
+
+// Keeps a measurement under its exact inputs, unless they are untracked.
+void remember_bounds(
+    ModelState::BoundsMemo& memo,
+    const sim::model_runtime::Instance& instance,
+    uint64_t flags,
+    const ImageFrame& frame
+) {
+    if (instance.materialization_revision() == 0 || instance.pose_revision() == 0)
+        return;
+    memo = {
+        true,
+        instance.model_handle().get(),
+        instance.materialization_revision(),
+        instance.pose_revision(),
+        instance.built_root(),
+        flags,
+        static_cast<uint32_t>(instance.pieces().size()),
+        frame
+    };
+}
+
+} // namespace
+
+ImageFrame measure_model_bounds_reused(const ModelRef& model) {
+    if (model.instance == nullptr)
+        return {};
+    if (model.state == nullptr)
+        return measure_model_bounds(*model.instance, nullptr);
+    const uint64_t flags = piece_flags_digest(*model.instance);
+    auto& memo = model.state->model_bounds;
+    if (bounds_memo_matches(memo, *model.instance, flags))
+        return memo.frame;
+    const ImageFrame frame = measure_model_bounds(*model.instance, nullptr);
+    remember_bounds(memo, *model.instance, flags, frame);
+    return frame;
+}
+
+ImageFrame measure_shadow_bounds_reused(const ModelRef& model) {
+    if (model.instance == nullptr)
+        return {};
+    if (model.state == nullptr)
+        return measure_shadow_bounds(*model.instance);
+    const uint64_t flags = piece_flags_digest(*model.instance);
+    auto& memo = model.state->shadow_bounds;
+    if (bounds_memo_matches(memo, *model.instance, flags))
+        return memo.frame;
+    const ImageFrame frame = measure_shadow_bounds(*model.instance);
+    remember_bounds(memo, *model.instance, flags, frame);
+    return frame;
 }
 
 void expand_model_bounds(
@@ -1669,6 +1758,7 @@ bool build_shadow_image(ModelRenderer& renderer, const ModelRef& model, const Sp
     shadow.sprite.origin_x = composite.origin_x;
     shadow.sprite.origin_y = composite.origin_y;
     shadow.sprite.encoding = OA_SPRITE_ROW_RLE;
+    ++model.state->shadow_builds;
     return true;
 }
 
@@ -1685,7 +1775,7 @@ bool ground_shadow(
     shadow.coverage.clear();
     if (model.state == nullptr || model.unit == nullptr || !has_image(*model.state))
         return false;
-    const ModelState& state = *model.state;
+    ModelState& state = *model.state;
     const Unit& unit = *model.unit;
     const uint32_t flags = def_flags(model);
     if ((graphics_flags & graphics_shadows) == 0 || (flags & OA_UNIT_DEF_FLAG_NO_SHADOW) != 0)
@@ -1727,32 +1817,77 @@ bool ground_shadow(
     if (source.data == nullptr || source.width == 0 || source.height == 0)
         return false;
     const std::size_t count = static_cast<std::size_t>(source.width) * source.height;
-    shadow.coverage.assign(count, 0);
-    if (source.encoding == OA_SPRITE_RAW) {
-        // The silhouette is every pixel of the image that is not its key.
-        const auto* pixels = static_cast<const uint8_t*>(source.data);
-        const auto* depth = static_cast<const uint8_t*>(source.aux);
-        for (std::size_t i = 0; i < count; ++i)
-            shadow.coverage[i] =
-                pixels[i] != source.key && (clear_at_or_below < 0 || depth == nullptr ||
-                                            depth[i] > static_cast<uint8_t>(clear_at_or_below));
-    } else if (source.encoding == OA_SPRITE_ROW_RLE) {
-        // A row-RLE stream draws every pixel its literals and runs write,
-        // whatever their colour: decoded over two different fills, a pixel
-        // either changed is one it writes.
-        const std::span<const uint8_t> stream(buffer.pixels);
-        const Rect32 rectangle{0, 0, source.width - 1, source.height - 1};
-        thread_local std::vector<uint8_t> low;
-        thread_local std::vector<uint8_t> high;
-        low.assign(count, 0x00);
-        high.assign(count, 0xff);
-        if (!present::decode_rle_rows(low.data(), source.width, rectangle, stream, rectangle) ||
-            !present::decode_rle_rows(high.data(), source.width, rectangle, stream, rectangle))
-            return false;
-        for (std::size_t i = 0; i < count; ++i)
-            shadow.coverage[i] = low[i] != 0x00 || high[i] != 0xff;
+    // The shadow is the image's shape, not where it lies: keep it while the
+    // image it is read from and the depth cut stay. A unit under construction
+    // has its depth image repainted every draw, so it is never kept.
+    const uint32_t generation = building_shadow ? state.shadow_builds : state.image_builds;
+    auto& kept = state.ground_shadow_shape;
+    const bool reusable = unit.build_remaining == 0.0F && kept.valid &&
+                          kept.building == building_shadow && kept.generation == generation &&
+                          kept.source == source.data && kept.width == source.width &&
+                          kept.height == source.height && kept.encoding == source.encoding &&
+                          kept.key == source.key && kept.depth == (source.aux != nullptr) &&
+                          kept.clear_at_or_below == clear_at_or_below;
+    if (reusable) {
+        shadow.coverage = kept.coverage;
+        shadow.shape_id = kept.shape_id;
+        shadow.any = kept.any;
     } else {
-        return false;
+        shadow.coverage.assign(count, 0);
+        if (source.encoding == OA_SPRITE_RAW) {
+            // The silhouette is every pixel of the image that is not its key.
+            const auto* pixels = static_cast<const uint8_t*>(source.data);
+            const auto* depth = static_cast<const uint8_t*>(source.aux);
+            for (std::size_t i = 0; i < count; ++i)
+                shadow.coverage[i] =
+                    pixels[i] != source.key && (clear_at_or_below < 0 || depth == nullptr ||
+                                                depth[i] > static_cast<uint8_t>(clear_at_or_below));
+        } else if (source.encoding == OA_SPRITE_ROW_RLE) {
+            // A row-RLE stream draws every pixel its literals and runs write,
+            // whatever their colour: decoded over two different fills, a pixel
+            // either changed is one it writes.
+            const std::span<const uint8_t> stream(buffer.pixels);
+            const Rect32 rectangle{0, 0, source.width - 1, source.height - 1};
+            thread_local std::vector<uint8_t> low;
+            thread_local std::vector<uint8_t> high;
+            low.assign(count, 0x00);
+            high.assign(count, 0xff);
+            if (!present::decode_rle_rows(low.data(), source.width, rectangle, stream, rectangle) ||
+                !present::decode_rle_rows(high.data(), source.width, rectangle, stream, rectangle))
+                return false;
+            for (std::size_t i = 0; i < count; ++i)
+                shadow.coverage[i] = low[i] != 0x00 || high[i] != 0xff;
+        } else {
+            return false;
+        }
+        uint64_t shape_id = shadow_digest_start;
+        const auto fold = [&shape_id](uint64_t value) {
+            shape_id = (shape_id ^ value) * shadow_digest_multiplier;
+        };
+        fold(static_cast<uint64_t>(source.width));
+        fold(static_cast<uint64_t>(source.height));
+        bool any = false;
+        for (const uint8_t covered : shadow.coverage) {
+            fold(covered);
+            any = any || covered != 0;
+        }
+        shadow.shape_id = shape_id;
+        shadow.any = any;
+        kept.valid = unit.build_remaining == 0.0F;
+        if (kept.valid) {
+            kept.building = building_shadow;
+            kept.generation = generation;
+            kept.source = source.data;
+            kept.width = source.width;
+            kept.height = source.height;
+            kept.encoding = source.encoding;
+            kept.key = source.key;
+            kept.depth = source.aux != nullptr;
+            kept.clear_at_or_below = clear_at_or_below;
+            kept.shape_id = shape_id;
+            kept.any = any;
+            kept.coverage = shadow.coverage;
+        }
     }
     shadow.left = hi(wrap_sub(unit.position.x, camera_x)) + shadow_offset_x - source.origin_x;
     shadow.top = hi(wrap_sub(unit.position.z, camera_z)) - (ground >> 1) - source.origin_y;

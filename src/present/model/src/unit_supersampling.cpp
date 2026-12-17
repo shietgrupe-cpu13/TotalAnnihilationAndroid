@@ -136,12 +136,12 @@ Rect32 drawn_region(const ModelRenderer& renderer, const ModelRef& model) {
     const int32_t shadow_x = x + shadow_offset_x;
     const int32_t shadow_y = z - (ground >> 1);
     Rect32 region{x, unit_y, x, unit_y};
-    const ImageFrame frame = measure_model_bounds(*model.instance, nullptr);
+    const ImageFrame frame = measure_model_bounds_reused(model);
     include_rect(region, x - frame.origin_x, unit_y - frame.origin_y, frame.width, frame.height);
     include_rect(
         region, shadow_x - frame.origin_x, shadow_y - frame.origin_y, frame.width, frame.height
     );
-    const ImageFrame shear = measure_shadow_bounds(*model.instance);
+    const ImageFrame shear = measure_shadow_bounds_reused(model);
     include_rect(
         region, shadow_x - shear.origin_x, shadow_y - shear.origin_y, shear.width, shear.height
     );

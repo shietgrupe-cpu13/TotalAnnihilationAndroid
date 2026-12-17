@@ -124,6 +124,43 @@ struct BuildEffectBands {
 struct ModelState {
     UnitSpriteCache cache{}; // draw count and image presence
     bool transforms_dirty{true};
+
+    /// A model-space measurement kept from draw to draw while every input it
+    /// was worked out from stays the same.
+    struct BoundsMemo {
+        bool valid{};
+        const void* model{};                      ///< the instance's model
+        uint64_t materialization{};               ///< Instance::materialization_revision
+        uint64_t pose{};                          ///< Instance::pose_revision
+        sim::model_runtime::RotationWords root{}; ///< Instance::built_root
+        uint64_t flags{};                         ///< digest of the pieces' flags
+        uint32_t pieces{};                        ///< the piece count
+        ImageFrame frame{};                       ///< the measurement
+    };
+
+    BoundsMemo model_bounds{};  ///< of measure_model_bounds_reused
+    BoundsMemo shadow_bounds{}; ///< of measure_shadow_bounds_reused
+
+    /// The ground shadow read from an image, kept while that image stays.
+    struct GroundShadowShape {
+        bool valid{};
+        uint32_t generation{}; ///< image_builds, or shadow_builds of a silhouette
+        bool building{};       ///< the source is the building silhouette
+        const void* source{};  ///< the sprite's plane
+        int32_t width{};
+        int32_t height{};
+        uint16_t encoding{};
+        uint8_t key{};
+        bool depth{};                  ///< the sprite has a depth plane
+        int32_t clear_at_or_below{-1}; ///< depths left out; -1 keeps every one
+        uint64_t shape_id{};           ///< digest of the coverage
+        bool any{};                    ///< some pixel is covered
+        std::vector<uint8_t> coverage;
+    };
+
+    GroundShadowShape ground_shadow_shape{};
+    /// Counts building silhouettes built (build_shadow_image).
+    uint32_t shadow_builds{};
     present::SpriteBuffer image{}; // cached model image
     /// The frame of an image whose pixels a native world plan has deferred.
     /// A later pixel plan builds a genuine image before any raster or shadow reads it.
@@ -290,6 +327,26 @@ void allocate_depth_image(present::SpriteBuffer& image, int32_t width, int32_t h
 [[nodiscard]] ImageFrame measure_model_bounds(
     const sim::model_runtime::Instance& instance, const formats::objects3d::FixedVector3* offset
 );
+
+/// Measures a model's visible pieces, reusing the last measurement while the
+/// instance's model, completed geometry, pose, root rotation, piece flags and
+/// piece count are unchanged.
+///
+/// The measurement is kept in the model's state, so two draws of an unchanged
+/// model scan its vertices once; any change of the inputs measured again.
+///
+/// @param model model instance with transformed pieces and its state
+/// @return the same image size and hotspot measure_model_bounds gives for the
+///     instance with no offset
+[[nodiscard]] ImageFrame measure_model_bounds_reused(const ModelRef& model);
+
+/// Measures a model's sheared ground silhouette, reusing the last measurement
+/// while the instance's model, completed geometry, pose, root rotation, piece
+/// flags and piece count are unchanged.
+///
+/// @param model model instance with transformed pieces and its state
+/// @return the same silhouette size and hotspot measure_shadow_bounds gives
+[[nodiscard]] ImageFrame measure_shadow_bounds_reused(const ModelRef& model);
 
 /// Grows screen bounds to cover a model's visible pieces, plus a 2-pixel margin.
 ///
@@ -660,6 +717,11 @@ struct GroundShadow {
     /// width by height bytes, rows top to bottom: 1 where the shadow darkens
     /// what is under it, 0 elsewhere.
     std::vector<uint8_t> coverage;
+    /// A digest of the width, height and every coverage byte: equal shapes
+    /// share it, and it is worked out only when the coverage is.
+    uint64_t shape_id{};
+    /// Whether some pixel of the coverage is covered.
+    bool any{};
 };
 
 /// Works out the ground shadow draw_model casts for a model drawn from its

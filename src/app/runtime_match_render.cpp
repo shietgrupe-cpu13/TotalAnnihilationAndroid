@@ -463,12 +463,12 @@ oa::Rect32 unit_region(
     const int32_t shadow_x = x + model_render::shadow_offset_x;
     const int32_t shadow_y = z - (ground >> 1);
     oa::Rect32 region{x, unit_y, x, unit_y};
-    const auto frame = model_render::measure_model_bounds(*model.instance, nullptr);
+    const auto frame = model_render::measure_model_bounds_reused(model);
     include(region, x - frame.origin_x, unit_y - frame.origin_y, frame.width, frame.height);
     include(
         region, shadow_x - frame.origin_x, shadow_y - frame.origin_y, frame.width, frame.height
     );
-    const auto shear = model_render::measure_shadow_bounds(*model.instance);
+    const auto shear = model_render::measure_shadow_bounds_reused(model);
     include(
         region, shadow_x - shear.origin_x, shadow_y - shear.origin_y, shear.width, shear.height
     );

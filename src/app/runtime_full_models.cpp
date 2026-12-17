@@ -5888,19 +5888,9 @@ void Emitter::game_shadow_of_model(const ModelDraw& drawn) {
     // The silhouette as a frame of colour 0, which the pages hold in the
     // palette's colour 0 as the processor's alpha table mixes it, numbered
     // by a digest of its shape so that a frame is placed once for every
-    // unit that casts it.
-    uint64_t digest = shape_digest_start;
-    const auto fold = [&digest](uint64_t value) {
-        digest = (digest ^ value) * shape_digest_multiplier;
-    };
-    fold(static_cast<uint64_t>(shadow.width));
-    fold(static_cast<uint64_t>(shadow.height));
-    bool any = false;
-    for (const uint8_t covered : shadow.coverage) {
-        fold(covered);
-        any = any || covered != 0;
-    }
-    if (!any)
+    // unit that casts it. The shadow carries the digest of the coverage it
+    // was read with, so an unchanged shape is not folded again.
+    if (!shadow.any)
         return;
     oa::formats::gaf::RenderedFrame& frame = impl_.game_shadow_frame;
     frame.width = static_cast<uint16_t>(shadow.width);
@@ -5916,7 +5906,7 @@ void Emitter::game_shadow_of_model(const ModelDraw& drawn) {
     if (!place_frame(
             pages_,
             impl_.slots,
-            game_shadow_number_mark | (digest >> 1),
+            game_shadow_number_mark | (shadow.shape_id >> 1),
             nullptr,
             false,
             &frame,
