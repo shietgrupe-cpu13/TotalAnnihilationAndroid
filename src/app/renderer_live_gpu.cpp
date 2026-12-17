@@ -2744,10 +2744,13 @@ Result render(
         state.next_ground_revision = 0;
     }
     const auto& held = state;
+    // The ground buffer holds one revision's vertices; the check of them is
+    // against the atlas's size as well. A frame that changes only the atlas's
+    // size sends nothing again but checks them again.
     const bool ground_held = ground_count != 0 && held.ground_revision == ground->revision &&
-                             held.ground_vertex_count == ground_count &&
-                             held.ground_atlas_width == texture_width &&
-                             held.ground_atlas_height == texture_height;
+                             held.ground_vertex_count == ground_count;
+    const bool ground_checked = ground_held && held.ground_atlas_width == texture_width &&
+                                held.ground_atlas_height == texture_height;
     bench_timers::Span validating(bench_timers::Stage::gpu_validate);
     uint32_t frame_valid = 0;
     std::span<const Vertex> next_slice;
@@ -2757,7 +2760,7 @@ Result render(
         bench_timers::Span checking(bench_timers::Stage::gpu_validate_vertices);
         frame_valid = valid_vertices(
             context.pool,
-            vertices.subspan(ground_held ? ground_count : 0),
+            vertices.subspan(ground_checked ? ground_count : 0),
             texture_width,
             texture_height
         );
@@ -3647,6 +3650,10 @@ Result render(
         if (ground_bytes != 0) {
             state.ground_revision = ground->revision;
             state.ground_vertex_count = ground_count;
+            state.ground_atlas_width = texture_width;
+            state.ground_atlas_height = texture_height;
+        } else if (ground_held) {
+            // The ground was checked again against this atlas's size.
             state.ground_atlas_width = texture_width;
             state.ground_atlas_height = texture_height;
         }

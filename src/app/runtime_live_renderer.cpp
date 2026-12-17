@@ -419,6 +419,13 @@ struct Runtime::LiveRenderer {
     uint64_t picked_ground_revision{};
     std::size_t picked_ground_vertices{};
     renderer_live_camera::Matrix picked_projection{};
+    /// The frame's vertices after the kept ground, as the last pick projected
+    /// them: a frame with the same ones through the same camera keeps their
+    /// projected corners and blocks.
+    renderer_live_picking::ProjectedTail pick_tail{};
+    /// The triangles the last pick gave unit ids to, cleared before the next
+    /// one writes its own: every other triangle's id is zero already.
+    std::vector<renderer_live_picking::UnitSpan> pick_unit_spans{};
     bool dragging{};
     uint8_t drag_button{};
     bool orbiting{};
@@ -2321,22 +2328,31 @@ void Runtime::rebuild_live_picking() {
         // in bands on the drawing threads, which are idle while the card draws.
         // The kept ground, the same vertices while its revision is, keeps its
         // corners and its whole blocks from the frame before through the same
-        // camera.
+        // camera; the frame's vertices after it keep theirs too while they,
+        // the camera and the kept ground's size are the same.
         const auto& vertices = parts.scene.vertices;
+        using FrameVertex = typename std::remove_cvref_t<decltype(vertices)>::value_type;
         const std::size_t ground = parts.scene.terrain_vertex_count;
+        const bool compact = frame_presentation().compact_picking_coordinates;
+        const std::span<const FrameVertex> tail =
+            std::span<const FrameVertex>(vertices).subspan(std::min(ground, vertices.size()));
         const bool ground_held = parts.scene.ground_revision != 0 &&
                                  live.picked_ground_revision == parts.scene.ground_revision &&
                                  live.picked_ground_vertices == ground &&
                                  live.picked_projection == live.projection &&
                                  live.projected.size() >= ground;
+        const bool tail_held = renderer_live_picking::projects_alike(
+            live.pick_tail, live.projection, ground, compact, tail
+        );
         live.projected.resize(vertices.size());
         const std::size_t triangles = vertices.size() / 3;
         const std::size_t blocks = (triangles + pick_block_triangles - 1) / pick_block_triangles;
         live.pick_blocks.resize(blocks);
         const std::size_t first_projected = ground_held ? ground / 3 / pick_block_triangles : 0;
-        const auto coordinates = Parts::ground_coordinates(
-            parts.scene, frame_presentation().compact_picking_coordinates
-        );
+        // The first block that lies wholly after the ground.
+        const std::size_t first_tail_block =
+            (ground + pick_block_triangles * 3 - 1) / (pick_block_triangles * 3);
+        const auto coordinates = Parts::ground_coordinates(parts.scene, compact);
         oa::platform::job_pool::run_bands(
             draw_pool_.get(),
             static_cast<uint32_t>(
@@ -2348,6 +2364,8 @@ void Runtime::rebuild_live_picking() {
                     first_projected + std::size_t{band} * pick_band_blocks;
                 const std::size_t end_block = std::min(blocks, first_block + pick_band_blocks);
                 for (std::size_t block = first_block; block < end_block; ++block) {
+                    if (tail_held && block >= first_tail_block)
+                        continue;
                     const std::size_t first = block * pick_block_triangles * 3;
                     const std::size_t end =
                         std::min(triangles * 3, first + pick_block_triangles * 3);
@@ -2357,24 +2375,16 @@ void Runtime::rebuild_live_picking() {
                 }
             }
         );
+        if (!tail_held)
+            renderer_live_picking::keep_projected(
+                live.pick_tail, live.projection, ground, compact, tail
+            );
         live.triangle_units.resize(triangles);
-        // Terrain has no unit ranges. Kept terrain therefore keeps its zero IDs.
-        const std::size_t first_cleared = ground_held ? std::min(ground / 3, triangles) : 0;
-        const auto cleared = std::span(live.triangle_units).subspan(first_cleared);
-        constexpr std::size_t units_per_band = 65'536;
-        if (!cleared.empty()) {
-            const auto unit_bands =
-                static_cast<uint32_t>((cleared.size() + units_per_band - 1) / units_per_band);
-            oa::platform::job_pool::run_bands(draw_pool_.get(), unit_bands, [&](uint32_t band) {
-                const std::size_t first = cleared.size() * band / unit_bands;
-                const std::size_t last = cleared.size() * (band + 1) / unit_bands;
-                std::fill(
-                    cleared.begin() + static_cast<std::ptrdiff_t>(first),
-                    cleared.begin() + static_cast<std::ptrdiff_t>(last),
-                    0
-                );
-            });
-        }
+        // Terrain has no unit ranges, so a triangle's id is zero unless a pick
+        // gave it one: clearing the runs the last pick gave leaves every id
+        // zero, as clearing them all does, and costs only their triangles.
+        renderer_live_picking::clear_unit_ids(live.triangle_units, live.pick_unit_spans);
+        live.pick_unit_spans.clear();
         live.picked_ground_revision = parts.scene.ground_revision;
         live.picked_ground_vertices = ground;
         live.picked_projection = live.projection;
@@ -2385,6 +2395,12 @@ void Runtime::rebuild_live_picking() {
                 !match_->unit_shown(match_view_player(), range.unit_id))
                 continue;
             auto& bounds = live.unit_bounds.touch(range.unit_id);
+            const std::size_t first_triangle = range.first_vertex / 3;
+            const std::size_t past_triangle = std::min(
+                (range.first_vertex + range.vertex_count - 1) / 3 + 1, live.triangle_units.size()
+            );
+            if (first_triangle < past_triangle)
+                live.pick_unit_spans.push_back({first_triangle, past_triangle});
             for (std::size_t index = range.first_vertex;
                  index < range.first_vertex + range.vertex_count;
                  ++index) {

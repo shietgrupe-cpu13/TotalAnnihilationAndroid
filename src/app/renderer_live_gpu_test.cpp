@@ -519,6 +519,106 @@ void kept_ground_frames() {
     OA_CHECK(calls == 6);
 }
 
+/// A kept ground's buffer holds its revision's vertices: a frame with the
+/// same revision sends them not again, even where the atlas's size changed,
+/// but still checks them against the new size.
+void kept_ground_checks() {
+    constexpr uint32_t atlas_width = 8;
+    // Texel 0 red, the rest dark.
+    std::vector<uint8_t> atlas(std::size_t{atlas_width} * atlas_width * channels, 0);
+    atlas[0] = full_channel;
+    atlas[3] = full_channel;
+    std::vector<Vertex> vertices{
+        {0, 0, 0, 0, 0},
+        {8, 0, 0, 0, 0},
+        {0, 0, 8, 0, 0},
+        {0, 0, 0, 0, 0},
+        {8, 0, 0, 0, 0},
+        {0, 0, 8, 0, 0},
+        // The frame's own triangle, away from the picture's corner.
+        {1000, 0, 1000, 0, 0},
+        {1008, 0, 1000, 0, 0},
+        {1000, 0, 1008, 0, 0}
+    };
+    Context context;
+    std::vector<uint8_t> pixels;
+    std::string error;
+    const auto frame = [&](const KeptGround& ground, uint32_t width) {
+        const std::span<const uint8_t> sized_atlas(
+            atlas.data(), std::size_t{width} * width * channels
+        );
+        return render(
+            context,
+            vertices,
+            sized_atlas,
+            width,
+            width,
+            1,
+            small_target,
+            small_target,
+            classic_projection,
+            pixels,
+            error,
+            1,
+            nullptr,
+            nullptr,
+            &ground
+        );
+    };
+    const auto red = [&] {
+        return pixels.size() >= channels && pixels[0] == full_channel && pixels[3] == full_channel;
+    };
+    OA_CHECK(frame(KeptGround{6, 1}, atlas_width) == Result::success);
+    OA_CHECK(red());
+    // The caller changes the ground under the same revision, and the atlas
+    // shrinks: the held ground still draws, not the changed vertices.
+    for (auto& vertex : std::span(vertices).first(6))
+        vertex.x += 8;
+    OA_CHECK(frame(KeptGround{6, 1}, atlas_width / 2) == Result::success);
+    OA_CHECK(red());
+    // A new revision sends them, and they draw.
+    OA_CHECK(frame(KeptGround{6, 2}, atlas_width / 2) == Result::success);
+    OA_CHECK(!red());
+    // Held or not, the ground is checked against the atlas it draws into: a
+    // terrain square only the larger atlas holds is refused at the smaller.
+    Context checked;
+    const std::vector<Vertex> square{
+        {0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 4},
+        {8, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 4},
+        {0, 0, 8, 0, 0, 1, 1, 0, 0, 0, 0, 0, 4},
+        {0, 0, 0, 0, 0},
+        {8, 0, 0, 0, 0},
+        {0, 0, 8, 0, 0},
+        {1000, 0, 1000, 0, 0},
+        {1008, 0, 1000, 0, 0},
+        {1000, 0, 1008, 0, 0}
+    };
+    const auto checked_frame = [&](const KeptGround& ground, uint32_t width) {
+        const std::span<const uint8_t> sized_atlas(
+            atlas.data(), std::size_t{width} * width * channels
+        );
+        return render(
+            checked,
+            square,
+            sized_atlas,
+            width,
+            width,
+            1,
+            small_target,
+            small_target,
+            classic_projection,
+            pixels,
+            error,
+            1,
+            nullptr,
+            nullptr,
+            &ground
+        );
+    };
+    OA_CHECK(checked_frame(KeptGround{6, 1}, atlas_width) == Result::success);
+    OA_CHECK(checked_frame(KeptGround{6, 1}, atlas_width / 2) == Result::failed);
+}
+
 /// Send the next kept ground to the card a slice a frame while the kept
 /// ground draws, and take its buffer, unchecked and not sent again, in the
 /// frame whose kept ground has its revision; a slice that fails its check,
@@ -697,6 +797,7 @@ int persistent_frames() {
     OA_CHECK(scene.frame() == Result::success);
     atlas_row_updates();
     kept_ground_frames();
+    kept_ground_checks();
     kept_ground_sent_ahead();
     terrain_filtering();
     OA_CHECK(scene.pixels.size() == small_target * small_target * channels);

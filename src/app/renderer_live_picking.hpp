@@ -9,8 +9,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <span>
+#include <vector>
 
 namespace oa::app::renderer_live_picking {
 
@@ -78,6 +81,99 @@ inline std::array<float, 4> project_block(
     else
         project(vertices);
     return bounded ? bounds : std::array{-none, -none, none, none};
+}
+
+/// The frame's vertices after the kept ground, as the last pick projected
+/// them: the camera rows, the size of the kept ground and the compact
+/// setting they were projected with, and the vertices' bytes. A block is
+/// projected from its own vertices alone, so a frame with the same ones
+/// projects to the same points and keeps the same block bounds.
+struct ProjectedTail {
+    renderer_live_camera::Matrix projection{};
+    std::size_t ground_vertices{};
+    bool compact{};
+    bool held{};                     ///< whether a frame has been projected yet
+    std::vector<uint8_t> vertices{}; ///< the bytes of the vertices after the ground
+};
+
+/// Returns whether `tail` is the vertices `kept` projected, through the same
+/// camera rows, after a kept ground of the same size, with the same compact
+/// setting. Vertices compare byte for byte, so a change of any bit is found.
+///
+/// @param kept what the last pick projected
+/// @param projection the frame's camera rows
+/// @param ground_vertices the frame's kept ground vertices
+/// @param compact the frame's compact-coordinate setting
+/// @param tail the frame's vertices after the kept ground
+/// @return true when every block of them projects exactly as before
+template <class VertexLike>
+[[nodiscard]] bool projects_alike(
+    const ProjectedTail& kept,
+    const renderer_live_camera::Matrix& projection,
+    std::size_t ground_vertices,
+    bool compact,
+    std::span<const VertexLike> tail
+) noexcept {
+    if (!kept.held || kept.projection != projection || kept.ground_vertices != ground_vertices ||
+        kept.compact != compact || kept.vertices.size() != tail.size_bytes())
+        return false;
+    if (tail.empty())
+        return true;
+    return std::memcmp(kept.vertices.data(), tail.data(), tail.size_bytes()) == 0;
+}
+
+/// Keeps `tail` and what it was projected with, for projects_alike.
+///
+/// @param[in,out] kept the inputs kept, replaced
+/// @param projection the frame's camera rows
+/// @param ground_vertices the frame's kept ground vertices
+/// @param compact the frame's compact-coordinate setting
+/// @param tail the frame's vertices after the kept ground
+template <class VertexLike>
+void keep_projected(
+    ProjectedTail& kept,
+    const renderer_live_camera::Matrix& projection,
+    std::size_t ground_vertices,
+    bool compact,
+    std::span<const VertexLike> tail
+) {
+    kept.projection = projection;
+    kept.ground_vertices = ground_vertices;
+    kept.compact = compact;
+    kept.held = true;
+    kept.vertices.clear();
+    if (tail.empty())
+        return;
+    const auto* bytes = reinterpret_cast<const uint8_t*>(tail.data());
+    kept.vertices.assign(bytes, bytes + tail.size_bytes());
+}
+
+/// A run of triangles a pick gave one unit's id to: the first triangle, and
+/// the one after the last.
+struct UnitSpan {
+    std::size_t first{};
+    std::size_t end{};
+};
+
+/// Clears the unit ids a pick wrote, so that the next pick starts from zero
+/// ids everywhere, as a full clear leaves it. Every triangle outside `spans`
+/// already holds zero: a pick writes ids only inside their spans, and the
+/// terrain's triangles belong to no unit. Spans past the end are cut to it.
+///
+/// @param triangle_units each triangle's unit, zero for none
+/// @param spans the triangles the last pick gave ids to
+inline void
+clear_unit_ids(std::span<uint16_t> triangle_units, std::span<const UnitSpan> spans) noexcept {
+    for (const auto& span : spans) {
+        const std::size_t first = std::min(span.first, triangle_units.size());
+        const std::size_t end = std::min(span.end, triangle_units.size());
+        if (first < end)
+            std::fill(
+                triangle_units.begin() + static_cast<std::ptrdiff_t>(first),
+                triangle_units.begin() + static_cast<std::ptrdiff_t>(end),
+                uint16_t{0}
+            );
+    }
 }
 
 } // namespace oa::app::renderer_live_picking
