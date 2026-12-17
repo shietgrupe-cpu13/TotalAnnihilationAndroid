@@ -311,6 +311,104 @@ void produced_scene_projection() {
     }
 }
 
+/// The tail's projected points are kept exactly while its bytes, the camera
+/// rows, the kept ground's size and the compact setting are the same, and a
+/// change of any one of them projects it again.
+void projected_tail_key() {
+    scene::Scene input;
+    make(input, 3, block_triangles * 6);
+    const auto tail = std::span<const Vertex>(input.vertices).subspan(3);
+    camera::Matrix matrix{};
+    camera::State state{};
+    state.unlocked = true;
+    state.yaw_degrees = 20;
+    state.pitch_degrees = -32;
+    OA_CHECK(camera::projection(state, {250, 30, 250, 100, 75, 1.0F}, matrix));
+    Projected first;
+    project(input, matrix, true, false, first);
+    std::vector<Point> kept_points(first.points.begin() + 3, first.points.end());
+    picking::ProjectedTail kept;
+    OA_CHECK(!picking::projects_alike(kept, matrix, 3, true, tail));
+    picking::keep_projected(kept, matrix, 3, true, tail);
+    OA_CHECK(picking::projects_alike(kept, matrix, 3, true, tail));
+    // The kept tail is exactly the one that projected to those points.
+    Projected again;
+    project(input, matrix, true, false, again);
+    OA_CHECK(
+        std::memcmp(
+            kept_points.data(), again.points.data() + 3, kept_points.size() * sizeof(Point)
+        ) == 0
+    );
+    // Each part of the key.
+    auto other = matrix;
+    other[11] = std::nextafter(other[11], std::numeric_limits<float>::infinity());
+    OA_CHECK(!picking::projects_alike(kept, other, 3, true, tail));
+    OA_CHECK(!picking::projects_alike(kept, matrix, 6, true, tail));
+    OA_CHECK(!picking::projects_alike(kept, matrix, 3, false, tail));
+    OA_CHECK(!picking::projects_alike(kept, matrix, 3, true, tail.first(tail.size() - 1)));
+    auto changed = input.vertices;
+    changed.back().red = std::nextafter(changed.back().red, 2.0F);
+    OA_CHECK(
+        !picking::projects_alike(kept, matrix, 3, true, std::span<const Vertex>(changed).subspan(3))
+    );
+    // Signed zero, NaN and every other bit compare as they are stored.
+    changed = input.vertices;
+    changed[3].x = 0.0F;
+    picking::keep_projected(kept, matrix, 3, true, std::span<const Vertex>(changed).subspan(3));
+    OA_CHECK(
+        picking::projects_alike(kept, matrix, 3, true, std::span<const Vertex>(changed).subspan(3))
+    );
+    changed[3].x = -0.0F;
+    OA_CHECK(
+        !picking::projects_alike(kept, matrix, 3, true, std::span<const Vertex>(changed).subspan(3))
+    );
+    changed[3].x = std::numeric_limits<float>::quiet_NaN();
+    auto nan_tail = changed;
+    OA_CHECK(!picking::projects_alike(
+        kept, matrix, 3, true, std::span<const Vertex>(nan_tail).subspan(3)
+    ));
+    picking::keep_projected(kept, matrix, 3, true, std::span<const Vertex>(nan_tail).subspan(3));
+    // The same NaN payload is the same bytes, though it compares unequal.
+    OA_CHECK(
+        picking::projects_alike(kept, matrix, 3, true, std::span<const Vertex>(nan_tail).subspan(3))
+    );
+    nan_tail[4].height = std::numeric_limits<float>::quiet_NaN();
+    OA_CHECK(!picking::projects_alike(
+        kept, matrix, 3, true, std::span<const Vertex>(nan_tail).subspan(3)
+    ));
+    // An empty tail is a tail of no bytes.
+    picking::keep_projected(kept, matrix, 3, true, std::span<const Vertex>{});
+    OA_CHECK(picking::projects_alike(kept, matrix, 3, true, std::span<const Vertex>{}));
+    OA_CHECK(!picking::projects_alike(kept, matrix, 3, true, tail));
+}
+
+/// Clearing the runs a pick gave unit ids to leaves every triangle zero, as
+/// a full clear does, and touches nothing else.
+void unit_id_runs() {
+    constexpr std::size_t triangles = 1000;
+    std::vector<uint16_t> ids(triangles, 0);
+    std::vector<picking::UnitSpan> spans{{3, 9}, {500, 700}, {998, 2000}};
+    for (const auto& span : spans)
+        std::fill(
+            ids.begin() + static_cast<std::ptrdiff_t>(span.first),
+            ids.begin() + static_cast<std::ptrdiff_t>(std::min(span.end, triangles)),
+            uint16_t{7}
+        );
+    picking::clear_unit_ids(ids, spans);
+    OA_CHECK(std::all_of(ids.begin(), ids.end(), [](uint16_t id) { return id == 0; }));
+    // A later pick's runs are shorter than the last one's: clearing them still
+    // clears every id, since the last clear left the rest zero.
+    std::vector<picking::UnitSpan> next{{10, 20}};
+    std::fill(ids.begin() + 10, ids.begin() + 20, uint16_t{9});
+    picking::clear_unit_ids(ids, next);
+    OA_CHECK(std::all_of(ids.begin(), ids.end(), [](uint16_t id) { return id == 0; }));
+    // Empty and entirely past the end runs clear nothing out of bounds.
+    picking::clear_unit_ids(ids, {});
+    const std::vector<picking::UnitSpan> past{{triangles + 5, triangles + 50}};
+    picking::clear_unit_ids(ids, past);
+    OA_CHECK(std::all_of(ids.begin(), ids.end(), [](uint16_t id) { return id == 0; }));
+}
+
 /// Times complete projection/bounds kernels, never just copies or raw bandwidth.
 void component_net() {
     scene::Scene input;
@@ -361,6 +459,8 @@ void component_net() {
 int main(int argc, char** argv) {
     exact_projection();
     produced_scene_projection();
+    projected_tail_key();
+    unit_id_runs();
     if (oa::test::check_exit_status() != 0)
         return oa::test::check_exit_status();
     if (argc == 2 && std::string_view(argv[1]) == "--net")
