@@ -188,6 +188,116 @@ void test_bounds() {
     CHECK(shadow.origin_x == 10);
 }
 
+bool same_frame(const ImageFrame& first, const ImageFrame& second) {
+    return first.width == second.width && first.height == second.height &&
+           first.origin_x == second.origin_x && first.origin_y == second.origin_y;
+}
+
+// A model's measurement is reused only while every input it was worked out
+// from stays: a rebuilt piece or a visibility change measures again.
+void test_model_bounds_reuse() {
+    Scene scene;
+    scene.instance.rebuild_transforms();
+    const ImageFrame first = measure_model_bounds_reused(scene.ref());
+    CHECK(same_frame(first, measure_model_bounds(scene.instance, nullptr)));
+    CHECK(same_frame(measure_model_bounds_reused(scene.ref()), first));
+    auto pieces = scene.instance.pieces();
+    pieces[0].translation.x += 40 * unit_fixed;
+    scene.instance.rebuild_transforms();
+    const ImageFrame moved = measure_model_bounds_reused(scene.ref());
+    CHECK(same_frame(moved, measure_model_bounds(scene.instance, nullptr)));
+    CHECK(moved.origin_x != first.origin_x);
+    pieces = scene.instance.pieces();
+    pieces[0].flags &= ~static_cast<uint16_t>(oa::sim::model_runtime::PieceFlag::visible);
+    const ImageFrame hidden = measure_model_bounds_reused(scene.ref());
+    CHECK(same_frame(hidden, measure_model_bounds(scene.instance, nullptr)));
+    CHECK(hidden.width != moved.width);
+}
+
+// The sheared silhouette follows the same inputs and is reused the same way.
+void test_shadow_bounds_reuse() {
+    Scene scene;
+    scene.instance.rebuild_transforms();
+    const ImageFrame first = measure_shadow_bounds_reused(scene.ref());
+    CHECK(same_frame(first, measure_shadow_bounds(scene.instance)));
+    CHECK(same_frame(measure_shadow_bounds_reused(scene.ref()), first));
+    auto pieces = scene.instance.pieces();
+    pieces[0].translation.x += 40 * unit_fixed;
+    scene.instance.rebuild_transforms();
+    const ImageFrame moved = measure_shadow_bounds_reused(scene.ref());
+    CHECK(same_frame(moved, measure_shadow_bounds(scene.instance)));
+    CHECK(moved.origin_x != first.origin_x);
+}
+
+// Ground shadow coverage and placement: the shape is kept while the image
+// stays, the placement follows the unit, and a rebuilt image reads afresh.
+void test_ground_shadow_reuse() {
+    constexpr uint16_t both = graphics_shadows | graphics_vehicle_shadows;
+    Scene scene;
+    scene.renderer.graphics_flags = both;
+    CHECK(prepare_model_image(scene.renderer, scene.ref(), false, pass_cached_pieces));
+    GroundShadow first;
+    CHECK(ground_shadow(both, scene.world->game, scene.ref(), 0, 0, 0, first));
+    CHECK(first.any);
+    const std::vector<uint8_t> coverage = first.coverage;
+    const uint64_t shape = first.shape_id;
+    GroundShadow again;
+    CHECK(ground_shadow(both, scene.world->game, scene.ref(), 0, 0, 0, again));
+    CHECK(again.coverage == coverage);
+    CHECK(again.shape_id == shape);
+    CHECK(again.any == first.any);
+    CHECK(again.left == first.left && again.top == first.top);
+    // The placement follows the unit; the shape does not.
+    scene.unit->position.x += 7 * unit_fixed;
+    GroundShadow moved;
+    CHECK(ground_shadow(both, scene.world->game, scene.ref(), 0, 0, 0, moved));
+    CHECK(moved.coverage == coverage);
+    CHECK(moved.shape_id == shape);
+    CHECK(moved.left == first.left + 7);
+    // A moved piece and its rebuilt image give the shape a cold cache gives.
+    auto pieces = scene.instance.pieces();
+    pieces[0].translation.x += 30 * unit_fixed;
+    scene.instance.rebuild_transforms();
+    CHECK(prepare_model_image(scene.renderer, scene.ref(), false, pass_cached_pieces));
+    GroundShadow changed;
+    CHECK(ground_shadow(both, scene.world->game, scene.ref(), 0, 0, 0, changed));
+    Scene fresh;
+    fresh.renderer.graphics_flags = both;
+    fresh.instance = scene.instance;
+    CHECK(prepare_model_image(fresh.renderer, fresh.ref(), false, pass_cached_pieces));
+    GroundShadow expected;
+    CHECK(ground_shadow(both, fresh.world->game, fresh.ref(), 0, 0, 0, expected));
+    CHECK(changed.coverage == expected.coverage);
+    CHECK(changed.shape_id == expected.shape_id);
+    CHECK(changed.any == expected.any);
+    CHECK(changed.coverage != coverage);
+}
+
+// The shape identity is the coverage alone: equal shapes share it across
+// models, and a different shape gets a different one.
+void test_ground_shadow_shape_id() {
+    constexpr uint16_t both = graphics_shadows | graphics_vehicle_shadows;
+    Scene scene;
+    scene.renderer.graphics_flags = both;
+    CHECK(prepare_model_image(scene.renderer, scene.ref(), false, pass_cached_pieces));
+    GroundShadow first;
+    CHECK(ground_shadow(both, scene.world->game, scene.ref(), 0, 0, 0, first));
+    Scene other;
+    other.renderer.graphics_flags = both;
+    other.instance = scene.instance;
+    CHECK(prepare_model_image(other.renderer, other.ref(), false, pass_cached_pieces));
+    GroundShadow same;
+    CHECK(ground_shadow(both, other.world->game, other.ref(), 0, 0, 0, same));
+    CHECK(same.shape_id == first.shape_id);
+    auto pieces = other.instance.pieces();
+    pieces[0].translation.x += 25 * unit_fixed;
+    other.instance.rebuild_transforms();
+    CHECK(prepare_model_image(other.renderer, other.ref(), false, pass_cached_pieces));
+    GroundShadow different;
+    CHECK(ground_shadow(both, other.world->game, other.ref(), 0, 0, 0, different));
+    CHECK(different.shape_id != first.shape_id);
+}
+
 // Plain finished units get a depth-less image; z-buffered or unfinished
 // units get a depth plane, with diggers lifted by their bias.
 void test_image_planes() {
@@ -885,6 +995,10 @@ void test_shatter_fragment() {
 int main() {
     test_mobile_nanoframe_moving_pieces();
     test_bounds();
+    test_model_bounds_reuse();
+    test_shadow_bounds_reuse();
+    test_ground_shadow_reuse();
+    test_ground_shadow_shape_id();
     test_image_planes();
     test_linked_draw();
     test_vehicle_shadow_at_altitude();
