@@ -50,12 +50,12 @@ struct TileDemand {
     float nearest{};
 };
 
-/// The exact inputs of a terrain tile survey, beside its owned source bytes.
+/// The exact projection-independent inputs of a terrain tile survey, beside
+/// its owned source bytes.
 struct TerrainDemandKey {
     const formats::tnt::Map* map{};
     std::array<uint32_t, 4> dimensions{}; ///< height and tile grids, across then down
     std::array<int32_t, 4> crop{};
-    std::array<uint32_t, 4> depth{}; ///< exact bits of the projection's depth row
     std::array<uint64_t, 3> float_control{};
 
     /// Compares the survey's scalar sources exactly.
@@ -64,20 +64,48 @@ struct TerrainDemandKey {
     [[nodiscard]] bool operator==(const TerrainDemandKey& other) const = default;
 };
 
-/// Retains one tile survey only while its complete source still matches.
+/// One height cell that reaches a demanded tile position.
+struct TerrainSurveyCell {
+    int32_t x{};    ///< its left map x
+    int32_t y{};    ///< its top map row
+    float middle{}; ///< the mean of its least and greatest corner heights
+};
+
+/// One demanded tile position, with the height cells that reach it.
+struct TerrainSurveyTile {
+    uint64_t key{};        ///< its tile and black fog, as the terrain pass packs them
+    uint32_t first_cell{}; ///< its first cell in TerrainDemandCache::cells
+    uint32_t cell_count{}; ///< how many height cells reach it
+};
+
+/// Retains the projection-independent part of one tile survey while its
+/// complete source still matches, and the demand ordered under one picture.
+///
+/// The survey keeps every demanded tile position with the height cells that
+/// reach it, so another picture only orders the tiles again; a changed source
+/// is a new generation that drops all of it.
 struct TerrainDemandCache {
     /// The cache and its owned buffers retain at most four MiB.
     static constexpr std::size_t storage_limit = 4U * 1024U * 1024U;
     TerrainDemandKey key{};
+    /// Exact bits of the picture's depth row the demand was ordered under.
+    std::array<uint32_t, 4> depth{};
+    uint64_t generation{};        ///< the source generation the survey belongs to
+    uint64_t demand_generation{}; ///< the generation the ordered demand belongs to
     /// Heights, tile indices, then each tile origin's black-fog classification.
     std::vector<uint8_t> source{};
+    std::vector<TerrainSurveyTile> tiles{};
+    std::vector<TerrainSurveyCell> cells{};
     std::vector<TileDemand> demand{};
-    bool valid{};
+    bool valid{};        ///< the survey belongs to the current source
+    bool demand_valid{}; ///< the demand belongs to the current generation and depth
 
     /// Returns the cache and its owned buffer capacities in bytes.
     /// @return retained bytes, excluding allocator bookkeeping
     [[nodiscard]] std::size_t storage_bytes() const noexcept {
-        return sizeof(*this) + source.capacity() + demand.capacity() * sizeof(TileDemand);
+        return sizeof(*this) + source.capacity() + tiles.capacity() * sizeof(TerrainSurveyTile) +
+               cells.capacity() * sizeof(TerrainSurveyCell) +
+               demand.capacity() * sizeof(TileDemand);
     }
 };
 
@@ -788,7 +816,10 @@ struct Scene {
     std::size_t terrain_room_tiles{};
     /// A bounded exact survey, reused before any terrain or atlas decisions.
     TerrainDemandCache terrain_demand_cache{};
-    /// Exact survey reuses during the current build, for focused checks.
+    /// Exact survey reuses during the current build, for focused checks: the
+    /// frames whose demanded tile positions were kept, and the frames whose
+    /// ordered demand was kept whole.
+    std::size_t terrain_survey_hits{};
     std::size_t terrain_demand_hits{};
     /// A moving camera (Inputs::tiles_hold_while_moving) has packed the
     /// atlas since it was last emptied: a material that finds no room left
