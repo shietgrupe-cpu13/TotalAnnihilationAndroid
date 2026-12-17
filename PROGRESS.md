@@ -2488,3 +2488,17 @@ bench's own key (both unit tested).
   whole ~1M-vertex ground into band lists, joining it and re-remembering
   its points every frame (the cut/join/keep block). Later: overlay-on-card
   reuse and the serial part of scene_build (pool averages ~1.7 threads).
+
+## Batch of 8 reuse fixes measured, 2026-12-18 (batch/reuse-8)
+
+- Eight exact fixes from three agents (survey reuse across turns; per-unit
+  bounds/shadow coverage/shape identity reuse; pick tail and kept-ground key
+  split), built once in CI (50091113601) and measured on the phone.
+- ABBA (batch, base, base, batch): batch FPS median 12.90, p50 65.2,
+  p99 261.3; baseline 13.17, 63.8, 287.9. No median FPS win; the p99 tail
+  is about 9% better and every batch p99 run was below every baseline run.
+  Ground-change frames: median 129.5 ms against 135.8.
+- Not merged on this evidence: it smooths the worst frames but does not
+  raise the frame rate. The branch stays for a later decision.
+- TA31 (d0dec7f9) is the released build; its still scene re-measured at
+  20.65 FPS with every world cache hitting.
