@@ -1869,10 +1869,11 @@ std::optional<std::size_t> terrain_demand_source_bytes(const formats::tnt::Map& 
     return static_cast<std::size_t>(heights + tiles * tile_bytes);
 }
 
-/// Names every scalar that the survey's depth and source reads depend on.
-/// @param in the frame's map and projection
+/// Names every scalar that the survey's tile positions and source reads
+/// depend on.
+/// @param in the frame's map
 /// @param crop the painted rectangle surveyed
-/// @return the scalar sources, with exact projection and rounding settings
+/// @return the scalar sources, with exact rounding settings
 TerrainDemandKey terrain_demand_key(const Inputs& in, const TerrainCrop& crop) {
     const auto& map = *in.map;
     const auto control = base::float_precision::save_float_control();
@@ -1880,10 +1881,6 @@ TerrainDemandKey terrain_demand_key(const Inputs& in, const TerrainCrop& crop) {
         in.map,
         {map.attribute_width, map.attribute_height, map.tile_width, map.tile_height},
         {crop.left, crop.top, crop.right, crop.bottom},
-        {std::bit_cast<uint32_t>(in.clip_projection[8]),
-         std::bit_cast<uint32_t>(in.clip_projection[9]),
-         std::bit_cast<uint32_t>(in.clip_projection[10]),
-         std::bit_cast<uint32_t>(in.clip_projection[11])},
         {control.older_unit, control.vector_unit, control.arm_unit}
     };
 }
@@ -1923,32 +1920,28 @@ bool terrain_demand_matches(
     return true;
 }
 
-/// Retains one exact survey when its complete owned storage fits the limit.
+/// Retains the survey's exact source bytes under key as a new generation,
+/// dropping every part of the one before it.
 /// @param[in,out] cache the bounded survey storage
 /// @param in the frame's current sources
 /// @param key the scalar sources measured
 /// @param source_bytes the current source byte count
-/// @param demand the measured tile keys and depths
-void remember_terrain_demand(
+void remember_terrain_source(
     TerrainDemandCache& cache,
     const Inputs& in,
     const TerrainDemandKey& key,
-    std::size_t source_bytes,
-    std::span<const TileDemand> demand
+    std::size_t source_bytes
 ) {
     constexpr std::size_t room = TerrainDemandCache::storage_limit - sizeof(TerrainDemandCache);
-    if (source_bytes > room || demand.size() > (room - source_bytes) / sizeof(TileDemand))
+    if (source_bytes > room)
         return;
+    const uint64_t generation = cache.generation + 1;
     // Release the old entry before allocating its replacement. The ordinary
     // measured result stays with the caller even if the optional copy fails.
     cache = {};
+    cache.generation = generation == 0 ? 1 : generation;
     try {
         cache.source.resize(source_bytes);
-        cache.demand.assign(demand.begin(), demand.end());
-        if (cache.storage_bytes() > TerrainDemandCache::storage_limit) {
-            cache = {};
-            return;
-        }
         const auto& map = *in.map;
         const auto heights = static_cast<std::size_t>(map.attribute_width) * map.attribute_height;
         for (std::size_t cell = 0; cell < heights; ++cell)
@@ -1971,9 +1964,181 @@ void remember_terrain_demand(
     }
 }
 
-/// Reuses a survey only after its exact sources have been compared afresh.
+/// Visits every height cell of the crop that reaches tiles, on the survey's
+/// bands: its tile column, its left map x and top row, the tile rows it
+/// reaches, and the mean of its least and greatest corner heights.
+///
+/// The bands survey whole tile columns of the crop, which each alone visits:
+/// every position they reach belongs to one column, so the bands reach what a
+/// serial survey does.
+///
+/// @param in the frame
+/// @param crop the painted rectangle
+/// @param pool the pool to survey on, or none
+/// @param visit what to do for each reaching cell
+template <typename Visit>
+void visit_survey_cells(
+    const Inputs& in, const TerrainCrop& crop, platform::job_pool::Pool* pool, Visit&& visit
+) {
+    const auto& map = *in.map;
+    const int32_t columns = static_cast<int32_t>(map.tile_width);
+    const int32_t rows = static_cast<int32_t>(map.tile_height);
+    const int32_t first_column = std::max(0, crop.left / tile_edge);
+    const int32_t last_column = std::min(columns, (crop.right - 1) / tile_edge + 1);
+    const uint32_t band_count =
+        pool != nullptr && pool->threads() > 1
+            ? std::min<uint32_t>(
+                  pool->threads(), static_cast<uint32_t>(std::max(1, last_column - first_column))
+              )
+            : 1;
+    platform::job_pool::run_bands(pool, band_count, [&](uint32_t band) {
+        const int32_t band_first = first_column + (last_column - first_column) *
+                                                      static_cast<int32_t>(band) /
+                                                      static_cast<int32_t>(band_count);
+        const int32_t band_last = first_column + (last_column - first_column) *
+                                                     static_cast<int32_t>(band + 1) /
+                                                     static_cast<int32_t>(band_count);
+        for (int32_t y = crop.top; y < crop.bottom; y += cell_edge)
+            for (int32_t x = crop.left; x < crop.right; x += cell_edge) {
+                const int32_t column = x / tile_edge;
+                if (column < band_first || column >= band_last)
+                    continue;
+                const std::array corners{
+                    height_at(map, x, y),
+                    height_at(map, x + cell_edge, y),
+                    height_at(map, x + cell_edge, y + cell_edge),
+                    height_at(map, x, y + cell_edge)
+                };
+                const auto [low, high] = std::minmax_element(corners.begin(), corners.end());
+                const float top = static_cast<float>(y) - *high * height_lift;
+                const float bottom = static_cast<float>(y + cell_edge) - *low * height_lift;
+                const int32_t first =
+                    std::max(0, static_cast<int32_t>(std::floor(top / tile_edge)));
+                const int32_t last = std::min(
+                    rows, std::max(first + 1, static_cast<int32_t>(std::ceil(bottom / tile_edge)))
+                );
+                if (column >= columns)
+                    continue;
+                visit(column, x, y, first, last, (*low + *high) * 0.5F);
+            }
+    });
+}
+
+/// Surveys the demanded tile positions of the crop, in row-major order, and
+/// the height cells that reach each, grouped by position.
+///
+/// Two passes over the crop: the first counts the cells reaching each
+/// position, the second fills them, so no more is held at once than the
+/// survey itself.
+///
+/// @param in the frame
+/// @param crop the painted rectangle
+/// @param[out] tiles the demanded positions, each with its key
+/// @param[out] cells the reaching cells, grouped by tile
+/// @param room the retained bytes available for tiles and cells
+/// @param pool the pool to survey on, or none
+/// @return true when the survey fits room
+bool survey_terrain_positions(
+    const Inputs& in,
+    const TerrainCrop& crop,
+    std::vector<TerrainSurveyTile>& tiles,
+    std::vector<TerrainSurveyCell>& cells,
+    std::size_t room,
+    platform::job_pool::Pool* pool
+) {
+    const auto& map = *in.map;
+    const int32_t columns = static_cast<int32_t>(map.tile_width);
+    const int32_t rows = static_cast<int32_t>(map.tile_height);
+    if (columns <= 0 || rows <= 0)
+        return true;
+    const auto positions = static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows);
+    // One count a position, then the position's tile once it is made.
+    std::vector<uint32_t> tile_at(positions, 0);
+    visit_survey_cells(
+        in, crop, pool, [&](int32_t column, int32_t, int32_t, int32_t first, int32_t last, float) {
+            for (int32_t row = first; row < last; ++row)
+                ++tile_at[static_cast<std::size_t>(row) * columns + column];
+        }
+    );
+    uint64_t total = 0;
+    for (int32_t row = 0; row < rows; ++row)
+        for (int32_t column = 0; column < columns; ++column) {
+            auto& count = tile_at[static_cast<std::size_t>(row) * columns + column];
+            if (count == 0)
+                continue;
+            if ((tiles.size() + 1) * sizeof(TerrainSurveyTile) > room)
+                return false;
+            const std::size_t left = room - (tiles.size() + 1) * sizeof(TerrainSurveyTile);
+            if (count > left / sizeof(TerrainSurveyCell) ||
+                total > left / sizeof(TerrainSurveyCell) - count)
+                return false;
+            tile_at[static_cast<std::size_t>(row) * columns + column] =
+                static_cast<uint32_t>(tiles.size());
+            tiles.push_back(
+                {terrain_tile_key(in, column * tile_edge, row * tile_edge),
+                 static_cast<uint32_t>(total),
+                 count}
+            );
+            total += count;
+        }
+    if (total * sizeof(TerrainSurveyCell) > room - tiles.size() * sizeof(TerrainSurveyTile))
+        return false;
+    cells.resize(static_cast<std::size_t>(total));
+    // Each position belongs to one band, so its tile and its next cell are
+    // written by that band alone.
+    std::vector<uint32_t> written(tiles.size(), 0);
+    visit_survey_cells(
+        in,
+        crop,
+        pool,
+        [&](int32_t column, int32_t x, int32_t y, int32_t first, int32_t last, float middle) {
+            for (int32_t row = first; row < last; ++row) {
+                const auto tile_index = tile_at[static_cast<std::size_t>(row) * columns + column];
+                const auto& tile = tiles[tile_index];
+                cells[tile.first_cell + written[tile_index]++] = {x, y, middle};
+            }
+        }
+    );
+    return true;
+}
+
+/// Orders a survey's tiles under the picture's depth row: each position's
+/// nearest reaching cell, then each key's nearest position, nearest first.
+/// @param in the frame's picture
+/// @param cache the survey
+/// @return the tile keys, each once, nearest first
+std::vector<TileDemand> order_terrain_demand(const Inputs& in, const TerrainDemandCache& cache) {
+    const auto& m = in.clip_projection;
+    constexpr float unreached = -std::numeric_limits<float>::infinity();
+    std::vector<TileDemand> demand;
+    demand.reserve(cache.tiles.size());
+    std::unordered_map<uint64_t, std::size_t> found;
+    for (const auto& tile : cache.tiles) {
+        float nearest = unreached;
+        for (uint32_t at = 0; at < tile.cell_count; ++at) {
+            const auto& cell = cache.cells[tile.first_cell + at];
+            const float depth = m[8] * (static_cast<float>(cell.x) + cell_edge * 0.5F) +
+                                m[9] * cell.middle +
+                                m[10] * (static_cast<float>(cell.y) + cell_edge * 0.5F) + m[11];
+            nearest = std::max(nearest, depth);
+        }
+        const auto [entry, added] = found.try_emplace(tile.key, demand.size());
+        if (added)
+            demand.push_back({tile.key, nearest});
+        else
+            demand[entry->second].nearest = std::max(demand[entry->second].nearest, nearest);
+    }
+    std::sort(demand.begin(), demand.end(), [](const TileDemand& a, const TileDemand& b) {
+        return a.nearest != b.nearest ? a.nearest > b.nearest : a.key < b.key;
+    });
+    return demand;
+}
+
+/// Reuses a survey only after its exact sources have been compared afresh,
+/// and its demanded positions and ordered demand each only under the
+/// generation and picture that made them.
 /// @param in the frame's current sources
-/// @param[in,out] scene the retained survey and this build's hit counter
+/// @param[in,out] scene the retained survey and this build's hit counters
 /// @param room the atlas area available for terrain
 /// @param[out] measured the ordinary result when the retained survey cannot be reused
 /// @param pool the pool to survey on, or none
@@ -1995,16 +2160,69 @@ std::span<const TileDemand> terrain_demand(
     if (reach * full_area <= room)
         return {};
     const auto bytes = terrain_demand_source_bytes(*in.map);
+    if (!bytes)
+        return measure_terrain_demand(in, room, pool);
     const auto key = terrain_demand_key(in, crop);
     auto& cache = scene.terrain_demand_cache;
-    if (bytes && terrain_demand_matches(cache, in, key, *bytes)) {
+    if (terrain_demand_matches(cache, in, key, *bytes)) {
+        ++scene.terrain_survey_hits;
+    } else {
+        remember_terrain_source(cache, in, key, *bytes);
+        if (!cache.valid)
+            return measure_terrain_demand(in, room, pool);
+        constexpr std::size_t storage_room =
+            TerrainDemandCache::storage_limit - sizeof(TerrainDemandCache);
+        const std::size_t source_room = cache.source.capacity();
+        if (source_room >= storage_room) {
+            cache = {};
+            return measure_terrain_demand(in, room, pool);
+        }
+        bool surveyed = false;
+        try {
+            surveyed = survey_terrain_positions(
+                in, crop, cache.tiles, cache.cells, storage_room - source_room, pool
+            );
+        } catch (const std::bad_alloc&) {
+            surveyed = false;
+        }
+        if (!surveyed) {
+            cache = {};
+            return measure_terrain_demand(in, room, pool);
+        }
+    }
+    const auto depth = std::array{
+        std::bit_cast<uint32_t>(in.clip_projection[8]),
+        std::bit_cast<uint32_t>(in.clip_projection[9]),
+        std::bit_cast<uint32_t>(in.clip_projection[10]),
+        std::bit_cast<uint32_t>(in.clip_projection[11])
+    };
+    if (cache.demand_valid && cache.demand_generation == cache.generation && cache.depth == depth) {
         ++scene.terrain_demand_hits;
         return cache.demand;
     }
-    measured = measure_terrain_demand(in, room, pool);
-    if (bytes)
-        remember_terrain_demand(cache, in, key, *bytes, measured);
-    return measured;
+    // The ordered demand of another generation or picture is of no use now;
+    // release it before measuring its replacement, so the two never add up.
+    std::vector<TileDemand>{}.swap(cache.demand);
+    cache.demand_valid = false;
+    std::vector<TileDemand> ordered;
+    try {
+        ordered = order_terrain_demand(in, cache);
+    } catch (const std::bad_alloc&) {
+        return measure_terrain_demand(in, room, pool);
+    }
+    const std::size_t retained = sizeof(TerrainDemandCache) + cache.source.capacity() +
+                                 cache.tiles.capacity() * sizeof(TerrainSurveyTile) +
+                                 cache.cells.capacity() * sizeof(TerrainSurveyCell) +
+                                 ordered.capacity() * sizeof(TileDemand);
+    if (retained > TerrainDemandCache::storage_limit) {
+        measured = std::move(ordered);
+        return measured;
+    }
+    cache.demand = std::move(ordered);
+    cache.depth = depth;
+    cache.demand_generation = cache.generation;
+    cache.demand_valid = true;
+    return cache.demand;
 }
 
 /// Chooses each surveyed tile's square so that the terrain fits the room:
@@ -11795,6 +12013,7 @@ bool build(const Inputs& supplied, Scene& scene, std::string& error) {
     update.regions.clear();
     scene.out_of_room = false;
     scene.frame_palette = nullptr;
+    scene.terrain_survey_hits = 0;
     scene.terrain_demand_hits = 0;
     try {
         if (inputs.map == nullptr || inputs.palette == nullptr || inputs.draws == nullptr ||

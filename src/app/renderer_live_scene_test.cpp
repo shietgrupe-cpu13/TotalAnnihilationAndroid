@@ -5254,6 +5254,20 @@ struct TerrainDemandPair {
         );
         return fixture.scene.terrain_demand_hits;
     }
+
+    /// Compares the reused demand with the survey a cleared cache measures.
+    void compare_demand() {
+        const auto& reused = fixture.scene.terrain_demand_cache.demand;
+        const auto& fresh = ordinary.terrain_demand_cache.demand;
+        OA_CHECK(reused.size() == fresh.size());
+        for (std::size_t at = 0; at < reused.size() && at < fresh.size(); ++at) {
+            OA_CHECK(reused[at].key == fresh[at].key);
+            OA_CHECK(
+                std::bit_cast<uint32_t>(reused[at].nearest) ==
+                std::bit_cast<uint32_t>(fresh[at].nearest)
+            );
+        }
+    }
 };
 
 /// Repeated surveys reuse only exact source bytes, including edits to the same map.
@@ -5297,6 +5311,48 @@ void terrain_demand_exact_sources() {
     pair.ordinary = {};
     OA_CHECK(pair.build() == 0);
     OA_CHECK(pair.build() == 1);
+}
+
+/// A reused survey keeps exactly the demand a cleared cache measures when the
+/// picture turns, and drops it whole when a source changes, on one thread and
+/// on several.
+void terrain_demand_incremental_exactness() {
+    oa::platform::job_pool::Pool one{1}, six{6};
+    for (auto* pool : {&one, &six}) {
+        TerrainDemandPair pair;
+        pair.fixture.inputs.pool = pool;
+        const auto height_cell = pair.fixture.map.attribute_width * 80 + 80;
+        const auto tile = pair.fixture.map.tile_width * 40 + 40;
+        OA_CHECK(pair.build() == 0);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 0);
+        OA_CHECK(pair.build() == 1);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 1);
+        for (int32_t turn = 0; turn < 4; ++turn) {
+            pair.fixture.inputs.clip_projection[8] += 0.125F;
+            pair.fixture.inputs.clip_projection[10] -= 0.25F;
+            OA_CHECK(pair.build() == 0);
+            pair.compare_demand();
+            OA_CHECK(pair.fixture.scene.terrain_survey_hits == 1);
+        }
+        pair.fixture.map.attributes[height_cell].height = 28;
+        OA_CHECK(pair.build() == 0);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 0);
+        pair.fixture.map.attributes[height_cell].height = 0;
+        OA_CHECK(pair.build() == 0);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 0);
+        pair.mapped[tile] = 0;
+        OA_CHECK(pair.build() == 0);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 0);
+        pair.mapped[tile] = viewer_bit;
+        OA_CHECK(pair.build() == 0);
+        pair.compare_demand();
+        OA_CHECK(pair.fixture.scene.terrain_survey_hits == 0);
+    }
 }
 
 /// Only a change between black and known fog changes the survey's tile keys.
@@ -12189,6 +12245,7 @@ int main() {
     terrain_mip_colours();
     terrain_wider_than_atlas();
     terrain_demand_exact_sources();
+    terrain_demand_incremental_exactness();
     terrain_demand_fog_sources();
     terrain_demand_other_frame_inputs();
     terrain_demand_rounding_control();
